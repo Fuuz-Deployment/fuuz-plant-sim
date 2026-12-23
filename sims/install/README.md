@@ -48,7 +48,7 @@ runs its end-to-end reads against them), `--suite-version` fills in the release 
 them all and starts four from their archives in a folder outside the repo with plain `node`.
 
 **How the fuuz-sim app installs one.** Read `sims.json` (`https://github.com/<repo>/releases/latest/download/sims.json`,
-or `/releases/download/v<suite>/sims.json`), download the entry's `url`, check its `sha256`, unpack it into
+or `/releases/download/v<suite>/sims.json`), check it against `sims.json.sig` (Fuuz's own release only), download the entry's `url`, check its `sha256`, unpack it into
 `<home>/sims/` (it holds one folder, `<folder>` = the id; unpack to a temporary folder next to it and rename, replacing
 the old one on an upgrade) and start it as today: `fuuz-sim <start[0]>` in the folder with `env`, `UI_PORT` and
 `STATE_FILE` (its data stays in `<home>/sim-data/<id>`, so an upgrade or a reinstall keeps it). `install/release.json`
@@ -183,8 +183,9 @@ release.
 
 It signs `sims.json` with the secret `SIMS_SIGNING_KEY`. `node install/release-key.mjs` makes the key once: the private
 key goes straight into the secret, the public one into `binary/src/release-keys.mjs` (commit it). The key cannot be read
-back from GitHub. If it is lost, make a new one with `--replace` and release a new app: older apps refuse lists signed
-with it.
+back from GitHub, and an app only trusts the keys it was built with. To change keys: run it again, which adds a second key
+(`SIMS_SIGNING_KEY_2`); releases are then signed with both. Once users have an app with the new key, `--replace
+SIMS_SIGNING_KEY`. A key that is lost or leaked is replaced at once: users then have to update the app.
 
 It also needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
 (`Fuuz-Deployment/factory-simulation-suite`; fine-grained, Contents read/write). With this repository in the
@@ -197,7 +198,8 @@ the compose files name can be pulled without signing in.
 **Where it's hosted.** The image is in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment/plant-sim-gateway-console`);
 the release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, set the repository's Actions
 variables `SIMS_RELEASE_REPO`, `SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in `build.mjs` and
-the gateway compose so a local build agrees.
+the gateway compose so a local build agrees. Change `DEFAULT_RELEASE_REPO` in `binary/src/release.mjs` too: the app
+asks for a signature only from that repository.
 
 ## The Fuuz packages
 

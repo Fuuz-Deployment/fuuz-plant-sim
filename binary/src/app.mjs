@@ -360,7 +360,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     html: hubPage(),
     icon: () => (iconPng ??= png(64, { markOnly: true })), /* the browser tab's icon: the Fuuz mark */
     api: hubApi({
-      release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource || defaultReleaseSource(VERSION), log }),
+      release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource || defaultReleaseSource(VERSION), version: VERSION, log }),
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: gatewayCompose, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, ...gatewayLink, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],

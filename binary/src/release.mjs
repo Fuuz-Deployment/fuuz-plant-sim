@@ -70,6 +70,9 @@ export function releaseSource(src) {
     return { kind: 'github', repo: owner + '/' + repo, pin: pin || null, label: owner + '/' + repo + (pin ? ' v' + pin : ' (latest)'),
       listing: 'https://github.com/' + owner + '/' + repo + '/releases/' + (pin ? 'download/v' + pin : 'latest/download') + '/sims.json' };
   }
+  /* a GitHub release's listing by its URL is that repository's release */
+  const byUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/(?:latest\/download|download\/v([\w.+-]+))\/sims\.json$/i.exec(s);
+  if (byUrl) { return releaseSource(byUrl[1] + (byUrl[2] ? '@' + byUrl[2] : '')); }
   if (/^https:\/\//i.test(s)) { return { kind: 'url', listing: s, label: s }; }
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(s)) { return { kind: 'url', listing: s, label: s }; }
   if (path.isAbsolute(s)) { const f = /\.json$/i.test(s) ? s : path.join(s, 'sims.json'); return { kind: 'file', listing: f, label: f }; }
@@ -87,13 +90,21 @@ export function checkListing(j) {
   return j;
 }
 
-/* must this source's listing be signed? Fuuz's own repository only */
-export const mustBeSigned = source => source.kind === 'github' && source.repo.toLowerCase() === DEFAULT_RELEASE_REPO.toLowerCase();
+/* must this source's listing be signed? Fuuz's own repository only, also when it is given as a URL */
+export function mustBeSigned(source) {
+  const own = DEFAULT_RELEASE_REPO.toLowerCase();
+  if (source.kind === 'github') { return source.repo.toLowerCase() === own; }
+  if (source.kind !== 'url') { return false; }
+  const u = new URL(source.listing);
+  let p = u.pathname;
+  try { p = decodeURIComponent(p); } catch { /* as written */ }
+  return /(^|\.)github(usercontent)?\.com\.?$/i.test(u.hostname) && ('/' + p.toLowerCase().split('/').filter(Boolean).join('/') + '/').includes('/' + own + '/');
+}
 
-/* is sig (base64, the text of sims.json.sig) a signature over bytes by one of keys (release-keys.mjs)? */
+/* does sig (the text of sims.json.sig: one base64 signature a line, one per signing key) sign bytes with one of keys? */
 export function signedBy(bytes, sig, keys = RELEASE_KEYS) {
-  const s = Buffer.from(String(sig || '').trim(), 'base64');
-  return s.length === 64 && keys.some(k => crypto.verify(null, bytes, crypto.createPublicKey({ key: Buffer.from(k, 'base64'), format: 'der', type: 'spki' }), s));
+  const sigs = String(sig || '').split('\n').map(l => Buffer.from(l.trim(), 'base64')).filter(s => s.length === 64).slice(0, 8);
+  return keys.some(k => { const key = crypto.createPublicKey({ key: Buffer.from(k, 'base64'), format: 'der', type: 'spki' }); return sigs.some(s => crypto.verify(null, bytes, key, s)); });
 }
 
 /* where an archive comes from: its url (a pinned release), else next to the listing */
@@ -156,7 +167,7 @@ export const BROKER = { project: 'fuuz-sims-broker', port: 1883, file: 'broker.c
  * The installer: listing() reads (and remembers for ttlMs) the release's sims.json; install(id) and remove(id) work in
  * the background or at once, jobs() says how far each one is. manager = the SimManager (sims(), stop(), procs).
  */
-export function releaseInstaller({ home, manager, source = () => null, fetch = globalThis.fetch, keys = RELEASE_KEYS, ttlMs = 10 * 60000, log = () => {} }) {
+export function releaseInstaller({ home, manager, source = () => null, fetch = globalThis.fetch, keys = RELEASE_KEYS, version = '', ttlMs = 10 * 60000, errorTtlMs = 30000, log = () => {} }) {
   const simsDir = path.join(home, 'sims');
   let cache = null;
   const jobs = new Map();
@@ -164,7 +175,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
 
   async function listing({ refresh = false } = {}) {
     const src = releaseSource(source());
-    if (!refresh && cache && cache.key === src.listing && Date.now() - cache.at < ttlMs) { return cache.value; }
+    if (!refresh && cache && cache.key === src.listing && Date.now() - cache.at < (cache.value.error ? errorTtlMs : ttlMs)) { return cache.value; }
     let value;
     try {
       const get = url => fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
@@ -182,6 +193,8 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
       const list = checkListing(JSON.parse(bytes.toString('utf8')));
       /* a signed listing of another release put in this one's place */
       if (signed && src.pin && list.suite !== src.pin) { throw new Error('the list of simulators in ' + src.label + ' is the one of ' + list.suite + ', so nothing is installed from it'); }
+      /* an old signed listing put in the latest release's place: "latest" is never older than a full release of this app */
+      if (signed && !src.pin && /^\d+\.\d+\.\d+$/.test(version) && version !== '0.0.0' && !(list.suite && compareSuites(list.suite, version) >= 0)) { throw new Error('the list of simulators in ' + src.label + ' is the one of ' + (list.suite || 'an unknown release') + ', older than this app (' + version + '), so nothing is installed from it'); }
       value = { source: src, listing: list, signed, error: null, at: new Date().toISOString() };
     } catch (e) {
       value = { source: src, listing: null, error: e.code === 'ENOENT' ? 'no ' + src.listing : e.name === 'TimeoutError' ? 'the release listing did not answer: ' + src.listing : e.message, at: new Date().toISOString() };

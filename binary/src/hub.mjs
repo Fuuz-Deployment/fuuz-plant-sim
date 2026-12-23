@@ -55,9 +55,11 @@ export function simNodeOptions(env = process.env) {
 
 /*
  * The environment fuuz-sim starts it with. Its own page and control API (UI_HOST) answer this computer only, as the
- * dashboard does; its protocol ports stay open, for the Fuuz gateway in Docker and other clients. sim.json env sets
- * UI_HOST=0.0.0.0 where the simulator's Fuuz package reads the page's port (weigh-scale).
+ * dashboard does; its protocol ports stay open, for the Fuuz gateway in Docker and other clients. The simulators in
+ * PAGE_READ_BY_FUUZ stay open: their Fuuz package calls the page's port from the gateway. The list is here, not in
+ * sim.json, so it also holds for a simulator installed from an earlier release. UI_HOST in sim.json env wins.
  */
+export const PAGE_READ_BY_FUUZ = new Set(['weigh-scale']);
 export function simEnv(sim, dataDir, base = process.env) {
   const f = sim.fuuz || {};
   const fuuz = Object.fromEntries(Object.entries({
@@ -66,7 +68,7 @@ export function simEnv(sim, dataDir, base = process.env) {
     ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: 'http://127.0.0.1:5990' } : {})
   }).filter(([, v]) => v));
   const nodeOptions = simNodeOptions(base);
-  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), UI_HOST: '127.0.0.1', ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
+  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), UI_HOST: PAGE_READ_BY_FUUZ.has(sim.id) ? '0.0.0.0' : '127.0.0.1', ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
 
 function readSim(dir, suite = null) {

@@ -96,8 +96,9 @@ plus **Remove with its data**.
   `.../releases/download/v1.2.0/sims.json`; also an https URL of a `sims.json`, or a folder (or `sims.json`) on this
   computer with the archives next to it. Archives come from each entry's `url`, else next to the listing.
 - **Signed**: Fuuz's release signs its listing (`sims.json.sig`, Ed25519; the public keys are in
-  `src/release-keys.mjs`). From `Fuuz-Deployment/factory-simulation-suite` a listing that is not signed, or a pinned
-  release that carries another release's listing, is refused. Any other source is not checked and is shown as not
+  `src/release-keys.mjs`). From `Fuuz-Deployment/factory-simulation-suite` a listing that is not signed, a pinned
+  release that carries another release's listing, or a "latest" older than the app, is refused, also when that
+  repository is given as a URL. The signature covers the simulators, not the app's own download. Any other source is not checked and is shown as not
   signed by Fuuz.
 - **Install**: download, check the size and sha256 against the listing (a mismatch stops it, nothing changes), unpack
   into `<data>/sims/<id>.tmp-<pid>` (Node only, no `tar` needed; entries outside the folder are refused), check its
@@ -275,7 +276,8 @@ the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `rem
 `POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
 `POST /api/hub/quit`. The dashboard (4880) and the control API (4851) listen on
 127.0.0.1 and ::1 only, answer only a `localhost` Host, and take changes only from their own page (Origin). OPC UA and
-the simulators' own ports stay reachable from the network, for the Fuuz gateway.
+the simulators' protocol ports stay reachable from the network, for the Fuuz gateway; their own pages do not (This
+computer only, above).
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
 `fuuz-sim install-shortcuts` makes or refreshes them and `fuuz-sim uninstall-shortcuts` removes

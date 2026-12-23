@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
-import { findSims, startCommand, simEnv, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
+import { findSims, startCommand, simEnv, PAGE_READ_BY_FUUZ, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { GATEWAY, COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
@@ -56,11 +56,11 @@ test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () =>
 
 test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz package reads that port from the gateway', () => {
   assert.equal(simEnv({ ui: 1 }, '/d', {}).UI_HOST, '127.0.0.1');
+  assert.equal(simEnv({ id: 'weigh-scale', ui: 7141, env: { PRESET: 'platform-scale-60kg' } }, '/d', {}).UI_HOST, '0.0.0.0', 'one installed from an earlier release too');
   assert.equal(simEnv({ ui: 1, env: { UI_HOST: '0.0.0.0' } }, '/d', {}).UI_HOST, '0.0.0.0', 'sim.json can say otherwise');
-  const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), open = [], reads = [];
+  const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), reads = [];
   for (const id of fs.readdirSync(apps).filter(n => !n.startsWith('_') && fs.existsSync(path.join(apps, n, 'install', 'sim.json')))) {
     const sim = JSON.parse(fs.readFileSync(path.join(apps, id, 'install', 'sim.json'), 'utf8'));
-    if (sim.env?.UI_HOST) { open.push(id); }
     /* every page port: ui, and <ID>_UI_PORT of a simulator with more devices */
     const pages = [sim.ui, ...Object.entries(sim.env || {}).filter(([k]) => /_UI_PORT$/.test(k)).map(([, v]) => +v)];
     for (const f of fs.readdirSync(path.join(apps, id)).filter(n => n.endsWith('.fuuz'))) {
@@ -68,8 +68,7 @@ test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz pa
       if (pages.some(p => new RegExp('host\\.docker\\.internal:' + p + '\\b').test(text))) { reads.push(id); }
     }
   }
-  assert.deepEqual(open, ['weigh-scale']);
-  assert.deepEqual(reads, open, 'the packages that read a page port are the simulators whose page stays open');
+  assert.deepEqual(reads, [...PAGE_READ_BY_FUUZ], 'the packages that read a page port are the simulators whose page stays open');
 });
 
 test('findSims: <root>/<folder>/install/sim.json, a root that is a simulator itself, one per id', () => {

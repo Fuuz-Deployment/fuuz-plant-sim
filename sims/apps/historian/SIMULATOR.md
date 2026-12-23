@@ -224,7 +224,8 @@ The fuuz-sim app starts the historian with the `env` of [install/sim.json](insta
 | `UI_PORT` | `7124` | the page |
 | `STATE_FILE` | `.data/config.json` | its folder is the data folder: the InfluxDB program and its database files |
 | `HISTORIAN_DB_PORT` | `9124` | InfluxDB's HTTP API |
-| `HISTORIAN_BIND` | `0.0.0.0` | the address the page and InfluxDB's API (forwarded to InfluxDB on loopback) listen on |
+| `UI_HOST` | `HISTORIAN_BIND` | the address the page and the 10 Hz status listen on; the fuuz-sim app sets `127.0.0.1` |
+| `HISTORIAN_BIND` | `0.0.0.0` | the address InfluxDB's API (forwarded to InfluxDB on loopback) listens on |
 | `HISTORIAN_URL` | (none) | use this InfluxDB 3 instead of starting one (`HISTORIAN_TOKEN`: its token) |
 | `HISTORIAN_INFLUXDB` | (none) | the `influxdb3` program to run instead of downloading the pinned one |
 | `HISTORIAN_QUERY_FILE_LIMIT` | `20000` | InfluxDB's `--query-file-limit` (its default, 432 files, covers about 72 hours) |

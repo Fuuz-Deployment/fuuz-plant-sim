@@ -24,8 +24,9 @@
 #                         create container packages)
 # and two secrets:
 #   SIMS_SIGNING_KEY      the private key that signs sims.json (sims/install/release-key.mjs makes it). The app installs
-#                         from Fuuz's release only what is signed with it, so SIMS_RELEASE_TOKEN alone is not enough to
-#                         make users run something
+#                         simulators from Fuuz's release only from a list signed with it. It does not cover the app itself,
+#                         the compose files or SHA256SUMS: SIMS_RELEASE_TOKEN alone can still replace those
+#                         (SIMS_SIGNING_KEY_2: a second key while keys change, see sims/install/README.md)
 #   SIMS_RELEASE_TOKEN    a token that can create releases in that repo. Use a fine-grained token limited to that one
 #                         repository with Contents read/write: users run what this token can publish, so it
 #                         should be able to do nothing else. In the image owner's org (the usual case) the images
@@ -128,6 +129,7 @@ jobs:
       - name: The key that signs the list of simulators is set, and the app trusts it
         env:
           SIMS_SIGNING_KEY: ${{ secrets.SIMS_SIGNING_KEY }}
+          SIMS_SIGNING_KEY_2: ${{ secrets.SIMS_SIGNING_KEY_2 }}
         run: node sims/install/sign-listing.mjs --check
       - id: sims
         run: echo "images=$(node sims/install/build.mjs --images)" >> "$GITHUB_OUTPUT"
@@ -328,6 +330,7 @@ jobs:
       - name: Sign the list of simulators (sims.json.sig)
         env:
           SIMS_SIGNING_KEY: ${{ secrets.SIMS_SIGNING_KEY }}
+          SIMS_SIGNING_KEY_2: ${{ secrets.SIMS_SIGNING_KEY_2 }}
         run: node sims/install/sign-listing.mjs sims/install/dist/sims.json
       - name: Every simulator in sims.json is here, with its checksum; SHA256SUMS over every file
         working-directory: sims/install/dist
