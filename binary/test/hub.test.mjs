@@ -334,6 +334,31 @@ test('the Fuuz MCP tools ask the running hub: list_tenants, fuuz_packages (a ten
   await assert.rejects(fuuzTools({ hub: 'http://h', fetch: async () => { throw new Error('refused'); } }).list_tenants.run({}), /not running/);
 });
 
+test('tenantStatus: a tenant that does not answer never holds up the page; the last answer shows while a new one is read', async () => {
+  const home = tmp();
+  try {
+    keyStore(home, 'a').set('k1');
+    const t = { id: 'a', host: 'a.fuuz.app' };
+    let answer = null, asked = 0;
+    const s = tenantStatus({ home, ttlMs: 0, waitMs: 40, fetch: () => { asked++; return new Promise(r => { answer = v => r(new Response(JSON.stringify({ data: { installedPackage: { edges: v.map(name => ({ node: { name, version: '1.0.0' } })) } } }))); }); } });
+    const t0 = Date.now();
+    assert.equal((await s.get(t, ['P'])).reason, 'reading…');
+    assert.ok(Date.now() - t0 < 1000);
+    await s.get(t, ['P']);
+    assert.equal(asked, 1, 'one read at a time');
+    answer(['P']);
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal((await s.get(t, ['P'])).connected, true, 'the last answer, while it reads again');
+    assert.equal(asked, 2);
+    /* the key changes while a read is on its way: that answer is not kept */
+    const old = answer;
+    s.invalidate('a'); old(['P']);
+    await new Promise(r => setTimeout(r, 20));
+    assert.equal((await s.get(t, ['P'])).reason, 'reading…');
+    answer([]);
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('urlChecker: a background HEAD, remembered; missing on 404, unknown when unreachable', async () => {
   const calls = [];
   const c = urlChecker({ fetch: async (u, init) => { calls.push(init.method); if (u.endsWith('gone')) { return new Response(null, { status: 404 }); } if (u.endsWith('down')) { throw new Error('x'); } return new Response(null, { status: 200 }); } });

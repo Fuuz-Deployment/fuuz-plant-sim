@@ -106,7 +106,7 @@
       if (!g.sim?.exposed) { return ''; }
       return (g.keys.length ? '<p class="sub2">Active: ' + g.keys.map(k => esc(k.label) + ' <code>' + esc(k.hint) + '</code> until ' + esc(when(k.expires))).join('; ') + '. Kōjō shows a key only once: issue another if you do not have it.</p>' : '') +
         '<form class="settings" id="cloudguidekey" data-own autocomplete="off">' +
-        '<label for="cgl">Label</label><input type="text" id="cgl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="help">The Fuuz tenant that uses it.</div>' +
+        '<label for="cgl">Label</label><input type="text" id="cgl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="formhelp">The Fuuz tenant that uses it.</div>' +
         '<label>Scope</label><div>' + esc(g.sim.title) + ' <span class="sub2">(' + esc(g.sim.id) + ')</span></div>' +
         '<label for="cga">Access</label><select id="cga"><option value="read">Read</option><option value="read-write">Read and write (only the fields the simulator allows)</option></select>' +
         '<label for="cgd">Expires after (days)</label><input type="number" id="cgd" min="1" max="365" value="90">' +
@@ -179,7 +179,7 @@
         }).join('') + '</tbody></table>' : '<p class="empty">No keys yet.</p>') +
         '<h2>Issue a key</h2>' + (!ex.length ? '<p class="sub2">No simulator here can be exposed.</p>' :
         '<form class="settings" id="cloudkeyform" data-own autocomplete="off">' +
-        '<label for="ckl">Label</label><input type="text" id="ckl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="help">The Fuuz tenant (connection) that uses it.</div>' +
+        '<label for="ckl">Label</label><input type="text" id="ckl" required maxlength="80" value="' + esc(activeTenant()?.name || '') + '"><div class="formhelp">The Fuuz tenant (connection) that uses it.</div>' +
         '<label>Simulators</label><div>' + ex.map(s => '<label class="filt"><input type="checkbox" name="cks" value="' + esc(s.id) + '"' + (s.exposed ? ' checked' : '') + '>' + esc(s.title) + '</label> ').join('') + '</div>' +
         '<label for="cka">Access</label><select id="cka"><option value="read">Read</option><option value="read-write">Read and write (only the fields a simulator allows)</option></select>' +
         '<label for="ckd">Expires after (days)</label><input type="number" id="ckd" min="1" max="365" value="90">' +
@@ -193,9 +193,9 @@
         '<span>This install</span><span><code>' + esc(d.install?.installId) + '</code> <span class="sub2">(keys start kojo_' + esc(d.install?.installId) + '_)</span></span></div>' +
         '<form class="settings" id="cloudsetform" data-own autocomplete="off" style="margin-top:16px">' +
         '<label for="cpv">Provider</label><select id="cpv"><option value="local"' + (st.provider === 'local' ? ' selected' : '') + '>Local only (this computer)</option><option value="cloudflared"' + (st.provider === 'cloudflared' ? ' selected' : '') + '>cloudflared</option></select>' +
-        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="help">Kōjō does not download it. Its full path.</div>' +
-        '<label for="ctok">Connector token</label><input type="password" id="ctok" placeholder="' + (st.hasToken ? 'saved (paste a new one to replace it)' : 'your Cloudflare tunnel\'s token') + '"><div class="help">Today: the token of a tunnel in your own Cloudflare account (Zero Trust › Networks › Tunnels); later, from the Fuuz tunnel service. Kept in a file only your user can read; never shown again.</div>' +
-        '<label for="chost">Hostname</label><input type="text" id="chost" placeholder="kojo.example.com" value="' + esc(st.hostname || '') + '"><div class="help">The tunnel\'s public hostname, routed in Cloudflare to http://127.0.0.1:' + esc(st.port) + '. Fuuz calls https://&lt;hostname&gt;/s/&lt;simulator&gt;/&lt;face&gt;/.</div>' +
+        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="formhelp">Kōjō does not download it. Its full path.</div>' +
+        '<label for="ctok">Connector token</label><input type="password" id="ctok" placeholder="' + (st.hasToken ? 'saved (paste a new one to replace it)' : 'your Cloudflare tunnel\'s token') + '"><div class="formhelp">Today: the token of a tunnel in your own Cloudflare account (Zero Trust › Networks › Tunnels); later, from the Fuuz tunnel service. Kept in a file only your user can read; never shown again.</div>' +
+        '<label for="chost">Hostname</label><input type="text" id="chost" placeholder="kojo.example.com" value="' + esc(st.hostname || '') + '"><div class="formhelp">The tunnel\'s public hostname, routed in Cloudflare to http://127.0.0.1:' + esc(st.port) + '. Fuuz calls https://&lt;hostname&gt;/s/&lt;simulator&gt;/&lt;face&gt;/.</div>' +
         '<label for="cport">Listener port</label><input type="number" id="cport" min="1024" max="65535" value="' + esc(st.port) + '">' +
         '<span></span><div class="row"><button type="submit" class="primary">Save</button>' + (st.hasToken ? '<button type="button" data-cloudforgettoken>Remove token</button>' : '') + '<span class="sub2" id="cloudsetstate"></span></div></form>');
     }
@@ -245,16 +245,18 @@
     '<li><b>What they get</b>: simulated data only. No file, setting or other program on this computer.</li>' +
     '<li><b>How to stop it</b>: switch the simulator off (quitting ' + esc(APP) + ' does not end it: Keep after quit is on by default, and the simulator starts again with ' + esc(APP) + '; switch Keep after quit off to end it on quit), and revoke the key on Keys. Rotate issues a new key and keeps the old one working for 24 hours, so you can update Fuuz first.</li></ul>';
 
-  const go = async (p, body) => { try { const r = await post('cloud/' + p, body); return r; } catch (e) { toast(e.message); return null; } };
+  /* state: where a form shows what went wrong (what was typed stays) */
+  const go = async (p, body, state) => { if (state) { state.textContent = ''; } try { return await post('cloud/' + p, body); } catch (e) { if (state) { state.textContent = e.message; } else { toast(e.message); } return null; } };
   async function load() {
+    if (stopped) { return; }
     try { C.data = await api('cloud'); C.err = null; } catch (e) { C.err = e.message; }
     const b = $('cloudbanner');
     const html = window.cloudBanner();
-    if (b && b.innerHTML !== html) { b.innerHTML = html; }
+    if (b) { put(b, html); }
     renderShell(route); renderNav(route);
     if (route.page === 'cloud') {
       const sig = JSON.stringify([route, location.hash, C.data && { ...C.data, totals: route.tab === 'log' ? C.data.totals : null, listener: C.data.listener }, C.newKey, C.err, C.test, C.testing, C.open, C.face, C.made, C.pick, (D.sims?.sims || []).map(s => s.id + ':' + s.state + ':' + s.canStart)]);
-      if (sig !== C.sig && !document.activeElement?.closest?.('form')) { C.sig = sig; $('main').innerHTML = RENDER.cloud(route); }
+      if (sig !== C.sig && !document.activeElement?.closest?.('form')) { C.sig = sig; put($('page'), RENDER.cloud(route), { view: location.hash + '|' }); }
     }
   }
   const redraw = () => { C.sig = ''; load(); };
@@ -311,7 +313,7 @@
     if (rv) { if (!confirm('Revoke this key? Fuuz connections that use it stop at once.')) { return; } if (await go('keys/' + encodeURIComponent(rv.dataset.cloudrevoke) + '/revoke')) { toast('Revoked'); } redraw(); return; }
     const ro = ev.target.closest('[data-cloudrotate]');
     if (ro) { if (!confirm('Rotate this key? You get a new key; the old one keeps working for 24 hours.')) { return; } const r = await go('keys/' + encodeURIComponent(ro.dataset.cloudrotate) + '/rotate', { overlapHours: 24 }); if (r) { C.newKey = r; } redraw(); return; }
-    if (ev.target.closest('[data-cloudforgettoken]')) { if (await go('settings', { removeToken: true })) { toast('Token removed'); } redraw(); }
+    if (ev.target.closest('[data-cloudforgettoken]')) { if (!confirm('Remove the connector token? The tunnel stops, and Fuuz cloud can no longer reach the exposed simulators.')) { return; } if (await go('settings', { removeToken: true })) { toast('Token removed'); } redraw(); }
   });
   document.addEventListener('submit', async ev => {
     const f = ev.target;
@@ -319,28 +321,31 @@
     if (f.id === 'cloudguidekey') {
       const g = guide();
       const r = await go('keys', { label: $('cgl').value, sims: [g.sim.id], access: $('cga').value, days: Number($('cgd').value) });
-      document.activeElement?.blur();
-      if (r) { C.newKey = r; C.pick = g.sim.id; C.test = null; }
+      if (!r) { return; }
+      f.reset(); document.activeElement?.blur();
+      C.newKey = r; C.pick = g.sim.id; C.test = null;
       redraw(); return;
     }
     if (f.id === 'cloudkeyform') {
       const sims = [...f.querySelectorAll('input[name=cks]:checked')].map(i => i.value);
-      const r = await go('keys', { label: $('ckl').value, sims, access: $('cka').value, days: Number($('ckd').value) });
-      document.activeElement?.blur();
-      if (r) { C.newKey = r; }
+      const r = await go('keys', { label: $('ckl').value, sims, access: $('cka').value, days: Number($('ckd').value) }, $('cloudkeystate'));
+      if (!r) { return; }
+      f.reset(); document.activeElement?.blur();
+      C.newKey = r;
       redraw();
     } else if (f.id === 'cloudsetform') {
       const body = { provider: $('cpv').value, cloudflaredPath: $('cbin').value, hostname: $('chost').value, port: Number($('cport').value) };
       if ($('ctok').value.trim()) { body.token = $('ctok').value; }
-      const r = await go('settings', body);
-      document.activeElement?.blur();
-      if (r) { toast('Saved'); }
+      if (!await go('settings', body, $('cloudsetstate'))) { return; }
+      f.reset(); document.activeElement?.blur();
+      toast('Saved');
       redraw();
     } else if (f.dataset.cloudwrites) {
       const id = f.dataset.cloudwrites, s = simsOf().find(v => v.id === id);
       const writes = f.querySelector('input').value.split(',').map(v => v.trim()).filter(Boolean);
-      document.activeElement?.blur();
-      if (await go('expose', { sim: id, on: true, pinned: !!s?.pinned, writes })) { toast(writes.length ? 'Writable: ' + writes.join(', ') : 'Read only'); }
+      if (!await go('expose', { sim: id, on: true, pinned: !!s?.pinned, writes })) { return; }
+      f.reset(); document.activeElement?.blur();
+      toast(writes.length ? 'Writable: ' + writes.join(', ') : 'Read only');
       redraw();
     }
   });
