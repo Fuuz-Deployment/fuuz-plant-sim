@@ -21,7 +21,7 @@ import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sou
 import { localHost } from './local.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
-import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER } from './release.mjs';
+import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, BROKER, DEFAULT_RELEASE_REPO } from './release.mjs';
 
 const WIN = process.platform === 'win32';
 
@@ -314,11 +314,11 @@ export class SimManager {
       return {
         portsMoved: s.portsMoved || [], lowPorts: low, privileged: refused ? this.privilegedFix(refused.port, s.id) : null,
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
-        from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null, installedHere: path.dirname(s.dir) === path.join(this.home, 'sims'),
+        from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null,
         setupNeeds: await setupNeeds(s),
-        uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null, fuuzPackage: s.fuuz?.package ? s.fuuz.package + '@' + s.fuuz.packageVersion : null,
+        uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
-        log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null, ...(state === 'failed' ? { logTail: this.tail(s.id) } : {}),
+        log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null,
         ...(() => {
           const t = override ? hub.tenant(override) : hub?.tenantFor(s.id) || null;
           const mine = fuuzFor(s, base, t, statuses.get(t?.id), urls);
@@ -412,8 +412,7 @@ export class SimManager {
 /*
  * <home>/hub.json: the home page's settings. Fuuz tenants are profiles
  *   { tenants: [{ id, name, host, apiUrl, gateway }], activeTenant, simTenants: { simId: tenantId }, packageBase }
- * with each API key in its own user-only file (fuuz.mjs keyStore), never here. A file from before
- * profiles ({ tenantHost, apiUrl } and <home>/fuuz-api-key) becomes the first profile when read.
+ * with each API key in its own user-only file (fuuz.mjs keyStore), never here.
  */
 const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'tenant';
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -426,21 +425,8 @@ export function hubSettings(home, { log } = {}) {
   const f = path.join(home, 'hub.json');
   const read = () => readJson(f, log);
   const write = v => writeJson(f, v);
-  const migrate = v => {
-    if (!('tenantHost' in v) && !('apiUrl' in v) && !('fuuzUrl' in v)) { return v; }
-    const next = { ...v };
-    if (next.tenantHost && !(next.tenants || []).length) {
-      const id = slug(next.tenantHost);
-      next.tenants = [{ id, name: next.tenantHost, host: next.tenantHost, apiUrl: next.apiUrl || null, gateway: null }];
-      next.activeTenant = id;
-      const old = keyStore(home, null), key = old.get();
-      if (key) { keyStore(home, id).set(key); old.set(''); }
-    }
-    delete next.tenantHost; delete next.apiUrl; delete next.fuuzUrl;
-    return write(next);
-  };
   return {
-    get: () => migrate(read()),
+    get: read,
     tenants() { return this.get().tenants || []; },
     tenant(id) { return this.tenants().find(t => t.id === id) || null; },
     active() { const v = this.get(), ts = v.tenants || []; return ts.find(t => t.id === v.activeTenant) || ts[0] || null; },
@@ -564,7 +550,7 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
   const publicSettings = () => {
     const v = settings.get(), active = settings.active();
     return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null,
-      releaseSource: v.releaseSource || null, releaseSourceDefault: process.env.SIMS_RELEASE_REPO || 'Fuuz-Deployment/factory-simulation-suite', activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
+      releaseSource: v.releaseSource || null, releaseSourceDefault: process.env.SIMS_RELEASE_REPO || DEFAULT_RELEASE_REPO, activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
   const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);

@@ -1,7 +1,7 @@
 /* util.mjs — small shared helpers: OPC UA quality codes, time zones, ISO time. */
 
 /* OPC UA StatusCodes the sim publishes. Values are the unsigned 32-bit codes; QuestDB stores the
-   SIGNED 32-bit form (contracts/questdb.sql § CONVENTIONS), see signedQ(). */
+   SIGNED 32-bit form (contracts/questdb.sql § CONVENTIONS) (q | 0). */
 export const Q = {
   Good: 0x00000000,
   Uncertain: 0x40000000,
@@ -9,7 +9,6 @@ export const Q = {
   BadNotConnected: 0x808A0000,
   BadOutOfRange: 0x803C0000
 };
-export const signedQ = q => q | 0;
 export const qualityName = q => (q === 0 ? 'Good' : ((q >>> 30) === 1 ? 'Uncertain' : ((q >>> 31) ? 'Bad' : 'Good')));
 
 /* sensor-quality effects (sim/src/sensor.mjs): the original six faults, then the composable effects */
@@ -49,3 +48,11 @@ export class LocalTime {
 
 /* "06:00" → minutes after midnight */
 export const hhmm = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+
+/* the OPC UA server's limits (why these: opcua.mjs); here so the CLI can read them without loading node-opcua */
+export const OPCUA_LIMITS = Object.freeze({
+  maxSessions: 2000,
+  maxConnectionsPerEndpoint: 1000,
+  maxSubscriptionsPerSession: 1000,
+  maxSubscriptions: 20000
+});

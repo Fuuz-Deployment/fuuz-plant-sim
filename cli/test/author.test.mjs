@@ -6,7 +6,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, EXIT } from '../src/cli.mjs';
-import { OPCUA_MAX_SESSIONS } from '../src/author.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -141,9 +140,4 @@ test('usage errors: unknown command and unknown flag exit 2 with a JSON error', 
   assert.equal(a.doc.error.code, 'USAGE');
   const b = await cli('types', '--nope');
   assert.equal(b.code, EXIT.USAGE);
-});
-
-test('constants match the sim they describe', () => {
-  const src = fs.readFileSync(path.join(REPO, 'sim', 'src', 'opcua.mjs'), 'utf8');
-  assert.equal(Number(/maxSessions:\s*(\d+)/.exec(src)[1]), OPCUA_MAX_SESSIONS);
 });

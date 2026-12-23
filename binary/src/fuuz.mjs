@@ -16,7 +16,7 @@ import path from 'node:path';
 /* {dir}: the simulator's folder in its repository (package.json repository.directory, e.g. sims/apps/opcua-mes), where its .fuuz file is */
 export const DEFAULT_PACKAGE_BASE = 'https://raw.githubusercontent.com/{owner}/{repo}/{ref}/{dir}';
 
-/* a host the user typed, without scheme or path: "https://build.mfgx.fuuz.app/x" → "build.mfgx.fuuz.app" */
+/* a host the user typed, without scheme or path: "https://acme.fuuz.app/x" → "acme.fuuz.app" */
 export function tenantHost(s) {
   const h = String(s || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
   if (!h) { return null; }
@@ -24,8 +24,8 @@ export function tenantHost(s) {
   return h;
 }
 
-/* a tenant { host, apiUrl? } (or the old { tenantHost }): its GraphQL API */
-export const apiUrl = t => { const host = t?.host || t?.tenantHost; return (t?.apiUrl || (host ? 'https://api.' + host : null))?.replace(/\/+$/, '') || null; };
+/* a tenant { host, apiUrl? }: its GraphQL API */
+export const apiUrl = t => { const host = t?.host; return (t?.apiUrl || (host ? 'https://api.' + host : null))?.replace(/\/+$/, '') || null; };
 export const dashboardUrl = (host, route) => (host && route ? 'https://' + host + (route.startsWith('/') ? route : '/' + route) : null);
 export const packageManagementUrl = host => (host ? 'https://' + host + '/system/configuration/installedPackages?component=ManualInstallation' : null);
 
@@ -121,10 +121,10 @@ export function packageState(node, expected) {
   return { ...base, state: 'installed' };
 }
 
-/* a tenant's API key file, this user only: <home>/fuuz-api-keys/<id> (id null: the old single <home>/fuuz-api-key) */
+/* a tenant's API key file, this user only: <home>/fuuz-api-keys/<id> */
 export const safeId = id => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
-export function keyStore(home, id = null) {
-  const f = id == null ? path.join(home, 'fuuz-api-key') : path.join(home, 'fuuz-api-keys', safeId(id));
+export function keyStore(home, id) {
+  const f = path.join(home, 'fuuz-api-keys', safeId(id));
   return {
     has: () => { try { return fs.statSync(f).size > 0; } catch { return false; } },
     get: () => { try { return fs.readFileSync(f, 'utf8').trim() || null; } catch { return null; } },

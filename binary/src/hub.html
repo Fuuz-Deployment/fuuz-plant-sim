@@ -351,7 +351,7 @@ const PAGES = {
   'fuuz/packages': { group: 'Fuuz', title: 'Packages', icon: 'box', live: true, tabs: [['all', 'Installed state'], ['updates', 'Update available'], ['failed', 'Failed'], ['install', 'Install by URL']] },
   'fuuz/dashboards': { group: 'Fuuz', title: 'Dashboards', icon: 'dash', live: true, tabs: [['all', 'Dashboards']] },
   'fuuz/tenant': { group: 'Fuuz', title: 'Tenants', icon: 'building', live: true, tabs: [['tenants', 'Tenants'], ['edit', 'Add or edit']] },
-  'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['instructions', 'Instructions'], ['skills', 'Skills'], ['tools', 'Tools']] },
+  'agents/mcp': { group: 'Agents', title: 'MCP', icon: 'bot', tabs: [['connect', 'Connect'], ['skills', 'Skills'], ['tools', 'Tools']] },
   'agents/authoring': { group: 'Agents', title: 'Authoring', icon: 'edit', tabs: [['overview', 'Build a plant'], ['commands', 'Commands']] },
   'setup': { group: 'Help', title: 'Setup wizard', icon: 'flag', live: true, tabs: [['steps', 'Steps']] },
   'help': { group: 'Help', title: 'Help', icon: 'help', tabs: [['start', 'Getting started'], ['simulators', 'Installing simulators'], ['gateway', 'Connecting a gateway'], ['package', 'Installing a package'], ['tenants', 'Tenants'], ['agents', 'MCP and agents'], ['scenarios', 'Scenarios'], ['ports', 'Port 102 on Linux'], ['troubleshooting', 'Troubleshooting']] },
@@ -769,13 +769,10 @@ const RENDER = {
     const head = '<h1>MCP</h1><span class="sp"></span><span class="sub2">fuuz-sim mcp · stdio</span>';
     if (!m) { return cardFrame(r, head, loading); }
     let body;
-    if (r.tab === 'instructions') {
-      body = '<p class="lead">What the server tells every assistant when it connects: the <code>instructions</code> of <code>initialize</code> (MCP 2025-11-25) and of <code>server/discover</code> (2026-07-28).</p><pre class="box">' + esc(m.instructions) + '</pre>';
-    } else if (r.tab === 'skills') {
+    if (r.tab === 'skills') {
       body = '<p class="lead">Served through the Skills extension <code>' + esc(m.extensions.join(', ')) + '</code> (<code>skills/list</code>, <code>skills/get</code>), as resources (<code>resources/read</code>) and as prompts.</p>' +
-        (m.skills.map(k => '<h2>' + esc(k.name) + '</h2><p class="sub2">' + esc(k.uri) + ' · ' + k.files.length + ' file' + (k.files.length === 1 ? '' : 's') + '</p><p>' + esc(k.description) + '</p>' +
-          '<details><summary>Read the skill</summary><div class="card" style="padding:16px;margin-top:8px"><pre class="doc">' + esc(k.body) + '</pre></div></details>' +
-          '<table style="margin-top:12px"><thead><tr><th>Resource</th><th>Size</th><th>Digest</th></tr></thead><tbody>' + k.files.map(f => '<tr><td class="mono">' + esc(f.uri) + '</td><td>' + f.size + '</td><td class="mono sub2">' + esc(f.digest.slice(0, 23)) + '…</td></tr>').join('') + '</tbody></table>').join('') || '<p class="empty">No skills are bundled.</p>');
+        (m.skills.map(k => '<h2>' + esc(k.name) + '</h2><p class="sub2">' + esc(k.uri) + '</p><p>' + esc(k.description) + '</p>' +
+          '<details><summary>Read the skill</summary><div class="card" style="padding:16px;margin-top:8px"><pre class="doc">' + esc(k.body) + '</pre></div></details>').join('') || '<p class="empty">No skills are bundled.</p>');
     } else if (r.tab === 'tools') {
       body = '<table><thead><tr><th>Tool</th><th>What it does</th><th></th></tr></thead><tbody>' + m.tools.map(t => '<tr><td class="mono">' + esc(t.name) + '</td><td>' + esc(t.description) + '</td><td>' + (t.readOnly ? '<span class="pill neutral">read only</span>' : '') + '</td></tr>').join('') + '</tbody></table>';
     } else {

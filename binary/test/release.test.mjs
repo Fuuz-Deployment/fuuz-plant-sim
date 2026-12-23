@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { releaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, extractTarGz, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
+import { releaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
+import { extractTarGz } from '../../sims/install/sims-archive.mjs';
 import { SimManager, findSims } from '../src/hub.mjs';
 import { installUrl, sourceRepo } from '../src/fuuz.mjs';
 

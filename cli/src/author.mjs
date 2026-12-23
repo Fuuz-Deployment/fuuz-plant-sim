@@ -12,7 +12,7 @@ import path from 'node:path';
 import { loadCatalog, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
 import { FUNCTIONS } from '../../contracts/lib/expr.mjs';
 import { validateAll, CONTEXT_ROOTS } from '../../contracts/validate.mjs';
-import { SENSOR_FAULTS } from '../../sim/src/util.mjs';
+import { SENSOR_FAULTS, OPCUA_LIMITS } from '../../sim/src/util.mjs';
 import { EXIT, CliError, usageError } from './errors.mjs';
 
 export { SENSOR_FAULTS };
@@ -20,8 +20,8 @@ export { SENSOR_FAULTS };
 const SIZES = ['S', 'M', 'L'];
 const SCHEMAS = { archetype: 'archetype.schema.json', profile: 'profile.schema.json', binding: 'binding.schema.json' };
 /* The Fuuz gateway opens one OPC UA session per subscribed point, so a size whose tag count passes the
-   sim's maxSessions (sim/src/opcua.mjs OPCUA_LIMITS) will not fully subscribe. */
-export const OPCUA_MAX_SESSIONS = 2000;
+   sim's maxSessions (sim/src/util.mjs OPCUA_LIMITS) will not fully subscribe. */
+const { maxSessions } = OPCUA_LIMITS;
 /* contracts/profile.md: "S should be small (it is the first gateway test)". */
 export const S_TAG_ADVICE = 150;
 const ID_RE = /^[a-z][a-zA-Z0-9-]*$/;
@@ -209,7 +209,7 @@ function check(ctx, only, { lint = false, strict = false } = {}) {
       const S = t.sizes.S;
       if (S && S.tags > S_TAG_ADVICE) { warnings.push({ where: 'profile ' + t.id + ' size S', message: S.tags + ' tags: S is the first gateway test and should stay under about ' + S_TAG_ADVICE, rule: 'small-s' }); }
       for (const [s, c] of Object.entries(t.sizes)) {
-        if (c.tags > OPCUA_MAX_SESSIONS) { warnings.push({ where: 'profile ' + t.id + ' size ' + s, message: c.tags + ' tags is above the sim\'s ' + OPCUA_MAX_SESSIONS + ' OPC UA sessions (the Fuuz gateway opens one per point): raise OPCUA_LIMITS in sim/src/opcua.mjs', rule: 'opcua-sessions' }); }
+        if (c.tags > maxSessions) { warnings.push({ where: 'profile ' + t.id + ' size ' + s, message: c.tags + ' tags is above the sim\'s ' + maxSessions + ' OPC UA sessions (the Fuuz gateway opens one per point): raise OPCUA_LIMITS in sim/src/util.mjs', rule: 'opcua-sessions' }); }
       }
       if (!t.sizes.S) { warnings.push({ where: 'profile ' + t.id, message: 'no size S: give the gateway a small first test', rule: 'small-s' }); }
     }

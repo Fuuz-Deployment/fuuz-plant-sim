@@ -35,13 +35,8 @@ const hostTarget = () => (process.platform === 'win32' ? 'win' : process.platfor
 
 /* ── pack ── */
 
-/*
- * Bundled code still asks where it lives: node-opcua finds its nodeset XML next to its own source,
- * the backfill worker and the DDL are found next to sim/src. Rewrite import.meta.* in every module to
- * the same path inside the runtime folder, rooted at __rtRoot, and ship those files at those paths.
- */
 /* a path inside the repo, as the runtime folder mirrors it. esbuild may report a module under another
-   name for the same folder (on the home pc D:\dev is also V:\), so fall back to the repo's folder name. */
+   name for the same folder (a drive mounted at two places), so fall back to the repo's folder name. */
 export function repoRel(file) {
   const r = path.relative(REPO, file);
   if (!r.startsWith('..') && !path.isAbsolute(r)) { return slash(r); }

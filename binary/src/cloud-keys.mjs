@@ -130,14 +130,6 @@ export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 100
       save();
       return { key, record: publicKey(rec), old: publicKey(old) };
     },
-    /* drop keys revoked, expired or retired more than olderThanDays ago */
-    prune({ olderThanDays = 30 } = {}) {
-      const cut = now() - olderThanDays * DAY;
-      const before = load().length;
-      recs = load().filter(r => !((r.revoked && Date.parse(r.revoked) < cut) || Date.parse(r.expires) < cut || (r.retireAt && Date.parse(r.retireAt) < cut)));
-      if (recs.length !== before) { save(); }
-      return before - recs.length;
-    },
     /*
      * the check for every request: { ok, reason, key } where key is the public record. The hash of
      * the presented key is compared with every stored hash in constant time, with no early exit, and
@@ -166,7 +158,6 @@ export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 100
       const r = load().find(x => x.id === id);
       if (r) { r.lastUsed = iso(now()); r.requests = (r.requests || 0) + 1; later(); }
     },
-    flush() { if (dirty) { save(); } },
     close() { if (dirty) { save(); } clearTimeout(timer); timer = null; }
   };
 }
