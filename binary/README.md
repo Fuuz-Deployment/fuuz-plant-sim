@@ -110,8 +110,9 @@ plus **Remove with its data**.
   answers, with the `docker compose -p fuuz-sims-broker -f broker.compose.yml up -d` command; one whose env binds an
   address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
   `sims/install/README.md`).
-- **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/main/<repository.directory>/<package>@<version>.fuuz`:
-  the simulator's own folder, `sims/apps/<id>/`. A HEAD request checks it; the page says when it is not there yet.
+- **Its Fuuz package URL** is `https://raw.githubusercontent.com/<owner>/<repo>/<commit>/<repository.directory>/<package>@<version>.fuuz`:
+  the simulator's own folder, `sims/apps/<id>/`, at the commit its release was built from (`install/release.json`), since
+  `main` keeps only each package's newest version. A suite checkout, or a simulator without a release, uses `main`. A HEAD request checks it; the page says when it is not there yet.
 - With a suite checkout (`--suite`), its simulators run from it and the release's are not installed over them.
 
 ### Simulators from a suite checkout

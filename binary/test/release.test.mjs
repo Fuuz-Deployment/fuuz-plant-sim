@@ -238,3 +238,20 @@ test('install URL: the simulator\'s folder in the repository (repository.directo
   assert.deepEqual([f.installUrl, f.installUrlState, seen], [a, 'missing', [a]], 'no other place is tried');
   assert.equal(fuuzFor({ fuuz: pkg, source: src }, null, null, null, { status: () => 'ok' }).installUrlState, 'ok');
 });
+
+test('install URL of a released simulator: the commit its release was built from, so a newer package on main cannot break it', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-commit-')), pkg = { package: 'Plant Sim Labels', packageVersion: '0.3.0' }, commit = 'a'.repeat(40);
+  const sim = (id, release) => {
+    const dir = path.join(root, id);
+    fs.mkdirSync(path.join(dir, 'install'), { recursive: true }); fs.mkdirSync(path.join(dir, 'node_modules'));
+    fs.writeFileSync(path.join(dir, 'install', 'sim.json'), JSON.stringify({ id, title: id, ui: 7126, fuuz: pkg }));
+    fs.writeFileSync(path.join(dir, 'install', 'release.json'), JSON.stringify({ id, version: '2.1.0', ...release }));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ repository: { url: 'https://github.com/Fuuz-Deployment/fuuz-plant-sim', directory: 'sims/apps/' + id }, scripts: { start: 'node dist/main.js' } }));
+  };
+  const url = (ref, id) => 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/' + ref + '/sims/apps/' + id + '/Plant%20Sim%20Labels%400.3.0.fuuz';
+  try {
+    sim('pinned', { commit }); sim('no-commit', {}); sim('odd-commit', { commit: '../x' });
+    const got = Object.fromEntries(findSims([root]).map(s => [s.id, installUrl(null, s.source, s.fuuz)]));
+    assert.deepEqual(got, { pinned: url(commit, 'pinned'), 'no-commit': url('main', 'no-commit'), 'odd-commit': url('main', 'odd-commit') });
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
