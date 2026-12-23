@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { findSims, startCommand, simEnv, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
-import { GATEWAY, COMMANDS, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
+import { GATEWAY, COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'fuuz-sim-hub-'));
@@ -391,6 +391,17 @@ test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status 
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, streaming: true });
   assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0 }) })).streaming, false);
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async () => Response.json({ error: 'not installed with a Fuuz gateway' }, { status: 404 }) }), { answered: false, status: 404, error: 'not installed with a Fuuz gateway' });
+});
+
+test('the wizard\'s gateway file: a release names its own console image and links its own asset; a dev build keeps the checkout\'s', () => {
+  const file = fs.readFileSync(new URL('../../sims/gateway/install/docker-compose.yml', import.meta.url), 'utf8');
+  const image = s => s.match(/image: \$\{CONSOLE_IMAGE:-(.+)\}/)[1];
+  const r = releasedGateway(file, '1.0.0-rc.4');
+  assert.equal(image(r.compose), 'ghcr.io/fuuz-deployment/plant-sim-gateway-console:1.0.0-rc.4');
+  assert.equal(r.compose.replace(image(r.compose), image(file)), file, 'nothing else changes');
+  assert.equal(r.rawUrl, 'https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/download/v1.0.0-rc.4/gateway.compose.yml');
+  assert.deepEqual(releasedGateway(file, '0.0.0-dev'), { compose: file, rawUrl: GATEWAY.rawUrl, rawFile: 'docker-compose.yml' });
+  assert.throws(() => releasedGateway('name: x\n', '1.0.0'), /no plant-sim-gateway-console image/);
 });
 
 test('setup wizard API: progress kept, the compose file served, a simulator\'s status proxied', async () => {
