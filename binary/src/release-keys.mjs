@@ -5,4 +5,5 @@
  * an app only trusts the keys it was built with, so ship the new key in a release before signing with it.
  */
 export const RELEASE_KEYS = [
+  'MCowBQYDK2VwAyEAUhMmifUyvfBVGG3Ef5/hZ4ZlMQbNnRd3edqbJzTkm1c='
 ];
