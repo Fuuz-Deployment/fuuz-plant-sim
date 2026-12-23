@@ -8,7 +8,7 @@
  *   labelsSignal<X>    Integration  one per simulator source: Device Subscription node -> labelsOnSignal. Shipped inactive:
  *                                   activate it once the subscription exists (README "Wire a simulator").
  *   labelsDesignApi    Screen       the screen's only server: list, get, save, setActive, preview, print, seed.
- *   labelsSeed         System       creates the sample formats (and the Zpl render format) when they are missing.
+ *   labelsSeed         System       creates the sample formats, the Zpl render format and the custom fields when they are missing.
  *   labelMap<Design>   System       one per sample design: Request -> Prepare (string work, optional) -> Data Mapping node
  *                                   (the design's native Fuuz Data Mapping, mappings/*.json) -> { values }. labelsPrint
  *                                   runs it with $executeFlow (lib/mapping.mjs, formats/mappings.mjs).
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { FORMATS, SOURCES, designInput, subscriptionId, GATEWAY } from '../formats/index.mjs';
 import { MAPPINGS } from '../formats/mappings.mjs';
 import { mappingFlow } from '../lib/mapping.mjs';
+import { CUSTOM_FIELDS } from './custom-fields.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const CORE_SRC = fs.readFileSync(path.join(HERE, '..', 'lib', 'core.js'), 'utf8').replace(/\r\n/g, '\n');
@@ -289,6 +290,8 @@ export const SEED_QUERY = 'query LabelsSeedState($where: DocumentDesignWhereInpu
 export const SEED_CREATE = 'mutation LabelsSeedCreate($d: [DocumentDesignCreatePayloadInput!]!, $v: [DocumentDesignVersionCreatePayloadInput!]!) { createDocumentDesign(payload: $d) { id } versions: createDocumentDesignVersion(payload: $v) { id number documentDesignId } }';
 export const DEPLOY = 'mutation LabelsDeploy($p: [DeployDocumentDesignVersionPayloadInput!]!) { deployed: deployDocumentDesignVersion(payload: $p) { id } }';
 export const CUSTOM_FIELDS_UPDATE = 'mutation LabelsCustomFields($u: [DocumentDesignUpdatePayloadInput!]!) { meta: updateDocumentDesign(payload: $u) { id } }';
+export const FIELDS_QUERY = 'query LabelsFields($where: DataModelCustomFieldWhereInput!) { fields: dataModelCustomField(where: $where, first: 200) { edges { node { id apiFieldName } } } }';
+export const FIELDS_CREATE = 'mutation LabelsFieldsCreate($c: [DataModelCustomFieldCreatePayloadInput!]!) { fieldsCreated: createDataModelCustomField(payload: $c) { id } }';
 export const FORMAT_CREATE = 'mutation LabelsZplFormat($f: [DocumentRenderFormatCreatePayloadInput!]!) { createDocumentRenderFormat(payload: $f) { id } }';
 
 export function labelsSeed() {
@@ -308,7 +311,7 @@ export function labelsSeed() {
       variablesTransform: '{ "f": [ { "create": { "id": "Zpl", "label": "ZPL", "description": "Zebra Programming Language label (raw printer commands)", "mimeType": "text/plain", "extension": "zpl" } } ] }' },
       'The label history (DocumentRender) needs the render format Zpl.'),
     n('fErr', 'Format not created', 'mergeContext', { transform: '{ "warnings": ["The Zpl render format could not be created: " & $state.lastError.message] }', nextNodes: ['any'] }),
-    n('any', 'Anything to create?', 'ifElse', { transform: '$count($state.context.missing) > 0', onTrueNextNodes: ['mk'], onFalseNextNodes: ['done'] }),
+    n('any', 'Anything to create?', 'ifElse', { transform: '$count($state.context.missing) > 0', onTrueNextNodes: ['mk'], onFalseNextNodes: ['tryM'] }),
     n('mk', 'Create designs and versions', 'mutate', { api: 'Application', mutation: SEED_CREATE, nextNodes: ['mkk'], variablesTransform: `(
   $m := $state.context.missing;
   { "d": [$m.{ "create": { "id": id, "name": name, "description": description, "active": true, "primaryGenerationDataFlowId": "${ID.print}" } }],
@@ -316,13 +319,23 @@ export function labelsSeed() {
 )` }),
     n('mkk', 'Keep the versions', 'mergeContext', { transform: '{ "versions": [versions] }', nextNodes: ['dep'] }),
     n('dep', 'Deploy them', 'mutate', { api: 'Application', mutation: DEPLOY, nextNodes: ['tryM'], variablesTransform: '{ "p": [$state.context.versions.{ "documentDesignVersionId": id }] }' }),
-    n('tryM', 'Try the custom fields', 'tryCatch', { tryNextNodes: ['meta'], catchNextNodes: ['metaErr'] }),
+    n('tryM', 'Try the custom fields', 'tryCatch', { tryNextNodes: ['cfQ'], catchNextNodes: ['metaErr'] }),
+    n('cfQ', 'Which custom fields exist', 'query', { api: 'application', query: FIELDS_QUERY, variablesTransform: '{ "where": { "dataModelName": { "_eq": "DocumentDesign" } } }', nextNodes: ['cfPlan'] }),
+    n('cfPlan', 'Which are missing', 'mergeContext', { nextNodes: ['cfAny'], transform: `(
+  $have := fields.edges.node.apiFieldName;
+  $all := ${JSON.stringify(CUSTOM_FIELDS)};
+  { "newFields": [$all[$not(apiFieldName in $have)]] }
+)` }, 'By API name: the MES Label Designer uses seven of the same fields. A field that exists is never changed.'),
+    n('cfAny', 'Fields to create?', 'ifElse', { transform: '$count($state.context.newFields) > 0', onTrueNextNodes: ['cfMk'], onFalseNextNodes: ['metaAny'] }),
+    n('cfMk', 'Create the missing custom fields', 'mutate', { api: 'Application', mutation: FIELDS_CREATE, nextNodes: ['cfMade'], variablesTransform: '{ "c": [$state.context.newFields.{ "create": $ }] }' }),
+    n('cfMade', 'Keep their names', 'mergeContext', { transform: '{ "fieldsCreated": [$state.context.newFields.apiFieldName] }', nextNodes: ['metaAny'] }),
+    n('metaAny', 'New designs to describe?', 'ifElse', { transform: '$count($state.context.missing) > 0', onTrueNextNodes: ['meta'], onFalseNextNodes: ['done'] }),
     n('meta', 'Write the custom fields', 'mutate', { api: 'Application', mutation: CUSTOM_FIELDS_UPDATE, nextNodes: ['done'],
       variablesTransform: '{ "u": [$state.context.missing.{ "where": { "id": id }, "update": { "_customFields": customFields } }] }' }),
-    n('metaErr', 'Custom fields not written', 'mergeContext', { transform: '{ "warnings": $append($exists($state.context.warnings) ? $state.context.warnings : [], ["Designs created, but their custom fields were not written (provision them first: node package.mjs --emit <dir>, setup.graphql): " & $state.lastError.message]) }', nextNodes: ['done'] }),
-    n('done', 'Respond', 'response', { nextNodes: [], responseTransform: '{ "ok": true, "created": [$state.context.missing.id], "existing": $state.context.existing, "warnings": $exists($state.context.warnings) ? $state.context.warnings : [] }' })
+    n('metaErr', 'Custom fields not written', 'mergeContext', { transform: '{ "warnings": $append($exists($state.context.warnings) ? $state.context.warnings : [], ["The custom fields of the sample designs were not written. Labels still print. Saving a design writes its fields: " & $state.lastError.message]) }', nextNodes: ['done'] }),
+    n('done', 'Respond', 'response', { nextNodes: [], responseTransform: '{ "ok": true, "created": [$state.context.missing.id], "existing": $state.context.existing, "fieldsCreated": $exists($state.context.fieldsCreated) ? $state.context.fieldsCreated : [], "warnings": $exists($state.context.warnings) ? $state.context.warnings : [] }' })
   ];
-  return { id: ID.seed, header: header(ID.seed, 'System', `Labels: creates the ${SEEDS.length} sample label formats (DocumentDesign + version 1.0.0, deployed, custom fields) and the Zpl render format when missing. Input {} or { ids: [...] }. Safe to run again.`), nodes };
+  return { id: ID.seed, header: header(ID.seed, 'System', `Labels: creates the ${SEEDS.length} sample label formats (DocumentDesign + version 1.0.0, deployed), the Zpl render format and the DocumentDesign custom fields when missing. Input {} or { ids: [...] }. Safe to run again.`), nodes };
 }
 
 /* ---------------------------------------------------------------------------------------------------- labelsDesignApi */
@@ -444,7 +457,7 @@ export function labelsDesignApi() {
     n('saveMeta', 'Write the custom fields', 'mutate', { api: 'Application', mutation: CUSTOM_FIELDS_UPDATE, nextNodes: ['saveR'],
       variablesTransform: '{ "u": [ { "where": { "id": $state.context.save.id }, "update": { "_customFields": $state.context.save.customFields } } ] }' },
       'site, product family, size, dpi, source and printer on DocumentDesign (custom fields), for the platform tables and filters.'),
-    n('saveMetaErr', 'Custom fields not written', 'mergeContext', { transform: '{ "metaWarning": "Saved, but the DocumentDesign custom fields were not written (provision them: setup.graphql): " & $state.lastError.message }', nextNodes: ['saveR'] }),
+    n('saveMetaErr', 'Custom fields not written', 'mergeContext', { transform: '{ "metaWarning": "Saved, but the DocumentDesign custom fields were not written (click Load sample formats to create them, then save again): " & $state.lastError.message }', nextNodes: ['saveR'] }),
     n('saveR', 'Respond: saved', 'response', { nextNodes: [], responseTransform: `(
   $c := $state.context;
   { "ok": true, "id": $c.save.id, "created": $c.save.created, "versionId": $c.version.id, "number": $c.version.number, "design": $c.save.design,

@@ -172,7 +172,7 @@ test('labelsDesignApi: seed (idempotent), list, get, save new (1.0.0) and again 
   const s1 = await api('seed');
   assert.equal(s1.created.length, 5);
   assert.ok(t.db.formats.has('Zpl'), 'the Zpl render format was created');
-  assert.match(s1.warnings.join(' '), /custom fields were not written/);
+  assert.match(s1.warnings.join(' '), /custom fields of the sample designs were not written/);
   const s2 = await api('seed');
   assert.equal(s2.created.length, 0);
   assert.equal(s2.existing.length, 5);
@@ -225,4 +225,42 @@ test('labelsDesignApi preview: the server result for the last event from the his
   assert.equal(pv.ok, true);
   assert.equal(pv.dryRun, true);
   for (const want of Object.values(f.sample.expect)) { assert.ok(pv.zpl.includes(want)); }
+});
+
+test('labelsSeed: creates only the missing custom fields, once, and leaves existing ones alone', async () => {
+  const seedTenant = () => { const t = memoryTenant(); for (const f of allFlows()) { t.flows[f.id] = f; } return t; };
+  const seed = t => runFlow(t.flows[ID.seed], {}, t);
+
+  const t = seedTenant();
+  const theirs = { id: 'mes1', dataModelName: 'DocumentDesign', apiFieldName: 'pageWidth', label: 'Their own width' };
+  t.db.fields.push({ ...theirs }, { id: 'x', dataModelName: 'Product', apiFieldName: 'labelSite', label: 'Another model' });
+  const s1 = await seed(t);
+  assert.deepEqual(s1.warnings, []);
+  assert.equal(s1.fieldsCreated.length, 12);
+  assert.equal(t.db.fields.length, 14, 'one record per field');
+  assert.ok(!s1.fieldsCreated.includes('pageWidth'));
+  assert.ok(s1.fieldsCreated.includes('labelSite'), 'the same name on another model does not count');
+  assert.deepEqual(t.db.fields.find(f => f.id === 'mes1'), theirs);
+  assert.ok([...t.db.designs.values()].every(d => d.customFields.documentEngine === 'zpl-handlebars'));
+  const s2 = await seed(t);
+  assert.deepEqual([s2.fieldsCreated, s2.created, s2.warnings], [[], [], []]);
+
+  /* designs from an older install, no fields yet: the fields are added, the designs stay as they are */
+  const old = seedTenant();
+  SEEDS.forEach(old.addDesign);
+  const s3 = await seed(old);
+  assert.equal(s3.fieldsCreated.length, 13);
+  assert.deepEqual(s3.created, []);
+
+  /* one missing field is still sent as a list */
+  old.db.fields.pop();
+  assert.equal((await seed(old)).fieldsCreated.length, 1);
+
+  /* not allowed to create fields: the designs are created anyway, with a warning */
+  const no = seedTenant();
+  no.fieldsRefused = true;
+  const s4 = await seed(no);
+  assert.equal(s4.ok, true);
+  assert.equal(s4.created.length, 5);
+  assert.match(s4.warnings.join(' '), /Not authorized/);
 });

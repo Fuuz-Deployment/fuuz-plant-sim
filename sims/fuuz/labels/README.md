@@ -82,9 +82,9 @@ There are 13 `DocumentDesign` custom fields. Every save mirrors the design into 
 
 The Document fields use the same API names as the MES Label Designer's fields.
 
-Provision the custom fields once per tenant with `setup.graphql` (`node package.mjs --emit <dir>`). The same file creates the `Zpl` render format. If the tenant already has some of these fields or the format, drop them from the variables.
+`labelsSeed` (the screen's **Load sample formats** button) creates the fields that are missing, and the `Zpl` render format. It matches by API name and never changes a field that exists. The package does not carry the field definitions, because the MES Label Designer uses seven of them too, and an install or uninstall here must not touch those.
 
-Until the fields exist, saves still work: the custom-field write is wrapped in a try/catch and comes back as a warning.
+Until the fields exist, saves still work: the custom-field write is wrapped in a try/catch and comes back as a warning. To create the fields without the button, run `setup.graphql` (`node package.mjs --emit <dir>`), without the ones the tenant already has.
 
 ### Label history
 
@@ -172,7 +172,7 @@ It ignores printer settings (`^CI ^PQ ^PR ^MD …`) and warns about anything els
 | `labelsOnSignal` | System | Input: `{ device, message }`.<br>1. Normalizes the gateway message: the routing key gives the subscription key; MQTT messages give the topic and JSON payload; Modbus messages give the words; tag messages give the value.<br>2. Loads the active `zplLabel_` designs and keeps those whose trigger takes this message (device, subscription, topic filter).<br>3. Compares each against its last label: `change` checks the key, `everyN` checks whether the counter crossed a multiple of N, `always` always prints.<br>4. Calls `labelsPrint` for each design that should print. |
 | `labelsPrint` | System | One label. Input: `{ designId, event \| message (+ device, read), values?, printerDeviceId?, copies?, dryRun?, allowMissing?, ack?, source?, design? }`.<br>1. Runs the design's mapping flow (or, for a design without one, its JSONata bindings).<br>2. Merges the template. Values inside `^FD` are hex-escaped under `^FH`, so `^ ~ _` in data cannot break the label. Formats: `upper`, `digits:N`, `max:N`, `fixed:N`, `int`, `gs1` (adds the check digit).<br>3. Refuses to print when a value is missing, unless `allowMissing` is set.<br>4. Prints with `printerPrintRaw { filename: <id>-<millis>.zpl, data }`, if a printer is configured.<br>5. Records a `DocumentRender`.<br>6. Acknowledges the PLC handshake, if the trigger has one and printing did not fail. |
 | `labelsDesignApi` | Screen | The screen's API: `list`, `get`, `lookups` (printers, subscriptions), `save`, `setActive`, `preview`, `print`, `seed`. |
-| `labelsSeed` | System | Creates the 5 sample formats (and the `Zpl` render format) when they are missing. Safe to run again. The screen's "Load sample formats" button calls it. |
+| `labelsSeed` | System | Creates the 5 sample formats, the `Zpl` render format and the 13 custom fields when they are missing. Safe to run again. The screen's "Load sample formats" button calls it. |
 | `labelMap<Design>` | System | One per sample design: the event through the design's Data Mapping (see above). Answers `{ values }` or `{ values: {}, error }`. |
 | `labelsSignal<Simulator>` | Integration | A Device Subscription node, then `labelsOnSignal`. There is one per source and they **ship inactive** (see below). |
 
@@ -214,7 +214,7 @@ The gateway `sims-gateway` and the simulator devices come from the simulator pac
    | `sims.simsMqttFactory.postproduction` | MQTT topics | `acme/detroit/assembly/line1/+/PostProduction`, JSON |
    | `sims.simsFoodPlantOpcua.Filler_ProdProcessedCount` | Node values | Already installed by the Food Plant package |
 
-3. **Run `setup.graphql`** once (custom fields, `Zpl` format). Then open **Label Designs** and click **Load sample formats**.
+3. Open **Label Designs** and click **Load sample formats**. This also creates the custom fields and the `Zpl` format.
 
 4. **Map the topic to the label.** Open a design's Mapping tab:
    - Pick the printer.

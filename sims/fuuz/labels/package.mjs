@@ -14,7 +14,7 @@
  *
  * Selections (records that must exist in the source tenant when the package is exported): the module group and
  * module, the data mappings (one per sample design: they must be in the source tenant, deployed), the flows, the screen
- * and its route. Not shipped: custom field definitions (setup.graphql), the sample label
+ * and its route. Not shipped: custom field definitions (labelsSeed creates the missing ones), the sample label
  * designs (labelsSeed creates them on the target), the printer device and the subscriptions (the learner's exercise).
  */
 import fs from 'node:fs';
