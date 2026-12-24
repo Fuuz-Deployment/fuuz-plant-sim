@@ -54,6 +54,8 @@ export function kojoCompose({ gateway = lf(path.join(SIMS, 'gateway/install/dock
     # A port that another program here uses: delete its line, the gateway reaches the simulator without it
     ports:
 ${ports.map(p => `      - "${OWN.includes(p) ? '127.0.0.1' : '\${SIMS_BIND:-127.0.0.1}'}:${p}:${p}"`).join('\n')}
+    environment:
+      GATEWAY_PORT: "\${GATEWAY_PORT:-5990}"          # for its links to the gateway's page
     volumes: ["kojo-data:/data"]
     networks:
       plant-floor: { ipv4_address: ${KOJO_IP} }
@@ -69,6 +71,9 @@ ${ports.map(p => `      - "${OWN.includes(p) ? '127.0.0.1' : '\${SIMS_BIND:-127.
   out = once(out, '      plant-floor: { ipv4_address: 172.30.0.240, aliases: [sims-gateway] }\n', '      plant-floor: { ipv4_address: 172.30.0.240, aliases: [sims-gateway] }\n      plcs: { ipv4_address: 198.18.0.240 }\n');
   out = once(out, '\nvolumes:\n  gateway-data:', '\nvolumes:\n  kojo-data:\n  broker-data:\n  gateway-data:');
   out = once(out, '  plant-floor: { external: true }', '  plant-floor: { ipam: { config: [{ subnet: 172.30.0.0/24 }] } }\n  plcs: { ipam: { config: [{ subnet: 198.18.0.0/24 }] } }');
+  /* GATEWAY_PORT changes the published port only: Kōjō finds the gateway on 5990, and the port can change after the first start */
+  out = once(out, '      GATEWAY_PORT: "${GATEWAY_PORT:-5990}"\n', '      GATEWAY_PORT: "5990"\n');
+  out = once(out, ':${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"', ':${GATEWAY_PORT:-5990}:5990"');
   out = out.replaceAll(SHARED, SUBNET);
 
   return `# Fuuz Kōjō, the Fuuz device gateway and the MQTT broker in Docker, from this one file:

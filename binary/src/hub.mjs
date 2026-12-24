@@ -19,7 +19,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 import { localHost, IN_DOCKER } from './local.mjs';
-import { gatewayProbe } from './setup.mjs';
+import { gatewayPage, gatewayProbe } from './setup.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, defaultReleaseSource, BROKER } from './release.mjs';
@@ -70,7 +70,7 @@ export function simEnv(sim, dataDir, base = process.env, inDocker = IN_DOCKER) {
   const fuuz = Object.fromEntries(Object.entries({
     FUUZ_PACKAGE_NAME: f.package, FUUZ_PACKAGE_VERSION: f.packageVersion, FUUZ_DASHBOARD_ROUTE: f.dashboardRoute, FUUZ_ROLE: f.role, FUUZ_DEVICES: (f.devices || []).join(',') || undefined,
     /* the shared sims gateway (setup.mjs GATEWAY): the simulator's own Connect to Fuuz guide and GET /api/fuuz/status */
-    ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: gatewayProbe(inDocker) } : {})
+    ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: gatewayPage(inDocker), FUUZ_GATEWAY_PROBE: gatewayProbe(inDocker) } : {})
   }).filter(([, v]) => v));
   const nodeOptions = simNodeOptions(base);
   const env = inDocker && sim.env?.BROKER_URL ? { ...sim.env, BROKER_URL: sim.env.BROKER_URL.replace('//localhost:', '//' + brokerHost(true) + ':') } : sim.env || {};

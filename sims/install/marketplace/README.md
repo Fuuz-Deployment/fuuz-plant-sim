@@ -103,7 +103,8 @@ To update: `docker compose -f kojo.compose.yml down`, download the new file over
 `docker compose -f kojo.compose.yml pull` and `docker compose -f kojo.compose.yml up -d`.
 
 If Docker says a port is already in use, delete that port's line under `kojo:` in the file: the gateway still reaches the
-simulator.
+simulator. For the gateway, its console and the broker, choose other ports instead: set `GATEWAY_PORT`, `CONSOLE_PORT`,
+`MQTT_BROKER_PORT` or `MQTT_BROKER_WS_PORT` before `up -d`, or put them in a `.env` file next to the compose file.
 
 ### Connect to Fuuz
 
