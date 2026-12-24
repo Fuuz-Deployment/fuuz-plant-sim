@@ -32,7 +32,7 @@ import { cloudSteps } from './cloud-guide.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
 import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
-import { GATEWAY, COMMANDS as GATEWAY_COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
+import { GATEWAY, gatewayPage, COMMANDS as GATEWAY_COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
 import BROKER_COMPOSE from '../../sims/broker/install/docker-compose.yml';
 import { APP_NAME, APP_SHORT, APP_MEANING, TAGLINE } from './brand.mjs';
@@ -385,7 +385,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
     api: hubApi({
       release: releaseInstaller({ home, manager, source: () => settings.get().releaseSource || defaultReleaseSource(VERSION), version: VERSION, log }),
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
-      setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: gatewayCompose, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, ...gatewayLink, uiUrl: 'http://localhost:' + GATEWAY.ui, download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
+      setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: gatewayCompose, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, ...gatewayLink, uiUrl: gatewayPage(), download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
         tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body })) }),

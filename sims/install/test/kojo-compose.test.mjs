@@ -23,8 +23,9 @@ test('kojo.compose.yml: one valid file with Kōjō, the gateway stack and the br
   assert.deepEqual(Object.keys(s).sort(), ['console', 'dns', 'gateway', 'init', 'kojo', 'mqtt-broker', 'proxy']);
   assert.equal(s.kojo.image, 'ghcr.io/fuuz-deployment/plant-sim-kojo:1.2.3');
   assert.ok(s.kojo.ports.every(p => p.host_ip === '127.0.0.1'), 'published on this computer only');
-  const open = JSON.parse(spawnSync('docker', ['compose', '-f', '-', 'config', '--format', 'json'], { input: kojoCompose(), encoding: 'utf8', env: { ...process.env, SIMS_BIND: '0.0.0.0' } }).stdout).services.kojo.ports;
-  assert.deepEqual(open.filter(p => p.host_ip === '127.0.0.1').map(p => p.target), [4851, 4880], 'SIMS_BIND never opens the dashboard or the control API');
+  const other = JSON.parse(spawnSync('docker', ['compose', '-f', '-', 'config', '--format', 'json'], { input: kojoCompose(), encoding: 'utf8', env: { ...process.env, SIMS_BIND: '0.0.0.0', GATEWAY_PORT: '15990' } }).stdout).services;
+  assert.deepEqual(other.kojo.ports.filter(p => p.host_ip === '127.0.0.1').map(p => p.target), [4851, 4880], 'SIMS_BIND never opens the dashboard or the control API');
+  assert.deepEqual([other.gateway.ports[0].published, other.gateway.ports[0].target, other.init.environment.GATEWAY_PORT, other.kojo.environment.GATEWAY_PORT], ['15990', 5990, '5990', '15990'], 'GATEWAY_PORT changes where the page opens, not where Kōjō finds it');
   assert.deepEqual(s['mqtt-broker'].ports.map(p => [p.host_ip, p.target]), [['127.0.0.1', 1883], ['127.0.0.1', 9001]]);
   assert.match(JSON.stringify(s.gateway.extra_hosts), new RegExp('host\\.docker\\.internal[=:]' + KOJO_IP.replaceAll('.', '\\.')));
   assert.ok(s.gateway.networks.plcs && s.kojo.networks.plcs);

@@ -50,6 +50,8 @@ const run = (cmd, args, ms = 8000) => new Promise(resolve => {
   execFile(cmd, args, { timeout: ms, windowsHide: true, env: dockerEnv() }, (err, stdout, stderr) => resolve({ ok: !err, code: err?.code ?? 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() }));
 });
 
+/* where a browser on this computer opens it: kojo.compose.yml can publish it on another port */
+export const gatewayPage = (inDocker = IN_DOCKER, env = process.env) => 'http://localhost:' + ((inDocker && Number(env.GATEWAY_PORT)) || GATEWAY.ui);
 /* where this process reaches the gateway's page: in kojo.compose.yml it is the container next to this one */
 export const gatewayProbe = (inDocker = IN_DOCKER) => 'http://' + (inDocker ? GATEWAY.name : '127.0.0.1') + ':' + GATEWAY.ui;
 
