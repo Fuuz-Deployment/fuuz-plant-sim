@@ -97,7 +97,8 @@ docker compose -f kojo.compose.yml up -d
 
 It starts Fuuz Kōjō (http://localhost:4880), the gateway (http://localhost:5990) and the broker, and creates its own
 networks. Do not run it next to the app or the two files above: they use the same ports. `down` keeps the simulators and the
-pairing, `down -v` deletes them. After a restart, turn the simulators on again in Kōjō.
+pairing, `down -v` deletes them. After a restart or an update, the simulators
+that were on start again by themselves.
 
 To update: `docker compose -f kojo.compose.yml down`, download the new file over the old one, then
 `docker compose -f kojo.compose.yml pull` and `docker compose -f kojo.compose.yml up -d`.
