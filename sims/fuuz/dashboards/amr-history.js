@@ -111,6 +111,7 @@
       if (F.robot && m.robot !== F.robot) { return false; }
       if (F.status === 'WAITING') { return m.status === 'WAITING'; }
       if (m.status === 'WAITING') { return false; }
+      if (F.status === 'started' && !m.sentAt) { return false; }   /* cancelled while it waited */
       if (F.status === 'running') { return !OVER[m.status]; }
       if (F.status === 'COMPLETED' && m.status !== 'COMPLETED') { return false; }
       if (F.status === 'bad' && (!OVER[m.status] || m.status === 'COMPLETED')) { return false; }
