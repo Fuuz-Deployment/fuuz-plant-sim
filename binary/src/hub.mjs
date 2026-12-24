@@ -253,8 +253,9 @@ export class SimManager {
   /* runtime = how to run a Node script: { command, args } (args come before the script) */
   /* suites: () => suite checkouts (fuuz-plant-sim folders) whose sims/apps run in place of a release; npm: how to run npm */
   /* portMap: simId → { from: to } (ports moved, applyPortMap); platform and bind: for the port-below-1024 checks */
-  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null, portMap = () => ({}), platform = process.platform, bind = bindCheck }) {
-    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, portMap, platform, bind, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
+  /* remember: keep which simulators are on in <home>/running.json, for startRemembered() after a restart */
+  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null, portMap = () => ({}), platform = process.platform, bind = bindCheck, remember = false }) {
+    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, portMap, platform, bind, remember, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
     this.procs = new Map();
     this.preparing = new Map();
     this.bound = new Map();
@@ -267,6 +268,25 @@ export class SimManager {
     for (const s of this.sims()) {
       const rec = this.procs.has(s.id) ? null : leftover(this.runFile(s.id));
       if (rec) { this.procs.set(s.id, rec); this.log('[hub] ' + s.id + ' was still running (pid ' + rec.child.pid + '): it can be stopped here again'); }
+    }
+  }
+
+  /* the simulators that are on: turned on here and not turned off since, whether they still run or not */
+  remembered() { const { sims } = this.remember ? readJson(this.onFile(), this.log) : {}; return Array.isArray(sims) ? sims.filter(x => typeof x === 'string') : []; }
+  setRemembered(id, on) {
+    if (!this.remember) { return; }
+    try {
+      const was = this.remembered();
+      if (was.includes(id) !== on) { writeJson(this.onFile(), { sims: on ? [...was, id] : was.filter(x => x !== id) }); }
+    } catch (e) { this.log('[hub] could not save which simulators are on: ' + e.message); }
+  }
+
+  /* start them again, one after the other. One that cannot start stays on the list, for the next time */
+  async startRemembered() {
+    const installed = new Set(this.sims().map(s => s.id));
+    for (const id of this.remembered().filter(x => installed.has(x))) {
+      if (this.closing) { return; }
+      try { if ((await this.start(id)).started) { this.log('[hub] ' + id + ' was on before the restart: started again'); } } catch (e) { this.log('[hub] ' + id + ' was on before the restart but did not start: ' + e.message); }
     }
   }
 
@@ -350,6 +370,7 @@ export class SimManager {
   dataDir(id) { return path.join(this.home, 'sim-data', id); }
   logFile(id) { return path.join(this.dataDir(id), 'sim.log'); }
   runFile(id) { return path.join(this.dataDir(id), 'run.json'); }
+  onFile() { return path.join(this.home, 'running.json'); }
   tail(id, n = 2000) { return tailFile(this.logFile(id), n); }
 
   /* one start at a time per simulator: a second call gets the first one's answer */
@@ -382,6 +403,7 @@ export class SimManager {
       /* the first start from a checkout installs its dependencies and builds the UI: minutes, so in the background */
       const rec = { child: null, preparing: true, exit: null, at: Date.now() };
       this.procs.set(id, rec);
+      this.setRemembered(id, true);
       this.prepareSuite(s.suite.root, this.logFile(id)).then(() => { if (rec.cancelled) { return null; } this.procs.delete(id); return this.start(id); }).catch(e => {
         rec.preparing = false; rec.exit = { code: -1, error: e.message, at: new Date().toISOString() };
         try { fs.appendFileSync(this.logFile(id), '[fuuz-sim] ' + e.message + '\n'); } catch { /* no log */ }
@@ -399,14 +421,15 @@ export class SimManager {
     child.on('exit', (code, signal) => { rec.exit = { code, signal, at: new Date().toISOString() }; fs.rmSync(this.runFile(id), { force: true }); this.log('[hub] ' + id + ' exited ' + (signal || code)); });
     child.on('error', e => { rec.exit = { code: -1, error: e.message }; });
     this.procs.set(id, rec);
-    if (child.pid) { writeRun(this.runFile(id), child.pid); }
+    if (child.pid) { writeRun(this.runFile(id), child.pid); this.setRemembered(id, true); }
     this.log('[hub] started ' + id + ' (pid ' + child.pid + ') on http://localhost:' + s.ui);
     return { started: true, pid: child.pid };
   }
 
-  /* the process and its children */
-  async stop(id) {
+  /* the process and its children. forget: it stays off after a restart (not when Kōjō quits, or stops it for an update) */
+  async stop(id, { forget = !this.closing } = {}) {
     await this.starting.get(id)?.catch(() => {}); /* a start in progress first, so nothing is left behind */
+    if (forget) { this.setRemembered(id, false); }
     const rec = this.procs.get(id);
     if (!isAlive(rec)) { return { stopped: false }; }
     /* still preparing: it will not start; npm finishes the suite for the next start */

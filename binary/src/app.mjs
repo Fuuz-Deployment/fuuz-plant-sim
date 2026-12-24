@@ -368,7 +368,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const runtime = process.env.FUUZ_SIM_NODE ? { command: process.env.FUUZ_SIM_NODE, args: [] } : { command: exe || process.execPath, args: [] };
   /* a fuuz-plant-sim checkout whose sims/apps run in place of the installed releases: --suite, FUUZ_SIM_SUITE, or Settings */
   const suites = () => [...(o.suite || []), ...(process.env.FUUZ_SIM_SUITE || '').split(path.delimiter), settings.get().suiteDir].filter(Boolean).map(d => path.resolve(d));
-  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], suites, runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log, portMap: id => settings.simPorts(id) });
+  const manager = new SimManager({ home, roots: [...new Set(simsDirs)], suites, runtime, enginePorts: { 'OPC UA': ports.opcua, 'control API': ports.api, dashboard: ports.console }, log, portMap: id => settings.simPorts(id), remember: IN_DOCKER });
   /* the Scenarios page: built-in and imported scenarios, run against the simulators' and the engine's control APIs */
   const scenarioRunner = new ScenarioRunner({ store: scenarioStore({ home }), manager, engine: { base: 'http://127.0.0.1:' + ports.api, up: () => !!sim }, log });
   let stop = () => {};
@@ -431,6 +431,8 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   for (const id of await cloud.init()) {
     manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));
   }
+  /* in Docker the container restarts by itself (a reboot, an update): the simulators that were on come back with it */
+  manager.startRemembered().catch(e => log('[hub] could not start the simulators that were on: ' + e.message));
 
   if (exe && !o['no-shortcuts'] && !process.env.FUUZ_SIM_NO_SHORTCUTS) {
     try {

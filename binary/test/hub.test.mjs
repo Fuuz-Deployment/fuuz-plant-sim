@@ -141,6 +141,52 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
   } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
 });
 
+test('SimManager: in Docker, the simulators that were on start again after a restart; one turned off stays off', async () => {
+  const root = tmp(), home = tmp();
+  const file = path.join(home, 'running.json');
+  const on = () => JSON.parse(fs.readFileSync(file, 'utf8')).sims;
+  const logs = [];
+  const manager = (remember = true) => new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] }, remember, log: l => logs.push(l) });
+  const live = m => [...m.procs].filter(([, r]) => !r.exit).map(([id]) => id).sort();
+  let m;
+  try {
+    const main = "import http from 'node:http'; http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '127.0.0.1');";
+    const ui = {};
+    for (const id of ['a', 'b', 'c']) { ui[id] = await freePort(); makeSim(path.join(root, id), { id, title: id, ui: ui[id], ports: [ui[id]] }, { main }); }
+    m = manager();
+    await m.startRemembered();
+    assert.deepEqual(live(m), [], 'the first time nothing starts');
+    for (const id of ['a', 'b', 'c']) { await m.start(id); }
+    await m.stop('b');
+    assert.deepEqual(on(), ['a', 'c']);
+    await m.stop('c', { forget: false });
+    assert.deepEqual(on(), ['a', 'c'], 'stopped for an update: still on');
+    await m.stopAll();
+    assert.deepEqual(on(), ['a', 'c'], 'quitting forgets nothing');
+
+    fs.writeFileSync(file, JSON.stringify({ sims: ['gone', 'a', 'c'] }));
+    const busy = net.createServer().listen(ui.a, '127.0.0.1');
+    await new Promise(r => busy.once('listening', r));
+    m = manager();
+    await m.startRemembered();
+    assert.deepEqual(live(m), ['c'], 'one that cannot start, or was removed, does not hold up the others');
+    assert.ok(logs.some(l => /a was on before the restart but did not start: port/.test(l)));
+    assert.deepEqual(on(), ['gone', 'a', 'c'], 'and it is tried again the next time');
+    await m.stopAll();
+    await new Promise(r => busy.close(r));
+
+    m = manager();
+    await m.startRemembered();
+    assert.deepEqual(live(m), ['a', 'c']);
+    await m.stopAll();
+
+    fs.rmSync(file);
+    m = manager(false);
+    await m.start('a');
+    assert.equal(fs.existsSync(file), false, 'outside Docker nothing is remembered');
+  } finally { await m?.stopAll(); fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('hubSettings: tenant profiles checked; the active one; a simulator\'s own tenant; the package URL base', () => {
   const home = tmp();
   try {

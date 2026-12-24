@@ -76,6 +76,9 @@ What the pages hold:
   to `<name>.1` (one copy is kept) and starts again.
 - **Quit** (top bar), which also stops every simulator it started.
 
+In Docker (`kojo.compose.yml`) the simulators that were on start again when the container does: a reboot, a Docker
+restart, a crash or an update. Kōjō keeps the list in `running.json` in its data volume. One turned off stays off.
+
 **The look** follows the Fuuz platform: the fuuz-design `--fp-*` tokens as in the shared UI kit
 (`ui/src/kit/theme/DenseTheme.tsx`), dark or light with the OS. The icon is drawn in `src/icon.mjs` from
 `src/fuuz-logo.svg`.

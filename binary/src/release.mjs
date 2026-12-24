@@ -296,7 +296,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
           /* listening, but not ours: someone else runs it from this folder */
           if (!running(id) && await manager.uiUp(s)) { throw bad(id + ' is running, started outside fuuz-sim: stop it, then update', 409); }
           job.restart = running(id);
-          job.stage = 'stopping'; await manager.stop(id);
+          job.stage = 'stopping'; await manager.stop(id, { forget: false });
         }
         job.stage = 'installing';
         done = await swap(entry, work.unpacked);
