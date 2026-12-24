@@ -106,7 +106,7 @@ for the second a form (`websocket:deviceSubscription:{deviceId}:{subscriptionId}
 the packages don't narrow them untested. In a tenant that also holds real devices, give the role only to people who may
 see those too.
 
-The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, or to the
+The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, to the dashboard page ([dashboards/build.mjs](dashboards/build.mjs)), or to the
 subscriptions flow, write it into the packages (each changed one gets a new version everywhere it is named):
 
 ```

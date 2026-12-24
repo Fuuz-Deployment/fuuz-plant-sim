@@ -22,6 +22,20 @@ test('forward: requests on the outer port reach the inner server, keep-alive inc
   await assert.rejects(() => fetch(`http://127.0.0.1:${fwd.port}/`, { signal: AbortSignal.timeout(2000) }));
 });
 
+test('forward: GET / is answered by /health, which the Fuuz gateway checks; every other path is passed on as it is', async () => {
+  const inner = http.createServer((req, res) => { res.writeHead(req.url === '/health' ? 200 : 404); res.end(`${req.method} ${req.url} ${req.headers.accept}`); });
+  const to = await freeLoopbackPort();
+  await new Promise(r => inner.listen(to, '127.0.0.1', r));
+  const fwd = await forward({ port: 0, bind: '127.0.0.1', to });
+  try {
+    const ask = async (p, method = 'GET') => { const r = await fetch(`http://127.0.0.1:${fwd.port}${p}`, { method, headers: { accept: 'application/json', connection: 'close' } }); return [r.status, await r.text()]; };
+    assert.deepEqual(await ask('/'), [200, 'GET /health application/json']);
+    assert.deepEqual(await ask('/nothing'), [404, 'GET /nothing application/json']);
+    assert.deepEqual(await ask('/?q=1'), [404, 'GET /?q=1 application/json']);
+    assert.deepEqual(await ask('/', 'POST'), [404, 'POST / application/json']);
+  } finally { fwd.close(); inner.close(); }
+});
+
 test('forward: a port in use is an error, not a silent second listener', async () => {
   const a = await forward({ port: 0, bind: '127.0.0.1', to: 1 });
   try { await assert.rejects(() => forward({ port: a.port, bind: '127.0.0.1', to: 1 }), /EADDRINUSE/); } finally { a.close(); }

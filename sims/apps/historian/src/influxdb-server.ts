@@ -187,7 +187,12 @@ export function freeLoopbackPort(): Promise<number> {
   });
 }
 
-/* bind:port -> 127.0.0.1:to, byte for byte (HTTP keep-alive and streaming answers included); close() ends every connection */
+/* InfluxDB has no page at / (it answers 404), and that is what the Fuuz gateway asks an HTTP Client device for to tell
+ * whether it is up: a connection that opens with GET / gets InfluxDB's /health instead */
+const ROOT = 'GET / HTTP/';
+const rootIsHealth = (d: Buffer): Buffer => (d.toString('latin1', 0, ROOT.length) === ROOT ? Buffer.concat([Buffer.from('GET /health HTTP/'), d.subarray(ROOT.length)]) : d);
+
+/* bind:port -> 127.0.0.1:to, byte for byte but for that (HTTP keep-alive and streaming answers included); close() ends every connection */
 export function forward({ port, bind = '0.0.0.0', to }: { port: number; bind?: string; to: number }): Promise<{ port: number; close: () => void }> {
   const conns = new Set<net.Socket>();
   const server = net.createServer(client => {
@@ -195,7 +200,8 @@ export function forward({ port, bind = '0.0.0.0', to }: { port: number; bind?: s
     conns.add(client); conns.add(up);
     const end = () => { client.destroy(); up.destroy(); conns.delete(client); conns.delete(up); };
     client.on('error', end); up.on('error', end); client.on('close', end); up.on('close', end);
-    client.pipe(up); up.pipe(client);
+    client.once('data', (d: Buffer) => { up.write(rootIsHealth(d)); client.pipe(up); });
+    up.pipe(client);
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);

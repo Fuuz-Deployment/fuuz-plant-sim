@@ -21,7 +21,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Cheese Plant",
-    "packageVersion": "1.1.6",
+    "packageVersion": "1.1.7",
     "dashboardRoute": "/simsCheese/plantSimCheesePlantDashboard",
     "devices": [
       "simsCheeseLogix"

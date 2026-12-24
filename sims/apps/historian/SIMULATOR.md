@@ -14,7 +14,7 @@ backfill the history on first start and append one value per tag every minute (a
 | | |
 |---|---|
 | Page | `http://localhost:7124/`: what runs where, row counts, the feeders' state; `/api/health`, `/api/status`, `/api/catalog` |
-| InfluxDB HTTP API | `http://localhost:9124`: SQL at `GET /api/v3/query_sql?db=…&q=…&format=json` (or POST), InfluxQL at `/api/v3/query_influxql`, line protocol at `POST /api/v3/write_lp?db=…&precision=nanosecond`, `/health`, `/ping`. From the Fuuz gateway (Docker): `http://host.docker.internal:9124` |
+| InfluxDB HTTP API | `http://localhost:9124`: SQL at `GET /api/v3/query_sql?db=…&q=…&format=json` (or POST), InfluxQL at `/api/v3/query_influxql`, line protocol at `POST /api/v3/write_lp?db=…&precision=nanosecond`, `/health` (also at `/`, which the gateway checks), `/ping`. From the Fuuz gateway (Docker): `http://host.docker.internal:9124` |
 | Databases | `historian` (`tag_history`, `events`), `historian_catalog` (`tags`), `historian_raw` (`tag_raw`, the 10 Hz edge data) |
 | Logon | none: the historian's InfluxDB runs with `--without-auth` (**sim only**). InfluxDB listens on a loopback port of its own and the historian forwards port 9124 on all interfaces (`HISTORIAN_BIND`) to it, so the gateway reaches it through the historian's Node process (a firewall needs no rule for `influxdb3`) |
 | High-rate feeder status | `http://localhost:7127/status`, `/health`, `/tags` |
