@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/main.ts';
-import { build, readFuuz, SHAPE, WHITELIST, CALL, SHARED_FLOWS, SHARED_SOURCE, VALUES, LAYOUT } from '../fuuz/build.mjs';
+import { build, readFuuz, SHAPE, WHITELIST, CALL, SHARED_FLOWS, SHARED_SOURCE, VALUES, LAYOUT, FORM_REQUEST, SETTINGS_FORM, settingsTab, writeFlow as writeNodes } from '../fuuz/build.mjs';
 import { lint, FILE } from '../fuuz/package.mjs';
 import { liveFlow } from '../../../fuuz/native/generic.mjs';
 
@@ -26,7 +26,7 @@ const device = async ({ deviceId, functionId, request }) => {
   assert.equal(functionId, 'HTTPRequest');
   const r = await fetch(base + request.path, { method: request.type, headers: { 'content-type': 'application/json' }, body: request.type === 'GET' ? undefined : JSON.stringify(request.data ?? {}) });
   const body = await r.json();
-  return r.ok ? { response: { status: r.status, body } } : { error: `Request failed with status code ${r.status}` };
+  return r.ok ? { response: { status: r.status, body } } : { error: { name: 'HttpError', message: `Request failed with status code ${r.status}`, jse_info: { response: { statusCode: r.status, body } } } };
 };
 async function writeFlow(payload) {
   const context = await jsonata(WHITELIST).evaluate(payload);
@@ -114,11 +114,36 @@ test('write-back: settings are written through the device, read back and confirm
   /* refused: the scale's own validation answers and nothing changes */
   const bad = await writeFlow({ action: 'settings', motionPeriod: 99 });
   assert.deepEqual([bad.ok, bad.confirmed], [false, false]);
-  assert.match(bad.text, /refused|did not answer/);
+  assert.match(bad.text, /^Refused by the scale: settings: motionPeriod[^{]*$/, "the scale's own sentence, not the raw error");
+  const down = error => jsonata(CALL).evaluate({}, { state: { context: { action: 'read' } }, executeDeviceFunction: async () => ({ error }) });
+  assert.equal((await down('timed out')).text, 'The scale did not answer: timed out');
+  assert.equal((await down({ message: 'connect ECONNREFUSED' })).text, 'The scale did not answer: connect ECONNREFUSED');
+  assert.equal((await down(JSON.stringify({ message: 'x', jse_info: { response: { body: { error: 'no' } } } }))).text, 'Refused by the scale: no');
   assert.equal((await api('GET', '/api/scale')).motionPeriodS, 0.5);
   const none = await writeFlow({ action: 'settings', unit: 'stone' });
   assert.deepEqual([none.ok, none.text], [false, 'Nothing to write']);
   await writeFlow({ action: 'settings', unit: 'kg', target: 25, fineFeed: 2, spill: 0.2, tolMode: 'weight', tolPlus: 0.05, tolMinus: 0.05, motionBand: 1, motionPeriod: 0.3 });
+});
+
+test('write-back: the buttons send an action, and the flow reads the form when it runs', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  const buttons = Object.values(settingsTab().props.design).filter(n => n.displayName === 'FlowButton').map(n => n.props.payload);
+  assert.deepEqual(buttons.map(p => JSON.parse(p.__transform).action).sort(), ['clearTare', 'presetTare', 'read', 'resetLatch', 'settings', 'tare', 'zero']);
+  for (const p of buttons) { assert.deepEqual([Object.keys(JSON.parse(p.__transform)), p.__dynamicFields.context], [['action'], []], 'no form value in a payload'); }
+  const path = [], nodes = settingsTab().props.inlineWebFlows[0].flowDefinition.nodes;
+  for (let n = nodes[0]; n; n = nodes.find(x => x.id === n.data.nextNodes[0])) { path.push(n.type); }
+  assert.deepEqual(path.slice(0, 5), ['request', 'setFieldValue', 'delay', 'transform', 'executeFlow'], 'the form is read after a wait, right before the write');
+  const data = { target: '24', unit: 'kg', tolMode: 'weight', presetTare: 0.5, reply: 'Read from the scale' };
+  const sent = await jsonata(FORM_REQUEST).evaluate({ action: 'settings' }, { components: { [SETTINGS_FORM]: { data } } });
+  assert.deepEqual({ ...sent }, { action: 'settings', target: '24', unit: 'kg', tolMode: 'weight', presetTare: 0.5 });
+  const r = await writeFlow(sent);
+  assert.deepEqual([r.confirmed, (await api('GET', '/api/scale')).target], [true, 24], r.text);
+  await writeFlow({ action: 'settings', target: 25 });
+});
+
+test('write-back: a failed run gives the reason, not the data it stopped at', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  const fail = jsonata(writeNodes().nodes.find(n => n.id === 'fail').data.transform);
+  assert.equal((await fail.evaluate({ action: 'settings' }, { state: { lastError: { message: 'gateway offline' } } })).text, 'Write failed: gateway offline');
+  assert.equal((await fail.evaluate({ action: 'settings' }, { state: {} })).text, 'Write failed: no reason given');
 });
 
 test('write-back: tare, preset tare, clear tare, zero and reset latch, each confirmed by the read-back', { skip: !jsonata && 'jsonata not installed' }, async () => {

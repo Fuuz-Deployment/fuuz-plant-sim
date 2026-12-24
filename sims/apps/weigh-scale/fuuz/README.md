@@ -57,7 +57,7 @@ off. A value the scale refuses (`motionPeriod: 99`) or a scale it cannot reach g
 `text`. Weights are in the display unit, or in `unit` when the same write changes it.
 
 The Scale settings tab's buttons (Write settings, Read from scale, Tare, Zero, Clear tare, Set preset tare, Reset produce
-latch) run this flow through the screen's inline flow `inline_simsScaleWriteBack` and show `text` (✔ confirmed, ✖
+latch) run this flow through the screen's inline flow `inline_simsScaleWriteBack`, which reads the form when it runs, and show `text` (✔ confirmed, ✖
 not) and the scale's current reading under the form. The shared-data field names in the labels (sp0105 ...) are the
 same settings over TCP 1701.
 

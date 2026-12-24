@@ -23,7 +23,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Building Management",
-    "packageVersion": "1.0.5",
+    "packageVersion": "1.0.6",
     "dashboardRoute": "/simsBms/plantSimBuildingManagementDashboard",
     "devices": [
       "simsBmsModbus=host.docker.internal:5611"

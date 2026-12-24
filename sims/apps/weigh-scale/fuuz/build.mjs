@@ -109,11 +109,17 @@ export const WHITELIST = `(
 )`;
 /* settings key -> its key in GET /api/scale (the read-back) */
 const BACK = { target: 'target', fineFeed: 'fineFeed', spill: 'spill', tolPlus: 'tolPlus', tolMinus: 'tolMinus', tolMode: 'tolMode', unit: 'unit', motionBand: 'motionBandD', motionPeriod: 'motionPeriodS', latchMode: 'latchMode' };
+/* a refusal arrives as the HTTP client's error, with the scale's own sentence in the response body it carries */
 export const CALL = `(
   $c := $state.context;
+  $why := function($error) { (
+    $e := $type($error) = "string" and $substring($error, 0, 1) = "{" ? $eval($error) : $error;
+    $said := $type($e) = "object" ? $e.jse_info.response.body.error;
+    $said ? "Refused by the scale: " & $said : "The scale did not answer: " & ($type($e) = "object" and $e.message ? $e.message : $string($e))
+  ) };
   $call := function($req) { (
     $x := $executeDeviceFunction({ "deviceId": ${q(REST)}, "functionId": "HTTPRequest", "request": $req, "functionTimeoutSeconds": 8 });
-    $x.error ? { "error": $string($x.error) } : (
+    $x.error ? { "error": $why($x.error) } : (
       $r := $x.response;
       $raw := $exists($r.body) ? $r.body : ($exists($r.data) ? $r.data : $r);
       { "body": $type($raw) = "string" ? $eval($raw) : $raw }
@@ -136,7 +142,7 @@ export const CALL = `(
     $v := $lookup($w, $k); $b := $lookup($s, $lookup($B, $k));
     $type($v) = "number" ? ($not($type($b) = "number") or $abs($b - $v) > ($exact($k, $s) ? 0.000001 : $s.increment / 2 + 0.000001)) : $b != $v
   ) })).($ & ": wrote " & $string($lookup($w, $)) & ", reads " & $string($lookup($s, $lookup($B, $)))) };
-  $down := function($o) { { "ok": false, "confirmed": false, "text": "The scale refused it or did not answer: " & $o.error } };
+  $down := function($o) { { "ok": false, "confirmed": false, "text": $o.error } };
   $c.action = "read" ? (
     $g := $read();
     $g.error ? $down($g) : { "ok": true, "confirmed": true, "readBack": $g.body, "form": $form($g.body), "now": $now2($g.body), "text": "Read from the scale" }
@@ -176,13 +182,15 @@ export const CALL = `(
     )
   )
 )`;
-function writeFlow() {
+/* a catch branch gets the last data; what went wrong is in $state.lastError */
+export const reason = otherwise => `($type($state.lastError.message) = "string" ? $state.lastError.message : ${q(otherwise)})`;
+export function writeFlow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },
     { id: 'try', name: 'Try Scale', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['ctx'], catchNextNodes: ['fail'] } },
     { id: 'ctx', name: 'Whitelist Inputs', type: 'setContext', logging: LOG, data: { nextNodes: ['call'], transform: WHITELIST } },
     { id: 'call', name: 'Write, Then Read Back (HTTP Client)', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: CALL } },
-    { id: 'fail', name: 'Write Failed', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: '{ "ok": false, "confirmed": false, "text": "Write failed: " & $string($) }' } },
+    { id: 'fail', name: 'Write Failed', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: `{ "ok": false, "confirmed": false, "text": "Write failed: " & ${reason('no reason given')} }` } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ] };
 }
@@ -202,7 +210,7 @@ function pollNodes() {
       deviceIdTransform: q(REST), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '2',
       requestTransform: { type: q('GET'), path: q('/api/scale'), responseType: q('json') }, nextNodes: ['shape'] } },
     { id: 'shape', name: 'Shape scale snapshot', type: 'transform', logging: LOG, data: { transform: SHAPE, nextNodes: ['post'] } },
-    { id: 'down', name: 'Scale unreachable', type: 'transform', logging: LOG, data: { transform: '{ "status": "unreachable", "polledAt": $now(), "error": $string($) }', nextNodes: ['post'] } },
+    { id: 'down', name: 'Scale unreachable', type: 'transform', logging: LOG, data: { transform: `{ "status": "unreachable", "polledAt": $now(), "error": ${reason('the scale did not answer')} }`, nextNodes: ['post'] } },
     { id: 'post', name: 'POST to the ingest subscription', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(INGEST_CLIENT), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '5',
       requestTransform: { type: q('POST'), path: q(cfg.ingest.path), data: '$', responseType: q('text') }, nextNodes: [] } }
@@ -271,21 +279,23 @@ const FIELDS = [
 const OPTIONS = [['unit', 'Display unit (st0103)', UNITS.map(u => ({ id: u, label: u === 'custom' ? 'custom (pieces)' : u }))],
   ['tolMode', 'Tolerance mode (sp0113)', [{ id: 'weight', label: 'weight' }, { id: 'percent', label: '% of target' }]]];
 export const WRITE_INLINE = 'inline_simsScaleWriteBack';
+/* The form is read when the flow runs, after FORM_SETTLES ms: a text field hands its value to the form about 350 ms after
+   the last keystroke, and a button's own payload is worked out later still, so a click right after typing would send the
+   value from before it. */
+const FORM_SETTLES = 600;
+export const FORM_REQUEST = `( $f := $components.${SETTINGS_FORM}.data; { "action": $.action, ${[...FIELDS.map(f => f[0]), 'unit', 'tolMode', 'presetTare'].map(k => `"${k}": $f.${k}`).join(', ')} } )`;
 export function settingsTab() {
   const F = SETTINGS_FORM, design = {}, put = (name, n) => { design[name] = n; return name; };
-  const ctx = f => `components.${F}.data.${f}`, val = f => `$components.${F}.data.${f}`;
   const input = ([f, label]) => put('in_' + f, node('TextInput', { type: 'text', label, dataPath: f, formElement: F, target: { dataPath: null }, validation: { required: false },
     width: '200px', padding: 8, height: 'auto', visible: true, variant: 'outlined', multiline: false, inputMode: 'decimal', disabled: false, autoFocus: false, clearable: false,
     uniqueValidationEnabled: false, query: { fields: [] } }, 'simsScaleIn' + f, null, [], false));
   const option = ([f, label, opts]) => put('op_' + f, node('OptionsInput', { padding: 8, width: '200px', height: 'auto', validation: { required: false }, uniqueValidationEnabled: false,
     visible: true, type: 'options', label, multiselect: false, isClearable: false, selectAll: false, searchPredicate: 'contains', stateTracking: 'id', optionLimit: 20, optionLimitFlex: 10,
     formElement: F, target: { dataPath: null }, dataPath: f, query: { fields: [] }, options: dyn(q(opts), [], 'simsScaleOpt' + f) }, 'simsScaleOpt' + f, null, [], false));
-  const button = (id, text, color, payload, deps) => put('bt_' + id, node('FlowButton', { margin: 8, buttonColor: color, text, title: text, width: 'auto', height: '40px', disabled: false, hidden: false,
-    useIconButton: false, dataFlowId: WRITE_INLINE, payload: dyn(payload, deps, 'simsScalePay' + id) }, 'simsScaleBtn' + id, null, [], false));
+  const button = (id, text, color, action) => put('bt_' + id, node('FlowButton', { margin: 8, buttonColor: color, text, title: text, width: 'auto', height: '40px', disabled: false, hidden: false,
+    useIconButton: false, dataFlowId: WRITE_INLINE, payload: dyn(q({ action }), [], 'simsScalePay' + id) }, 'simsScaleBtn' + id, null, [], false));
   const shown = (id, dataPath, label, fontSize = 'body1') => put(id, node('DisplayText', { type: 'display', format: 'markdown', label, labelPosition: label ? { id: 'column', label: 'Top' } : { id: 'null', label: 'None' },
     dataPath, formElement: F, query: { fields: [] }, width: '100%', height: 'auto', fontSize, validation: { required: false }, visible: true }, 'simsScale' + id, null, [], false));
-  const settingsKeys = [...FIELDS.map(f => f[0]), 'unit', 'tolMode'];
-  const settingsPayload = `{ "action": "settings", ${settingsKeys.map(k => `"${k}": ${val(k)}`).join(', ')} }`;
   const row = (id, kids) => put(id, node('Container', box({ flexDirection: 'row', flexWrap: true, alignItems: 'flex-end', gap: '4px' }), 'simsScale' + id, null, kids));
   const intro = put('intro', node('DisplayText', { type: 'display', format: 'markdown', label: '', labelPosition: { id: 'null', label: 'None' }, dataPath: 'intro', formElement: F, query: { fields: [] },
     width: '100%', height: 'auto', fontSize: 'body2', validation: { required: false }, visible: true,
@@ -294,17 +304,17 @@ export function settingsTab() {
     intro,
     row('rowW', FIELDS.slice(0, 5).map(input)),
     row('rowM', [...OPTIONS.map(option), ...FIELDS.slice(5).map(input)]),
-    row('rowB', [button('Write', 'Write settings', 'primary', settingsPayload, settingsKeys.map(ctx)),
-      button('Reload', 'Read from scale', 'secondary', '{ "action": "read" }', [])]),
+    row('rowB', [button('Write', 'Write settings', 'primary', 'settings'),
+      button('Reload', 'Read from scale', 'secondary', 'read')]),
     shown('reply', 'reply', 'Last write', 'body1'),
     shown('now', 'now', 'Scale now', 'body2')
   ]));
   const card2 = put('card2', node('Container', box({ padding: 16, margin: 8, background: 'paper', borderRadius: 8, shadow: true, label: 'Tare, zero and the produce latch', style: { minWidth: 0, maxWidth: '100%' } }), 'simsScaleActionsCard', null, [
     row('rowT', [
-      button('Tare', 'Tare', 'primary', '{ "action": "tare" }', []), button('Zero', 'Zero', 'primary', '{ "action": "zero" }', []),
-      button('Clear', 'Clear tare', 'secondary', '{ "action": "clearTare" }', []),
-      input(['presetTare', 'Preset tare']), button('Preset', 'Set preset tare', 'secondary', `{ "action": "presetTare", "presetTare": ${val('presetTare')} }`, [ctx('presetTare')]),
-      button('Latch', 'Reset produce latch', 'secondary', '{ "action": "resetLatch" }', [])
+      button('Tare', 'Tare', 'primary', 'tare'), button('Zero', 'Zero', 'primary', 'zero'),
+      button('Clear', 'Clear tare', 'secondary', 'clearTare'),
+      input(['presetTare', 'Preset tare']), button('Preset', 'Set preset tare', 'secondary', 'presetTare'),
+      button('Latch', 'Reset produce latch', 'secondary', 'resetLatch')
     ])
   ]));
   const READ = `( $r := $executeFlow(${q(FLOW_WRITE)}, { "action": "read" }).data; $merge([{}, $r.form, { "reply": $r.text, "now": $r.now }]) )`;
@@ -315,10 +325,12 @@ export function settingsTab() {
   (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
   const setField = (id, field, value, next) => ({ id, name: 'Set ' + field, type: 'setFieldValue', logging: LOG,
     data: { screenElementTransform: q(F), fieldTransform: q(field), valueTransform: value, nextNodes: next } });
-  const flow = { name: 'Write to the scale', description: 'Runs the System flow simsScaleWrite with the button\'s payload (a write, then a read-back) and shows its answer.',
+  const flow = { name: 'Write to the scale', description: 'Runs the System flow simsScaleWrite with the button\'s action and the form\'s values (a write, then a read-back) and shows its answer.',
     flowDefinition: { id: WRITE_INLINE, name: 'Write to the scale', type: 'Screen', nodes: [
       { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['sending'] } },
-      setField('sending', 'reply', '"Writing…"', ['call']),
+      setField('sending', 'reply', '"Writing…"', ['settle']),
+      { id: 'settle', name: 'Let the Last Keystrokes Arrive', type: 'delay', logging: LOG, data: { delay: FORM_SETTLES, nextNodes: ['form'] } },
+      { id: 'form', name: 'Read the Form', type: 'transform', logging: LOG, data: { transform: FORM_REQUEST, nextNodes: ['call'] } },
       { id: 'call', name: 'Execute Flow: simsScaleWrite', type: 'executeFlow', logging: LOG, data: { flowId: FLOW_WRITE, payloadTransform: '$', nextNodes: ['text'] } },
       setField('text', 'reply', '($.data.confirmed = true ? "✔ " : "✖ ") & $string($.data.text)', ['now']),
       setField('now', 'now', '$exists($.data.now) ? $.data.now : "—"', ['resp']),
@@ -393,11 +405,11 @@ export function build() {
   const live = liveFlow(LAYOUT);
   const liveId = names(LAYOUT).flow;
   const flows = [
-    exportFlow({ id: FLOW_POLL, name: FLOW_POLL, type: 'Edge', nodes: poll.nodes,
+    exportFlow({ id: FLOW_POLL, name: FLOW_POLL, type: 'Edge', number: '1.1.0', nodes: poll.nodes,
       description: `Reads the weigh scale (HTTP Client ${REST}, GET /api/scale) every ${poll.every} s, flattens the reply and posts it into ${INGEST_SERVER}'s subscription ${cfg.ingest.path}.` }),
     ...sharedFlows(),
     exportFlow({ id: liveId, name: live.header.name, type: 'Screen', nodes: live.nodes, description: live.header.description }),
-    exportFlow({ id: FLOW_WRITE, name: FLOW_WRITE, type: 'System', nodes: writeFlow().nodes,
+    exportFlow({ id: FLOW_WRITE, name: FLOW_WRITE, type: 'System', number: '1.2.0', nodes: writeFlow().nodes,
       description: `Writes to the weigh scale through the gateway (HTTP Client ${REST}) and reads it back: { action: ${ACTIONS.join(' | ')}, target, fineFeed, spill, tolPlus, tolMinus, tolMode, unit, motionBand, motionPeriod, latchMode, presetTare } -> { ok, confirmed, readBack, mismatches, text }.` }),
     subscriptionFlow({ flowId: FLOW_SUBS, moduleId: MOD, packageName: PKG.name, subscriptions })
   ];
@@ -405,7 +417,7 @@ export function build() {
   const scr = { header: { id: cfg.screen.id, name: cfg.screen.name, description: `Live dashboard and write-back for the weigh scale (${REST}): weight, stability, unit, tare, the target band, the produce output, the fill count, the event history, device health and every value; the Scale settings tab writes setpoints, tare and zero and confirms each by a read-back.`,
     active: true, edgeScreen: false, forceFullscreen: false, moduleId: MOD, substitutesScreenId: null, isWidget: false, ...CF } };
   const route = { id: cfg.screen.routeId, title: cfg.screen.route, path: routePath(LAYOUT), moduleId: MOD, screenId: cfg.screen.id, isMenuAccessible: true, submenu: '' };
-  scr.version = { id: vid(cfg.screen.id, design), number: '1.0.0', description: 'Weigh scale dashboard and write-back', screenId: cfg.screen.id, design };
+  scr.version = { id: vid(cfg.screen.id, design), number: '1.2.0', description: 'Weigh scale dashboard and write-back', screenId: cfg.screen.id, design };
   scr.routes = [route];
 
   /* the shared role and policy (dashboards/access.mjs lists this screen, its menu entry and the write flow) */

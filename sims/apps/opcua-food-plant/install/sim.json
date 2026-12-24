@@ -23,7 +23,7 @@
   },
   "fuuz": {
     "package": "Plant Sim OPC UA Food Plant",
-    "packageVersion": "1.3.7",
+    "packageVersion": "1.3.8",
     "dashboardRoute": "/simsFoodPlant/plantSimFoodPlantDashboard",
     "devices": [
       "simsFoodPlantOpcua"

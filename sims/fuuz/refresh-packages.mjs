@@ -8,6 +8,8 @@
  * In each apps/<id>/<package>@<version>.fuuz it brings these up to date, and nothing else:
  *   - the shared access records (role with its menu, policy, policy group and their joins) from dashboards/access.mjs;
  *   - the <package id>Subscriptions flow from subscriptions-via-flow.mjs, for the subscriptions the package lists;
+ *   - the shared dashboard flow (simsDeviceDashboard) from dashboards/build.mjs, and the machine's subtitle on the Native
+ *     tab from dashboards/devices.mjs;
  *   - the AMR package's own data models, mission flows and screen from dashboards/ (amr-package.mjs);
  *   - the historian flows' "call" transform from apps/historian/fuuz/flows.mjs (a changed flow gets a new version).
  * A package that changes gets a new version (patch by default) everywhere it is written: file name, definition,
@@ -20,7 +22,10 @@ import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appPackages } from '../install/fuuz-packages.mjs';
+import { createHash } from 'node:crypto';
 import { records } from './dashboards/access.mjs';
+import { DEVICES } from './dashboards/devices.mjs';
+import { flow as dashboardFlow, FLOW_ID } from './dashboards/build.mjs';
 import { untar, tar, subscriptionFlow, bumpVersion } from './subscriptions-via-flow.mjs';
 import { AMR_PACKAGE, amrData, amrSelections, amrSubscriptions } from './dashboards/amr-package.mjs';
 import { WORK, transformOf } from '../apps/historian/fuuz/flows.mjs';
@@ -30,6 +35,19 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OWN = { historian: 'historian/config.json', 'zpl-printer': 'labels/config.json' };
 export const configsOf = (id, dir) => [path.join(dir, 'fuuz', 'config.json'), path.join(dir, 'fuuz', 'machines.json'), ...(OWN[id] ? [path.join(HERE, OWN[id])] : [])].filter(f => fs.existsSync(f));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const DASHBOARD = JSON.parse(JSON.stringify(dashboardFlow().nodes));
+
+/* the Native tab's line under the title starts with the device's subtitle; packages differ in what follows it */
+function refreshSubtitle({ header, version: v }) {
+  const d = DEVICES.find(x => x.screenId === header.id), native = v.design.components.find(c => c.tabTitle === 'Native')?.props.design, data = native?.sub?.props.data;
+  if (!d || !data) { return; }
+  const text = JSON.parse(data.__transform), end = text.indexOf(` · ${d.chips[0]}`), rest = end < 0 ? '' : text.slice(end);
+  /* the oldest screens have a line of their own there: no subtitle in it, and no separate line (meta) under it */
+  if (text === d.subtitle + rest || (!rest && !native.meta)) { return; }
+  data.__transform = JSON.stringify(d.subtitle + rest);
+  v.number = bumpVersion(v.number, 'minor');
+  v.id = 'c' + createHash('sha1').update(JSON.stringify([v.number, v.design])).digest('hex').slice(0, 24);
+}
 
 /* the subscriptions a package's flow creates */
 export function subscriptionsOf(flow) {
@@ -55,6 +73,13 @@ export function refresh(data, definition) {
     out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions,
       after: same(listed, subscriptions) ? old.version.number : bumpVersion(old.version.number, 'minor') });
   }
+  const page = out.dataFlows.find(f => f.header.id === FLOW_ID)?.version;
+  if (page && !same(page.flow.nodes, DASHBOARD)) {
+    page.flow.nodes = DASHBOARD;
+    page.number = page.flow.version = bumpVersion(page.number, 'minor');
+    page.id = page.flow.id = `${FLOW_ID}_v${page.number.replace(/\./g, '_')}`;
+  }
+  out.screens.forEach(refreshSubtitle);
   for (const { header, version: v } of out.dataFlows.filter(f => WORK[f.header.id])) {
     const call = v.flow.nodes.find(n => n.id === 'call').data;
     if (call.transform === transformOf(header.id)) { continue; }
