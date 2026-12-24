@@ -513,14 +513,13 @@ The Fuuz Gateway runs in Docker (`sims-gateway`, the setup wizard's step 2). A g
 application or service, or one on another computer, can read this computer's OPC UA endpoint instead.
 
 ### Windows Firewall
-On Windows, the gateway's reads reach Kōjō inbound over the WSL / Docker virtual switch, so
-`fuuz-sim.exe` needs an inbound Allow rule. Windows asks on first run: choose Allow (Private
-networks). Started without a desktop (over ssh, or as a service), there is no prompt and the reads
-are dropped silently. Add the rule yourself in that case, naming the exe's real path (a folder on a
-mounted volume, such as a drive mounted into a folder, does not match):
+On Windows, run the gateway in Docker Desktop. Its connections reach Kōjō from 127.0.0.1, so no firewall rule is needed
+(checked on one PC on 2026-12-24 without any rule for the exe).
 
-```powershell
-New-NetFirewallRule -DisplayName "Fuuz Kojo" -Direction Inbound -Action Allow -Program "C:\Path\To\fuuz-sim.exe" -Profile Private
-```
+A Docker Engine installed inside WSL does not work out of the box. Its connections come from the WSL address, which
+Windows treats as another computer on a Public network, so it drops them silently. Use Docker Desktop there, everything
+in Docker (`kojo.compose.yml`), or the Linux build of fuuz-sim inside WSL. A rule alone is not enough: the gateway's
+`host.docker.internal` must also point at Windows' own WSL address (`ip route show default` in WSL shows it), and the rule
+needs `-Profile Any`, the exe's real path (not one through a mounted folder) and the WSL range as remote address.
 
 On macOS, if the firewall is on, allow incoming connections for `fuuz-sim` when asked.
