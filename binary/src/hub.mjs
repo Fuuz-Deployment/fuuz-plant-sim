@@ -18,7 +18,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
-import { localHost, IN_DOCKER } from './local.mjs';
+import { localHost, fromTailscale, tailscaleName, IN_DOCKER } from './local.mjs';
 import { gatewayPage, gatewayProbe } from './setup.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
@@ -336,7 +336,7 @@ export class SimManager {
    * statuses = Map(tenant id → tenantStatus result). fuuz is the simulator's tenant, fuuzActive the
    * active tenant's view (the Packages page).
    */
-  async list({ hub = null, statuses = new Map(), urls = null, override = null } = {}) {
+  async list({ hub = null, statuses = new Map(), urls = null, override = null, pageBase = 'http://localhost' } = {}) {
     const base = hub?.get().packageBase || null, active = hub?.active() || null;
     const brief = t => t && { id: t.id, name: t.name, host: t.host, gateway: t.gateway || null };
     const sims = this.sims();
@@ -354,7 +354,7 @@ export class SimManager {
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
         from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null,
         setupNeeds: await setupNeeds(s),
-        uiUrl: 'http://localhost:' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null,
+        uiUrl: pageBase + ':' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null,
         state, managed: !!alive, canStart: !s.error && !alive && !up, error: s.error || null, clashes: clashes[s.id] || [],
         log: p ? this.logFile(s.id) : null, lastExit: p?.exit || null,
         ...(() => {
@@ -554,6 +554,11 @@ export function hubSettings(home, { log } = {}) {
         if (v2) { releaseSource(v2); }
         v.releaseSource = v2 || null;
       }
+      if ('tailscaleName' in patch) {
+        const name = tailscaleName(patch.tailscaleName);
+        if (name === null) { throw bad('the Tailscale name must be this computer\'s full one, like my-computer.tail1234.ts.net'); }
+        v.tailscaleName = name || null;
+      }
       if ('suiteDir' in patch) {
         const d = String(patch.suiteDir || '').trim();
         if (d && !suiteRoot(d)) { throw bad('no Factory Simulation Suite in ' + d + ': give a fuuz-plant-sim checkout (with sims/apps) or its sims folder'); }
@@ -581,6 +586,10 @@ function ownPage(req) {
   try { return !origin || new URL(origin).host === req.headers.host; } catch { return false; }
 }
 
+/* what a page opened over Tailscale may change: start and stop simulators and scenarios. Not the settings, tenants, cloud keys or
+   what is installed: those decide which code runs here and where data goes. */
+const REMOTE_POST = [/^sims\/[^/]+\/(start|stop)$/, /^scenarios\/[^/]+\/(run|stop)$/, /^scenario-runs\/[^/]+\/stop$/];
+
 /*
  * /api/hub/*: info (the engine and settings), sims (with Fuuz links), fuuz (package state from the
  * tenant, ?refresh=1), sims/<id>/start|stop, settings (POST; apiKey is stored, never returned),
@@ -594,7 +603,7 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
   const publicSettings = () => {
     const v = settings.get(), active = settings.active();
     return { packageBase: v.packageBase || null, packageBaseDefault: DEFAULT_PACKAGE_BASE, suiteDir: v.suiteDir || null, suiteRoot: v.suiteDir ? suiteRoot(v.suiteDir) : null,
-      releaseSource: v.releaseSource || null, releaseSourceDefault: defaultReleaseSource(version), activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
+      tailscaleName: v.tailscaleName || null, releaseSource: v.releaseSource || null, releaseSourceDefault: defaultReleaseSource(version), activeTenant: active?.id || null, tenants: settings.tenants().map(t => publicTenant(t, active)) };
   };
   const summary = st => st && { connected: st.connected, reason: st.reason || null, error: st.error || null, at: st.at || null };
   const packageNames = () => manager.sims().map(s => s.fuuz?.package).filter(Boolean);
@@ -606,7 +615,10 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
   return async (req, res, pathname) => {
     const url = new URL(req.url, 'http://x');
     const parts = pathname.split('/').filter(Boolean).slice(2);
-    if (!localHost(req) || (req.method !== 'GET' && !ownPage(req))) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
+    const remote = fromTailscale(req, settings.get().tailscaleName) ? settings.get().tailscaleName : null;
+    const pageBase = remote ? 'https://' + remote : 'http://localhost';
+    if (remote && req.method !== 'GET' && !REMOTE_POST.some(rx => rx.test(parts.join('/')))) { return send(res, 403, { error: 'over Tailscale you can open, start and stop simulators; do this on the computer ' + appName + ' runs on' }); }
+    if (!remote && (!localHost(req) || (req.method !== 'GET' && !ownPage(req)))) { return send(res, 403, { error: 'changes are only accepted from this computer\'s own page (http://localhost)' }); }
     try {
       if (parts[0] === 'info' && req.method === 'GET') { return send(res, 200, { app: 'fuuz-sim', name: appName, version, engine: engine(), settings: publicSettings(), setup: settings.setup(), simsDirs: manager.roots, about: about() }); }
       if (parts[0] === 'log' && req.method === 'GET') { return send(res, 200, { lines: logs() }); }
@@ -620,7 +632,7 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
         if (override && !settings.tenant(override)) { return send(res, 404, { error: 'no tenant ' + override }); }
         const ids = [override, settings.active()?.id, ...manager.sims().map(s => settings.tenantFor(s.id)?.id)];
         const statuses = await statusesFor(ids, url.searchParams.has('refresh'));
-        return send(res, 200, { sims: await manager.list({ hub: settings, statuses, urls, override }), simsDirs: manager.roots, activeTenant: settings.active()?.id || null,
+        return send(res, 200, { sims: await manager.list({ hub: settings, statuses, urls, override, pageBase }), simsDirs: manager.roots, activeTenant: settings.active()?.id || null,
           tenants: Object.fromEntries([...statuses].map(([id, st]) => [id, summary(st)])) });
       }
       if (parts[0] === 'tenants' && parts.length === 1 && req.method === 'GET') {

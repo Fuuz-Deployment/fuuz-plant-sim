@@ -54,8 +54,9 @@ const PAGES = [
   { id: 'help', label: 'Troubleshooting', icon: 'help', C: Troubleshooting, section: 'admin' }
 ];
 const SECTIONS = [['fuuz', 'Fuuz'], ['simulate', 'Simulate'], ['monitor', 'Monitor'], ['admin', 'Administration']];
-/* The "All simulators" page: the Fuuz Kōjō dashboard. The app passes its address (SIM_PORTAL_URL); its usual one otherwise. */
-const portalUrl = meta => meta?.portalUrl || 'http://localhost:4880/';
+/* The "All simulators" page: the Fuuz Kōjō dashboard. The app passes its address (SIM_PORTAL_URL); its usual one otherwise.
+   Opened over Tailscale (tailscale serve), it is on the same name. */
+const portalUrl = meta => location.protocol === 'https:' && location.hostname.endsWith('.ts.net') ? 'https://' + location.hostname + '/' : meta?.portalUrl || 'http://localhost:4880/';
 
 function stored(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } }
 function store(key, v) { try { localStorage.setItem(key, v); } catch { /* blocked */ } }

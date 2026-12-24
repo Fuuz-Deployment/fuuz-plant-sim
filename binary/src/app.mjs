@@ -177,7 +177,7 @@ export function consoleServer({ uiDir, api, hub = null, licences = null }) {
   });
 }
 
-const listen = (srv, port, what) => listenLocal(srv, port).catch(e => {
+const listen = (srv, port, what, options) => listenLocal(srv, port, options).catch(e => {
   throw new Error(e.code === 'EADDRINUSE' ? what + ' port ' + port + ' is in use (another fuuz-sim or the Docker stack?). Pick another with --' + (what === 'console' ? 'port' : what + '-port') : e.message);
 });
 
@@ -319,12 +319,12 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   const ports = { console: portOption(o, 'port', 4880), api: portOption(o, 'api-port', 4851), opcua: portOption(o, 'opcua-port', 4850), cloud: portOption(o, 'cloud-port', null) };
 
   /* the dashboard's port first: when a Fuuz Kōjō already has it, show that one instead of starting half of a second */
-  let ui = null;
+  let ui = null, remote = () => null;
   const front = http.createServer((q, r) => {
     if (ui) { ui.emit('request', q, r); return; }
     r.writeHead(503, { 'content-type': 'application/json', 'retry-after': '1' }); r.end(JSON.stringify({ app: 'fuuz-sim', starting: true, error: APP_NAME + ' is starting' }));
   });
-  const uiFront = await listen(front, ports.console, 'console').catch(async e => {
+  const uiFront = await listen(front, ports.console, 'console', { remote: () => remote() }).catch(async e => {
     let up = await hubUp(ports.console);
     for (let i = 0; i < 60 && up === 'starting'; i++) { await new Promise(r => setTimeout(r, 500)); up = await hubUp(ports.console); }
     if (up !== true || o['no-open']) { throw e; }
@@ -374,6 +374,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   let stop = () => {};
   let iconPng = null;
   const settings = hubSettings(home, { log });
+  remote = () => settings.get().tailscaleName;
   /* the cloud tunnel: its own listener on 127.0.0.1, only while a simulator is exposed (cloud.mjs) */
   const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: ports.cloud });
   const { compose: gatewayCompose, ...gatewayLink } = releasedGateway(GATEWAY_COMPOSE, VERSION);

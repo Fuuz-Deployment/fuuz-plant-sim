@@ -329,6 +329,8 @@ const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 const sims = () => D.sims?.sims || [];
 const settings = () => D.info?.settings || {};
+/* each simulator keeps its own port, under the same name */
+const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
 /* tenants with their status ({ connected, reason, error, at }) from /api/hub/tenants */
 const tenants = () => D.tenants?.tenants || settings().tenants || [];
 const tenantById = id => tenants().find(t => t.id === id) || null;
@@ -807,6 +809,9 @@ const RENDER = {
       '<label>Fuuz tenants</label><div><a href="#/fuuz/tenant">' + esc(activeTenant() ? activeTenant().name + ' (active)' + (tenants().length > 1 ? ' and ' + (tenants().length - 1) + ' more' : '') : 'none yet') + '</a></div>' +
       '<label for="releaseSource">Simulator release</label><input type="text" id="releaseSource" placeholder="' + esc(s.releaseSourceDefault || '') + '" value="' + esc(s.releaseSource || '') + '">' +
       '<div class="formhelp">Where <a href="#/sims/install">Install and update</a> gets simulators: a GitHub repository (<code>owner/name</code>, its latest release, or <code>owner/name@1.2.0</code> for one release), an https URL of a <code>sims.json</code>, or a folder on this computer holding <code>sims.json</code> and its archives. Empty: ' + esc(s.releaseSourceDefault || '') + '.</div>' +
+      '<label for="tailscaleName">Tailscale name</label><input type="text" id="tailscaleName" placeholder="my-computer.tail1234.ts.net" value="' + esc(s.tailscaleName || '') + '">' +
+      '<div class="formhelp">Opens ' + esc(APP) + ' and its simulators to every device your Tailscale network lets reach this computer. Anyone there can look, start and stop, and can change things on a simulator\'s own page; settings, tenants and installs stay on this computer. Empty: this computer only.' +
+      (s.tailscaleName ? ' Then run this once here, and again after installing a simulator (Tailscale may first ask you to turn on HTTPS certificates):' + copyBox(tailscaleCommands()) + 'Open <a href="https://' + esc(s.tailscaleName) + '" target="_blank" rel="noopener">https://' + esc(s.tailscaleName) + '</a> on the other device. To undo it, empty the name and run <code>tailscale serve reset</code>, which removes everything this computer shares with Tailscale Serve.' : '') + '</div>' +
       /* for developing simulators: shown once one is in use */
       (!s.suiteDir && !sims().some(x => x.from === 'suite') ? '' : '<label for="suiteDir">Suite checkout</label><input type="text" id="suiteDir" placeholder="a folder holding sims/apps" value="' + esc(s.suiteDir || '') + '">' +
       '<div class="formhelp">Simulators in its <code>sims/apps</code> run from there instead of their installed release (the first start runs <code>npm ci</code> and <code>npm run build:ui</code> in <code>sims/</code>; needs Node.js and npm). Also <code>--suite</code> or <code>FUUZ_SIM_SUITE</code>.' + (s.suiteRoot ? ' Using <code>' + esc(s.suiteRoot) + '</code>.' : '') + '</div>') +
@@ -1186,7 +1191,7 @@ document.addEventListener('submit', async ev => {
     try { await post('sims/' + encodeURIComponent(f.dataset.portform) + '/ports', { map: { ...Object.fromEntries((sims().find(x => x.id === f.dataset.portform)?.portsMoved || []).map(m => [m.from, m.to])), [f.dataset.from]: to } }); f.reset(); document.activeElement?.blur(); toast('Port ' + f.dataset.from + ' moved to ' + to + ': start it to use it'); } catch (e) { toast(e.message); }
     await refresh(); render(true); return;
   }
-  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir') ? $('suiteDir').value : settings().suiteDir || '', releaseSource: $('releaseSource').value };
+  const body = isTenant ? { id: $('tid').value || undefined, ...tenantFields() } : { packageBase: $('packageBase').value, suiteDir: $('suiteDir') ? $('suiteDir').value : settings().suiteDir || '', releaseSource: $('releaseSource').value, tailscaleName: $('tailscaleName').value };
   if (isTenant && $('tkey').value.trim()) { body.apiKey = $('tkey').value; }
   $('savestate').textContent = 'Saving…';
   try {

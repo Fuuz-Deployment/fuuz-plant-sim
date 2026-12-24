@@ -368,6 +368,39 @@ test('hubApi: tenants added, switched and given to simulators; keys stored but n
   } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
 });
 
+test('hubApi over Tailscale: simulators open under the same name, start and stop; everything else stays on this computer', async () => {
+  const home = tmp(), root = tmp();
+  try {
+    const settings = hubSettings(home);
+    makeSim(path.join(root, 'factory-sim-coil-line'), { id: 'coil-line', title: 'Coil line', ui: 7001, ports: [7001] });
+    const manager = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
+    const did = [];
+    manager.start = async id => { did.push('start ' + id); return {}; };
+    manager.stop = async id => { did.push('stop ' + id); return {}; };
+    const api = hubApi({ manager, settings, tenant: null, engine: () => ({ running: false }), quit: () => did.push('quit'), version: 't', appName: 'Fuuz Kōjō' });
+    const name = 'my-mac.tail1234.ts.net';
+    const call = (method, p, { body, headers = { host: name, origin: 'https://' + name } } = {}) => new Promise(resolve => {
+      const req = Object.assign(Readable.from(body ? [JSON.stringify(body)] : []), { method, url: p, headers });
+      const res = { status: 0, writeHead(s) { this.status = s; }, end(b) { resolve({ status: this.status, body: JSON.parse(b) }); } };
+      api(req, res, p.split('?')[0]);
+    });
+    const here = { host: 'localhost:4880', origin: 'http://localhost:4880' };
+    assert.equal((await call('GET', '/api/hub/sims')).status, 403, 'off until a name is set');
+    assert.equal((await call('POST', '/api/hub/settings', { body: { tailscaleName: 'evil.example' }, headers: here })).status, 400);
+    assert.equal((await call('POST', '/api/hub/settings', { body: { tailscaleName: 'https://' + name + '/' }, headers: here })).body.tailscaleName, name);
+    assert.equal((await call('GET', '/api/hub/sims')).body.sims[0].uiUrl, 'https://' + name + ':7001');
+    assert.equal((await call('GET', '/api/hub/sims', { headers: here })).body.sims[0].uiUrl, 'http://localhost:7001');
+    for (const what of ['start', 'stop']) { assert.equal((await call('POST', '/api/hub/sims/coil-line/' + what)).status, 200); }
+    for (const p of ['settings', 'tenants', 'tenants/x/activate', 'cloud/keys', 'release/coil-line/install', 'sims/coil-line/remove', 'sims/coil-line/ports', 'sims/coil-line/tenant', 'scenarios', 'setup', 'quit']) {
+      assert.equal((await call('POST', '/api/hub/' + p, { body: { tailscaleName: '' } })).status, 403, p);
+    }
+    assert.deepEqual(did, ['start coil-line', 'stop coil-line']);
+    assert.equal(settings.get().tailscaleName, name);
+    await call('POST', '/api/hub/settings', { body: { tailscaleName: '' }, headers: here });
+    assert.equal((await call('GET', '/api/hub/sims')).status, 403, 'off again');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
 test('the Fuuz MCP tools ask the running hub: list_tenants, fuuz_packages (a tenant by name), set_simulator_tenant', async () => {
   const seen = [];
   const fetch = async (url, init = {}) => {

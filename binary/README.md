@@ -278,7 +278,7 @@ the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `rem
 `POST /api/hub/tenants/<id>/activate|delete`, `POST /api/hub/settings` (`packageBase`),
 `POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
 `POST /api/hub/quit`. The dashboard (4880) and the control API (4851) listen on
-127.0.0.1 and ::1 only, answer only a `localhost` Host, and take changes only from their own page (Origin). OPC UA and
+127.0.0.1 and ::1 only, answer only a `localhost` Host (4880 also the Tailscale name in Settings, when set), and take changes only from their own page (Origin). OPC UA and
 the simulators' protocol ports stay reachable from the network, for the Fuuz gateway; their own pages do not (This
 computer only, above).
 
@@ -297,6 +297,24 @@ moved, and never after an uninstall; an install removes the ones an earlier name
 Why macOS needs the applet: macOS ends whatever an app leaves running when the app exits (a launchd
 job it registers too), and a second click on an app that is still running only brings it forward.
 A shell-script app can do neither, so the app has to stay and handle "reopen".
+
+## From another device, over Tailscale
+Off by default. For a computer already on a [Tailscale](https://tailscale.com) network, in Docker or not:
+
+1. In Settings › **Tailscale name**, enter the computer's full name (`my-computer.tail1234.ts.net`, from the Tailscale app or
+   `tailscale status --json`) and save.
+2. Run the commands Settings then shows, on that computer: one `tailscale serve` per page (the dashboard on 443, each
+   simulator on its own port). Tailscale may first ask you to turn on HTTPS certificates. Run them again after installing a
+   simulator.
+3. Open `https://my-computer.tail1234.ts.net` on the other device. Every simulator opens from there under the same name.
+
+Tailscale decides who gets in: everyone its access rules let reach the computer can open the pages, with no further sign-in.
+Over Tailscale the dashboard can start and stop simulators, run scenarios and use the plant engine's console, and a
+simulator's own page works in full. Settings, tenants, cloud keys, installs and quitting still need the computer itself, and
+the dashboard refuses requests that arrive through Tailscale Funnel (the internet). The simulators' own pages do not check for
+Funnel, so do not turn it on for their ports. The Fuuz gateway's page is not included.
+
+To turn it off: empty the name, and run `tailscale serve reset`, which removes everything the computer shares with Serve.
 
 ## The MCP server
 `fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification (modelcontextprotocol.io), over stdio:
