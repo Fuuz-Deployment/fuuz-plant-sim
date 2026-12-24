@@ -12,6 +12,7 @@ import { records } from '../../dashboards/access.mjs';
 import * as historian from '../../historian/flows.mjs';
 import * as historianApp from '../../../apps/historian/fuuz/flows.mjs';
 import { lineDevices } from '../../../tools/fuuz-wire-lines.mjs';
+import { AMR_FLOWS } from '../../dashboards/amr-flow.mjs';
 
 const json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const PKGS = appPackages().map(p => {
@@ -82,4 +83,10 @@ test('setVersion renames the version and every selection id with it; diff names 
   assert.deepEqual(def.packageDefinitionSelections, [{ id: 'p_pdv_1_0_1_Role', packageDefinitionVersionId: 'p_pdv_1_0_1' }]);
   assert.equal(man.version, '1.0.1');
   assert.deepEqual(diff({ a: ['x', 'y'], b: 1 }, { a: ['y', 'z'], b: 2 }), ['/a: - "x"', '/a: + "z"', '/b: 1 -> 2']);
+});
+
+test('the AMR package ships the mission flows of amr-flow.mjs', () => {
+  const flows = PKGS.find(p => p.id === 'mqtt-amr-fleet').data.dataFlows;
+  const work = nodes => nodes.map(n => [n.id, n.type, n.data.transform, n.data.nextNodes]);
+  for (const f of AMR_FLOWS) { assert.deepEqual(work(flows.find(x => x.header.id === f.id).version.flow.nodes), work(f.flow().nodes), f.id); }
 });

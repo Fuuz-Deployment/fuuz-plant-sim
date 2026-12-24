@@ -265,7 +265,7 @@ export class FleetPublisher {
     const parsed = json(payload.toString('utf8'));
     const req = parsed.ok ? parsed.value : null;
     const res: MissionRequestResult = req && typeof req === 'object' ? this.fleet.requestMission(req, 'MQTT') : { accepted: false, reason: 'invalid JSON', requestId: null };
-    if (res.accepted) { this.transactions.answered(res.missionId, since); }
+    if (res.accepted) { this.transactions.answered(res.missionId, since, (req as { sentAt?: unknown }).sentAt); }
     this.fleetConn?.log('in', `mission request over MQTT: ${res.accepted ? 'accepted ' + res.missionId : 'rejected: ' + res.reason}`);
     this.missionsDirty = true;
     this.serial(() => this.fleetPub('/missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
@@ -376,11 +376,11 @@ export class FleetPublisher {
             }
             if (!parsed.ok) { return send(res, p.endsWith('requests') ? 200 : 400, { accepted: false, reason: 'invalid JSON', error: 'invalid JSON' }); }
             const body = parsed.value;
-            const source = body && typeof body === 'object' ? (body as { source?: unknown }).source : undefined;
+            const { source, sentAt } = (body && typeof body === 'object' ? body : {}) as { source?: unknown; sentAt?: unknown };
             let r: MissionRequestResult;
             try { r = f.requestMission(body && typeof body === 'object' ? body : {}, String(source || '').slice(0, 24) || 'REST'); } catch (e) { return send(res, 500, { error: (e as Error).message }); }
             this.missionsDirty = true;
-            if (r.accepted) { this.transactions.answered(r.missionId, since); }
+            if (r.accepted) { this.transactions.answered(r.missionId, since, sentAt); }
             if (p.endsWith('requests')) { return send(res, 200, r); }
             return r.accepted ? send(res, 201, r.mission) : send(res, 400, { error: r.reason });
           });

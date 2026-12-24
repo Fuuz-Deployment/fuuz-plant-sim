@@ -12,7 +12,7 @@
  *   payload { action: 'request', type, from, to, robot, priority, load, requestId }
  *                                                                   -> { ok, accepted, missionId, mission } | { ok, accepted: false, reason }
  * The whitelist node keeps only those fields, as trimmed strings of bounded length; the fleet manager validates the values
- * (types, stations, robots, priorities). An HTTP Client device is how an MES talks to a fleet manager's REST API; the
+ * (types, stations, robots, priorities). sentAt lets the simulator time the request's way from Fuuz. An HTTP Client device is how an MES talks to a fleet manager's REST API; the
  * gateway's mqttClient publish has no reply, so it could not show the accepted id or the rejection reason.
  *
  * simsAmrMissionAck, an Integration flow the device subscription sims.simsAmrFleetMqtt.steps starts:
@@ -51,7 +51,7 @@ const CALL = `(
   $c.action = "options"
     ? ( $o := $call({ "type": "GET", "path": "/api/v1/mission-options", "responseType": "json" });
         $o.error ? { "ok": false, "reason": "Fleet manager unreachable: " & $o.error } : { "ok": true, "options": $o.body } )
-    : ( $o := $call({ "type": "POST", "path": "/api/v1/mission-requests", "data": $c.request, "responseType": "json" });
+    : ( $o := $call({ "type": "POST", "path": "/api/v1/mission-requests", "data": $merge([$c.request, { "sentAt": $now() }]), "responseType": "json" });
         $o.error ? { "ok": false, "accepted": false, "reason": "Fleet manager unreachable: " & $o.error } : $merge([{ "ok": true }, $o.body]) )
 )`;
 

@@ -126,9 +126,12 @@ device, so the simulator needs no Fuuz address or key. The simulator's **Live Vi
 |---|---|
 | To broker | until the MQTT broker confirmed the step (QoS 1) |
 | In the flow | from the flow's start to its answer, on Fuuz's clock |
-| Gateway and network | the round trip without the time in the flow |
+| Edge to Fuuz | from the step to the start of the flow: broker, gateway, network, Fuuz's queue |
+| Fuuz to edge | from the flow's answer to its arrival: network, gateway, REST call |
 | Round trip | from the step to its acknowledgment, on the simulator's clock |
 
+**Request to edge** is the mission request's way from the Fuuz flow (`sentAt`) to the simulator. The one-way times compare
+two clocks, so keep the computer on internet time; they show **—** when the clocks differ by more than the trip took.
 **Request answered in** is the simulator's own time to check the request. **No answer** after 30 s means that the flow is not
 installed, not deployed, or that the gateway is offline.
 
