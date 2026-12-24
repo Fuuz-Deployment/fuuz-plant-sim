@@ -27,4 +27,5 @@ test('kojo.compose.yml: one valid file with Kōjō, the gateway stack and the br
   assert.match(JSON.stringify(s.gateway.extra_hosts), new RegExp('host\\.docker\\.internal[=:]' + KOJO_IP.replaceAll('.', '\\.')));
   assert.ok(s.gateway.networks.plcs && s.kojo.networks.plcs);
   assert.ok(Object.values(c.networks).every(n => !n.external), 'it creates its own networks');
+  assert.doesNotMatch(r.stdout, /172\.30\.0\./, 'not the shared plant-floor network\'s addresses: Docker refuses a second network on them');
 });
