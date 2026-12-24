@@ -113,9 +113,8 @@ Missions are records in Fuuz (`SimsAmrMission`). You add them with **Send missio
 dozen with **Add sample missions** on its **Missions** tab. They wait there until a robot asks:
 
 1. A free robot publishes on `…/fleet-needs`. The gateway hands that to the Integration flow `simsAmrMissionNeed`.
-2. The flow finds the best waiting mission this robot can do (urgent first, half an hour of waiting counts as one
-   priority level), assigns it so that no other robot gets it, and publishes it on
-   `…/fleet-orders`.
+2. The flow reads the next mission this robot can do (urgent first, half an hour of waiting counts as one priority
+   level), assigns it so that no other robot ever gets it, and publishes it on `…/fleet-orders`.
 3. The robot drives it. Each step goes to Fuuz on `…/fleet-steps`; Fuuz records it and answers on `…/fleet-acks`.
 
 When you add missions, Fuuz says so on `…/fleet-news`, so free robots ask at once. **After you install or update the package,
@@ -126,7 +125,7 @@ or any free one. **Missions come from** (the setting `missionSource`) decides wh
 
 | Setting | The fleet's own missions | Robots ask Fuuz |
 |---|---|---|
-| The simulator (`simulator`, default) | yes | while missions wait in Fuuz |
+| The simulator (`simulator`, default) | yes | after Fuuz has news, until there is nothing for that robot |
 | Fuuz: free robots ask (`fuuz`) | no | always; after 30 s, 1 min … 4 min while there is none |
 | Fuuz: only when you ask (`manual`) | no | only with the button |
 

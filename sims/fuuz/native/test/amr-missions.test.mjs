@@ -1,8 +1,9 @@
 /* The AMR missions in Fuuz (fuuz/dashboards/amr-flow.mjs, amr-missions.mjs): the flows run node by node, with their real
-   JSONata, against a small stand-in for the Fuuz records and the real decoder of the fleet manager's REST bodies. */
+   JSONata, against a small stand-in for the Fuuz records and the fleet manager's real message decoders. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import jsonata from 'jsonata';
 import { ackFlow, historyFlow, needFlow, requestFlow, AMR_FLOWS } from '../../dashboards/amr-flow.mjs';
 import { KEEP_ORDER, LISTS, MODELS } from '../../dashboards/amr-missions.mjs';
@@ -17,16 +18,19 @@ function fuuz({ fleet = () => false } = {}) {
   const known = (model, o) => { for (const k of Object.keys(o)) { assert.ok(FIELDS[model].has(k), `${model}.${k} is a field`); } return o; };
   const evaluate = async (expr, input, context) => {
     const e = jsonata(expr);
-    e.registerFunction('executeDeviceFunction', o => { assert.deepEqual([o.deviceId, o.functionId], ['simsAmrFleetMqtt', 'mqttPublish']);
-      for (const m of plain(o.request)) {
-        assert.deepEqual(Object.keys(m).sort(), ['encoding', 'payload', 'topic'], 'Fuuz refuses any qualityOfService');
-        const r = { topic: m.topic.replace('acme/columbus-dc/fleet-', ''), data: JSON.parse(m.payload) };
-        calls.push(r);
-        if (fleet(r) === false) { return { error: 'timeout' }; }
-      }
-      return { response: { success: true } }; });
     return plain(await e.evaluate(input, { state: { context } }));
   };
+  /* the Execute Device Function node, with the checks Fuuz makes */
+  function publish(deviceId, functionId, request) {
+    assert.deepEqual([deviceId, functionId], ['simsAmrFleetMqtt', 'mqttPublish']);
+    for (const m of request) {
+      assert.deepEqual([Object.keys(m).sort(), m.encoding], [['encoding', 'payload', 'topic'], 'UTF8'], 'Fuuz refuses any qualityOfService');
+      const r = { topic: m.topic.replace('acme/columbus-dc/fleet-', ''), data: JSON.parse(m.payload) };
+      calls.push(r);
+      if (fleet(r) === false) { throw new Error('timeout'); }
+    }
+    return { success: true };
+  }
   async function api(statement, v) {
     if (/createSimsAmrMissionEvent/.test(statement)) {
       for (const { create } of v.e) { if (db.events.some(x => x.id === create.id)) { throw new Error('id is not unique'); } db.events.push(known('SimsAmrMissionEvent', create)); }
@@ -51,11 +55,14 @@ function fuuz({ fleet = () => false } = {}) {
     const edges = l => ({ total: l.length, edges: l.map(node => ({ node })) }), W = db.missions.filter(m => m.status === 'WAITING');
     if (/\$need: String!/.test(statement)) { return { simsAmrMission: edges(db.missions.filter(m => m.id === v.id && m.needId === v.need && m.status === 'SENT')) }; }
     if (/simsAmrMissionEvent/.test(statement)) { return { sent: edges(db.missions.filter(m => m.status !== 'WAITING')), waiting: edges(W), simsAmrMissionEvent: edges(db.events) }; }
-    if (/stale:/.test(statement)) {
+    if (/unanswered:/.test(statement)) {
+      assert.doesNotMatch(statement, /total/, 'nothing is counted for a robot');
+      assert.deepEqual(statement.match(/first: \d+/g), ['first: 1', 'first: 1'], 'only the next mission');
       const fits = m => v.types.includes(m.missionType) && v.robots.includes(m.requestedRobot);
-      return { waiting: edges(W.filter(fits)), stale: edges(db.missions.filter(m => m.status === 'SENT' && m.sentAt < v.stale && fits(m))), all: { total: W.length },
-        open: edges(db.missions.filter(m => m.robot === v.robot && ['RECEIVED', 'ACKNOWLEDGED', 'STARTED', 'IN_PROCESS'].includes(m.status))) };
+      return { next: edges(W.filter(fits).sort((a, b) => Date.parse(a.queueAt) - Date.parse(b.queueAt)).slice(0, 1)),
+        unanswered: edges(db.missions.filter(m => m.status === 'SENT' && m.robot === v.robot).slice(0, 1)) };
     }
+    if (/\$robot: String!/.test(statement)) { return { simsAmrMission: edges(db.missions.filter(m => m.robot === v.robot && ['RECEIVED', 'ACKNOWLEDGED', 'STARTED', 'IN_PROCESS'].includes(m.status))) }; }
     return { simsAmrMission: edges(W) };
   }
   async function run(flow, input) {
@@ -71,7 +78,11 @@ function fuuz({ fleet = () => false } = {}) {
         case 'transform': return go(d.nextNodes, await ev(d.transform), ctx);
         case 'when': return await ev(d.transform) ? go(d.nextNodes, data, ctx) : undefined;
         case 'ifElse': return go(await ev(d.transform) ? d.onTrueNextNodes : d.onFalseNextNodes, data, ctx);
-        case 'switch': for (const b of d.branches) { if (await ev(b.transform)) { await go(b.nextNodes, data, ctx); } } return undefined;
+        case 'switch': for (const b of d.branches) { if (await ev(b.transform)) { return go(b.nextNodes, data, ctx); } } return undefined;
+        case 'executeDeviceFunction V2': {
+          assert.equal(typeof d.requestTransform, 'string', 'Fuuz cannot evaluate a list of expressions');
+          return go(d.nextNodes, publish(await ev(d.deviceIdTransform), await ev(d.functionIdTransform), await ev(d.requestTransform)), ctx);
+        }
         case 'tryCatch': try { return await go(d.tryNextNodes, data, ctx); } catch { return go(d.catchNextNodes, data, ctx); }
         case 'query': return go(d.nextNodes, await api(d.query, await ev(d.variablesTransform)), ctx);
         case 'mutate': return go(d.nextNodes, await api(d.mutation, await ev(d.variablesTransform)), ctx);
@@ -116,7 +127,7 @@ test('a mission: created by a user, given to the robot that asks, followed to th
   await f.needs('PM-01', 'pallet', { needId: 'x1' });
   const offers = f.calls.filter(c => c.topic === 'orders').map(c => c.data);
   const got = offers.find(o => o.mission);
-  assert.deepEqual([got.mission.id, got.mission.fuuzId, got.mission.from, got.mission.to, got.mission.load, got.waiting], ['F-00001', m.id, 'RCV-1', 'RK-01', 'Seat frame', 0]);
+  assert.deepEqual([got.mission.id, got.mission.fuuzId, got.mission.from, got.mission.to, got.mission.load], ['F-00001', m.id, 'RCV-1', 'RK-01', 'Seat frame']);
   assert.deepEqual([m.status, m.attempt], ['SENT', 1]);
   for (const [i, p] of ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE'].entries()) { await f.step(m, i + 1, p); }
   assert.equal(m.status, 'COMPLETED');
@@ -141,12 +152,13 @@ test('the best mission: urgent first, waiting time counts, only what the robot c
   await f.request({ ...MOVE, priority: '3' }); await f.request({ ...MOVE, priority: '1' }); await f.request({ action: 'request', type: 'park', robot: 'PM-02' });
   await f.needs('PM-01', 'pallet');
   assert.equal(f.db.missions[1].status, 'SENT', 'the urgent one');
-  f.db.missions[0].requestedAt = new Date(Date.now() - 2 * 3600e3).toISOString();
+  await f.step(f.db.missions[1], 1, 'QUEUED');
+  f.db.missions[0].queueAt = new Date(Date.parse(f.db.missions[0].queueAt) - 2 * 3600e3).toISOString();
   await f.request({ ...MOVE, priority: '1' });
   await f.needs('PM-01', 'pallet');
   assert.equal(f.db.missions[0].status, 'SENT', 'low priority, but two hours old');
   assert.equal(f.db.missions[2].status, 'WAITING', 'the one for PM-02 waits for PM-02');
-  await f.needs('PM-02', 'pallet'); await f.needs('PM-02', 'pallet');
+  await f.needs('PM-02', 'pallet'); await f.step(f.db.missions[3], 1, 'QUEUED', { robot: 'PM-02' }); await f.needs('PM-02', 'pallet');
   assert.deepEqual([f.db.missions[3].robot, f.db.missions[2].robot], ['PM-02', 'PM-02'], 'the urgent one, then its own');
 });
 
@@ -176,21 +188,22 @@ test('refused: back to waiting for another robot, or rejected for good', async (
   assert.equal(f.calls.filter(c => c.topic === 'acks').length, 0, 'a refusal is no step');
 });
 
-test('an offer that never arrived is given out again after a minute', async () => {
+test('an offer that never arrived: only the robot it was for gets it again, when it asks again', async () => {
   let down = true;
-  const f = fuuz({ fleet: r => (down ? false : ACCEPT(r)) });
+  const f = fuuz({ fleet: r => !(down && r.topic === 'orders') && ACCEPT(r) });
   await f.request(MOVE);
-  const m = f.db.missions[0];
+  const m = f.db.missions[0], offered = () => f.calls.filter(c => c.data?.mission).length;
   await f.needs('PM-01', 'pallet').catch(() => {});
   down = false;
-  const before = f.calls.length;
-  if (m.status === 'SENT') {
-    await f.needs('PM-02', 'pallet');
-    assert.equal(f.calls.slice(before).filter(c => c.data?.mission).length, 0, 'not yet');
-    m.sentAt = new Date(Date.now() - 61000).toISOString();
-  }
+  const before = offered();
+  m.sentAt = new Date(Date.now() - 3600e3).toISOString();
   await f.needs('PM-02', 'pallet');
-  assert.deepEqual([m.status, m.robot], ['SENT', 'PM-02']);
+  assert.equal(offered(), before, 'never to another robot');
+  await f.needs('PM-01', 'pallet');
+  assert.deepEqual([offered(), m.status, m.robot], [before + 1, 'SENT', 'PM-01']);
+  await f.step(m, 1, 'QUEUED');
+  await f.needs('PM-01', 'pallet');
+  assert.equal(offered(), before + 1, 'it has it: not again');
 });
 
 test('a restarted simulator: the missions of its earlier run are closed', async () => {
@@ -261,5 +274,35 @@ test('the data models use only the change-capture settings Fuuz accepts', () => 
 test('the queries use only what Fuuz GraphQL has: no _ne, and no fragments (output types have other names)', () => {
   for (const f of AMR_FLOWS) {
     for (const x of f.flow().nodes) { assert.doesNotMatch((x.data.query ?? '') + (x.data.mutation ?? ''), /_ne\b|\bfragment\b/, `${f.id}: ${x.name}`); }
+  }
+});
+
+test('the Missions page: durations, and counts that hold for missions it has no row for', async () => {
+  const src = readFileSync(new URL('../../dashboards/amr-history.js', import.meta.url), 'utf8');
+  const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+  const page = vm.runInNewContext(`(function () { var COLS = ['id', 'status', 'route', 'phase'], TIMES = ['requestedAt', 'sentAt', 'completedAt'], M = {}, events = {}, waitingTotal = 0, loaded, loadedAt = 0, skew = 0;
+    function draw() {}
+    ${pick('function dur(', 'function two(')} ${pick('function fromRow(', 'function onMission(')} ${src.slice(src.indexOf('function onMission('), src.indexOf('M[m.id] = m; draw();'))} M[m.id] = m; }
+    return { dur, onHistory, onMission, counts: function () { return waitingTotal; } }; })()`);
+  assert.deepEqual([999, 59960, 119800, 3599900, 7199000].map(page.dur), ['999 ms', '1 min 0 s', '2 min 0 s', '1 h 0 min', '2 h 0 min']);
+  const T = Date.now(), iso = ms => new Date(T + ms).toISOString();
+  page.onHistory({ at: T, waiting: 205, rows: [], events: [] });
+  page.onMission({ id: 'a', status: 'WAITING', requestedAt: iso(-500) });
+  assert.deepEqual(page.counts(), 205, 'its change arrives after the count that includes it');
+  page.onMission({ id: 'b', status: 'WAITING', requestedAt: iso(500) });
+  assert.deepEqual(page.counts(), 206, 'a new one');
+  page.onMission({ id: 'c', status: 'SENT', requestedAt: iso(-9000), sentAt: iso(800) });
+  page.onMission({ id: 'a', status: 'CANCELLED', requestedAt: iso(-500), completedAt: iso(900) });
+  assert.deepEqual(page.counts(), 204);
+});
+
+test('every query of the flows has an index: its fields with one value or a list first, then the one it sorts by', () => {
+  const at = Object.fromEntries(MODELS.map(m => [m.definition.name[0].toLowerCase() + m.definition.name.slice(1), m.definition.metadata.mfgx.indices.map(i => i.fields.join())]));
+  const queries = AMR_FLOWS.flatMap(f => f.flow().nodes).filter(x => x.type === 'query').flatMap(x => [...x.data.query.matchAll(/(simsAmrMission(?:Event)?)\((.*?), first:/g)]);
+  assert.ok(queries.length >= 6);
+  for (const [text, name, args] of queries) {
+    const eq = [...args.matchAll(/(\w+): \{ _(?:eq|in):/g)].map(m => m[1]), sort = [...args.matchAll(/field: (\w+)/g)].map(m => m[1]);
+    if (eq.includes('id')) { continue; }
+    assert.ok(at[name].some(i => (i + ',').startsWith([...eq, ...sort].join() + ',')), text);
   }
 });

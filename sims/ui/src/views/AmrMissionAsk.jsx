@@ -11,7 +11,7 @@ import { Btn, Card, Errors, KpiTile, MetricGrid, Pill, SelectIn, useAction } fro
 import { fmtMs } from './amrFormat.js';
 
 const SOURCES = [{ value: 'simulator', label: 'The simulator' }, { value: 'fuuz', label: 'Fuuz: free robots ask' }, { value: 'manual', label: 'Fuuz: only when you ask' }];
-const RESULT = { asking: ['info', 'Asking'], mission: ['ok', 'Got a mission'], none: ['neutral', 'None waiting'], refused: ['warning', 'Refused'], 'no answer': ['error', 'No answer'], 'not sent': ['error', 'Not sent'] };
+const RESULT = { asking: ['info', 'Asking'], mission: ['ok', 'Got a mission'], none: ['neutral', 'None for it'], refused: ['warning', 'Refused'], 'no answer': ['error', 'No answer'], 'not sent': ['error', 'Not sent'] };
 const EXPLAIN = {
   simulator: 'The simulator makes up its own missions. Robots also take the ones that wait in Fuuz.',
   fuuz: 'Every free robot asks Fuuz for its next mission, less often while none is waiting.',
@@ -47,7 +47,6 @@ export default function AmrMissionAsk() {
       </Box>
       {last && (
         <MetricGrid min={150}>
-          <KpiTile size="sm" label="Waiting in Fuuz" value={v.waiting ?? '—'} />
           <KpiTile size="sm" label="Robot to Fuuz" value={fmtMs(last.toFuuzMs)} />
           <KpiTile size="sm" label="Fuuz finds a mission" value={fmtMs(last.fuuzMs)} />
           <KpiTile size="sm" label="Fuuz to robot" value={fmtMs(last.toRobotMs)} />

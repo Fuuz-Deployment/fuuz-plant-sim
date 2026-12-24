@@ -36,6 +36,8 @@ export const CAN = Object.fromEntries(Object.keys(TYPES).map(k => [k, LISTS.type
 /* ---------- data models ---------- */
 const field = (name, type, description, { create = true, update = true, unique = false, ...mfgx } = {}) => ({ name, type, description,
   metadata: { mfgx: { mutations: { create: { include: create }, update: { include: update } }, queries: { include: true }, where: { include: true }, ...mfgx }, unique } });
+/* every query of the flows has one, so they stay fast with millions of missions */
+const index = (name, ...fields) => ({ name, unique: false, fields });
 const model = (id, name, description, fields, { indices, triggers, labelField, retentionDays }) => ({
   header: { id, name, description, dataModelKindId: 'reference', _customFields: { _externalId: null } },
   definition: { name, kind: 'Reference', description, metadata: { mfgx: { module: { id: MODULE, group: { id: GROUP } }, exposed: true, mutable: true, mutations: { create: true, update: true, del: true },
@@ -57,9 +59,10 @@ export const MODELS = [
     field('number', 'String!', 'Mission number from the sequence simsAmrMissionNumber, for example F-00012. The robots and the fleet manager use it as the mission id.', { create: false, update: false, sequence: { id: 'simsAmrMissionNumber' } }),
     field('status', 'String!', 'WAITING, SENT, RECEIVED, ACKNOWLEDGED, STARTED, IN_PROCESS, COMPLETED, FAILED, CANCELLED or REJECTED.'),
     field('missionType', 'String!', 'What to do: transport, charge, park, or a warehouse template (putaway, outbound, replenish, milkrun, empties).'),
-    field('priority', 'Int!', '1 urgent, 2 normal, 3 low. Half an hour of waiting counts as one level.'),
+    field('priority', 'Int!', '1 urgent, 2 normal, 3 low.'),
     field('requestedRobot', 'String!', 'The robot it is meant for, or ANY.'),
     field('requestedAt', 'DateTime!', 'When it was created.'),
+    field('queueAt', 'DateTime', 'Its place in the queue: requestedAt plus half an hour per priority level. A robot that asks gets the earliest one it can do.'),
     field('dueAt', 'DateTime', 'When it should be done.'),
     field('source', 'String', 'Who created it: Fuuz dashboard or Sample.'),
     field('fromStation', 'String', 'Station to pick up at (transport).'),
@@ -80,7 +83,12 @@ export const MODELS = [
     field('startedAt', 'DateTime', 'When the robot started to drive.'),
     field('inProcessAt', 'DateTime', 'When it started to load. Empty for charge and park.'),
     field('completedAt', 'DateTime', 'When it ended.')
-  ], { labelField: 'number', retentionDays: 30, triggers: { update: KEEP_ORDER }, indices: [{ name: 'status_priority', unique: false, fields: ['status', 'priority'] }, { name: 'robot_status', unique: false, fields: ['robot', 'status'] }] }),
+  ], { labelField: 'number', retentionDays: 30, triggers: { update: KEEP_ORDER }, indices: [
+    index('next_mission', 'status', 'missionType', 'requestedRobot', 'queueAt'),   /* a robot asks */
+    index('robot_status', 'robot', 'status'),                                      /* its missions of an earlier run */
+    index('status_queue', 'status', 'queueAt'),                                    /* Missions tab: what is waiting */
+    index('status_requested', 'status', 'requestedAt', 'sentAt')                   /* Missions tab: the newest */
+  ] }),
   model('simsAmrMissionEvent', 'SimsAmrMissionEvent', 'One line of the history of a SimsAmrMission. Never changed after it is written.', [
     field('id', 'ID!', 'Made from the mission and the step, so the same step is one event.', { update: false, unique: true }),
     field('phase', 'String!', 'SENT, or the step the fleet manager reported.'),
@@ -89,7 +97,7 @@ export const MODELS = [
     field('robot', 'String', 'The robot.'),
     field('simsAmrMissionId', 'ID!', 'Unique identifier of the SimsAmrMission.'),
     field('simsAmrMission', 'SimsAmrMission!', 'The mission.', { relation: { fields: { from: 'simsAmrMissionId', to: 'id' }, deletionReferenceBehavior: 'cascade' } })
-  ], { labelField: 'phase', indices: [{ name: 'mission_time', unique: false, fields: ['simsAmrMissionId', 'occurredAt'] }] })
+  ], { labelField: 'phase', indices: [index('mission_time', 'simsAmrMissionId', 'occurredAt'), index('occurred', 'occurredAt')] })
 ];
 
 export const SEQUENCE = { id: 'simsAmrMissionNumber', name: 'Plant Sim AMR Mission Number', type: 'String', increment: 1, prefix: 'F-', suffix: '', zeroPadding: 5, _customFields: { _externalId: null } };

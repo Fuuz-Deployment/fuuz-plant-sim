@@ -95,7 +95,7 @@ A user builds a mission on the dashboard from lists; it waits in Fuuz as a `Sims
 | Topic | Direction | Content |
 |---|---|---|
 | `<fleetTopic>-needs` | robot → Fuuz | `{needId, robot, type, …, sentAt}`: a robot asks |
-| `<fleetTopic>-orders` | Fuuz → robot | `{needId, waiting, mission}`: the mission, or `null` and the `reason` |
+| `<fleetTopic>-orders` | Fuuz → robot | `{needId, mission}`: the mission, or `null` and the `reason` |
 | `<fleetTopic>-steps` | robot → Fuuz | `{missionId, fuuzId, seq, phase, …, sentAt}`: each step; or phase `REFUSED` with `{needId, retry, reason}` |
 | `<fleetTopic>-acks` | Fuuz → robot | `{missionId, seq, startedAt, answeredAt, ok}`: Fuuz has recorded that step |
 | `<fleetTopic>-news` | Fuuz → robots | `{robot, type}`: missions wait, so free robots ask now |
@@ -108,7 +108,8 @@ Flows publish with `$executeDeviceFunction` and the function id `mqttPublish` (t
 of texts, which no value satisfies. The gateway then publishes with QoS 0, so nothing relies on a single message:
 
 - a step is sent again until it is acknowledged, and recording it twice changes nothing;
-- a mission that got no first step within a minute is offered again;
+- a mission belongs to the robot it was sent to: if the message was lost, only that robot gets it again, when it asks
+  again. The fleet manager never runs a mission twice: if it had the mission, it repeats the last step instead;
 - a request without an answer ends after 20 s, and the robot asks again later.
 
 A refusal with `retry` (that robot or that moment does not suit) puts the mission back to waiting; one without closes it

@@ -71,6 +71,12 @@ export class Transactions {
     }
     return out;
   }
+  /* Fuuz does not know that the mission is here: send its last step again now. false: its steps are no longer kept */
+  repeat(missionId: string): boolean {
+    const t = this.list.find(x => x.missionId === missionId), s = t?.steps.at(-1);
+    if (s) { t!.again.set(s.seq, { at: this.now(), tries: 0 }); }
+    return !!s;
+  }
   private find(missionId: string, seq: number): { s: Step; since: number } | null {
     const t = this.list.find(x => x.missionId === missionId), s = t?.steps.find(x => x.seq === seq);
     return s ? { s, since: this.now() - t!.sent[seq]! } : null;

@@ -303,14 +303,14 @@ test('a robot asks Fuuz over MQTT; the mission comes back over MQTT, runs, and i
   assert.equal(asked.ok, true, asked.reason);
   const { j: need } = await waitFor(on(FLEET + '-needs'), 15000, from);
   assert.equal(need.robot, asked.robot);
-  const answer = { needId: need.needId, startedAt: new Date().toISOString(), answeredAt: new Date().toISOString(), waiting: 3, mission: { id: 'F-77', fuuzId: 'fz77', type: 'park' } };
+  const answer = { needId: need.needId, startedAt: new Date().toISOString(), answeredAt: new Date().toISOString(), mission: { id: 'F-77', fuuzId: 'fz77', type: 'park' } };
   await tell('-orders', answer); await tell('-orders', answer);
   const { j: step } = await waitFor(on(FLEET + '-steps', x => x.missionId === 'F-77' && x.phase === 'DONE'), 60000, from);
   assert.equal(step.fuuzId, 'fz77');
   assert.ok(!msgs.slice(from).some(on(FLEET + '-steps', x => x.missionId === 'F-77' && x.phase === 'REFUSED')), 'sent twice, run once');
   assert.equal(step.robot, need.robot);
   const v = (await api(ui, 'GET', '/api/amr/fuuz-missions')).body;
-  assert.deepEqual([v.source, v.waiting, v.asks[0].result, v.asks[0].missionId], ['manual', 3, 'mission', 'F-77']);
+  assert.deepEqual([v.source, v.asks[0].result, v.asks[0].missionId], ['manual', 'mission', 'F-77']);
   assert.ok(v.asks[0].startMs >= v.asks[0].roundTripMs);
   await tell('-orders', { mission: null }); await logged(/-orders: .*needId/);
   /* a mission nobody asked for: refused on the steps topic, so Fuuz can give it to another robot */

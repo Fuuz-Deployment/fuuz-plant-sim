@@ -216,12 +216,11 @@ export function missionRequest(u: unknown): Decoded<MissionRequest> {
   return decoded(decodeRequestResult(isRecord(u) ? u : {}));
 }
 
-/* the Fuuz flow's answer to a robot that asked { needId, startedAt, answeredAt, waiting, reason, mission: null | { id, fuuzId, ...a mission request } } */
+/* the Fuuz flow's answer to a robot that asked { needId, startedAt, answeredAt, reason, mission: null | { id, fuuzId, ...a mission request } } */
 const OfferedMission = Schema.Struct({ id: Schema.String.check(Schema.makeFilter(s => /^[A-Za-z0-9_-]{1,40}$/.test(s), msg('mission.id: letters, digits, _ and -'))), fuuzId: Schema.String, ...MissionRequestSchema.fields });
 const OfferText = Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate(msg('startedAt, answeredAt and reason must be text')));
 const MissionOfferSchema = Schema.Struct({
   needId: Schema.String, startedAt: OfferText, answeredAt: OfferText, reason: OfferText,
-  waiting: Schema.optionalKey(Schema.Union([Schema.Number, Schema.Null]).annotate(msg('waiting must be a number'))),
   mission: Schema.optionalKey(Schema.Union([OfferedMission, Schema.Null]))
 }).annotate(msg('an answer needs needId, and a mission needs id and fuuzId'));
 const decodeOfferResult = Schema.decodeUnknownResult(MissionOfferSchema, OPTS);

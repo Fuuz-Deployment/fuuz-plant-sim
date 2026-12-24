@@ -20,7 +20,7 @@ function make(source, { connected = true } = {}) {
   const f = new FuuzMissions(fleet, { source: () => t.source, connected: () => t.connected, now: () => t.now, publish: async n => { t.sent.push(n); return t.connected; } });
   fleet.on((kind, p) => { if (kind === 'mission') { f.phase(p); } });
   const run = s => { for (let i = 0; i < s * 4; i++) { t.now += 250; fleet.step(0.25); f.tick(); } };
-  const offer = (mission, more = {}) => { const o = missionOffer({ needId: t.sent.at(-1).needId, startedAt: new Date().toISOString(), answeredAt: new Date().toISOString(), waiting: 0, mission, ...more }); assert.ok(o.ok, o.error); return f.offer(o.value); };
+  const offer = (mission, more = {}) => { const o = missionOffer({ needId: t.sent.at(-1).needId, startedAt: new Date().toISOString(), answeredAt: new Date().toISOString(), mission, ...more }); assert.ok(o.ok, o.error); return f.offer(o.value); };
   return { fleet, f, t, run, offer };
 }
 const PARK = { id: 'F-1', fuuzId: 'c1', type: 'park', priority: '2' };
@@ -72,8 +72,12 @@ test('source simulator: robots ask only while Fuuz has missions, and the fleet d
   assert.equal(fleet.active.size, 0, 'the tuggers are kept for Fuuz');
   offer({ id: 'F-3', fuuzId: 'c3', type: 'milkrun' });
   run(1);
-  assert.equal(t.sent.length, 1, 'no more missions waiting: no more requests');
-  assert.equal(fleet.active.size, 2, 'the fleet goes on with its own');
+  assert.match(t.sent[1].robot, /^TUG/, 'there may be more');
+  while (f.asks[0].result === 'asking') { offer(null); f.tick(); }
+  const asked = t.sent.length;
+  run(120);
+  assert.equal(t.sent.length, asked, 'nothing for them: no more requests until there is news');
+  assert.ok([...fleet.active.values()].some(m => !m.fuuzId), 'the fleet goes on with its own');
 });
 
 test('source manual: only a user asks; a robot that cannot is refused with the reason', () => {
@@ -96,15 +100,22 @@ test('source manual: only a user asks; a robot that cannot is refused with the r
   assert.match(f.ask('any').reason, /broker/);
 });
 
-test('no answer: the request ends, a late one is refused, and a mission that is here already is accepted again', () => {
-  const { f, t, offer } = make('manual');
+test('no answer: the request ends, a late one is refused, and a mission is never run twice', () => {
+  const { fleet, f, t, run, offer } = make('manual');
   f.ask('PM-01');
   t.now += ANSWER_MS + 1; f.tick();
   assert.equal(f.asks[0].result, 'no answer');
   assert.deepEqual(offer(MOVE), { accepted: false, retry: true, reason: 'This request is no longer open' });
   f.ask('PM-01');
   assert.equal(offer(MOVE).accepted, true);
-  assert.deepEqual(offer(MOVE), { accepted: true, missionId: 'F-2' });
+  assert.deepEqual(offer(MOVE), { accepted: true, missionId: 'F-2', had: true }, 'the same message twice');
+  while (!fleet.done.length) { run(5); }
+  fleet.done.length = 0;                      /* long ago */
+  const before = fleet.queue.length + fleet.active.size;
+  assert.equal(f.ask('PM-01').ok, true);
+  assert.equal(offer(MOVE).had, true, 'Fuuz sends it again');
+  assert.equal(fleet.queue.length + fleet.active.size, before);
+  assert.match(f.asks[0].reason, /F-2 was sent before/);
 });
 
 test('a mission that can never run is refused for good, one that cannot run now for a while', () => {
@@ -118,5 +129,5 @@ test('a mission that can never run is refused for good, one that cannot run now 
 });
 
 test('an answer is checked: ids and text', () => {
-  for (const bad of [{}, { needId: 'x', mission: { id: 'F-1' } }, { needId: 'x', mission: { ...PARK, id: 'a b' } }, { needId: 'x', waiting: 'many' }, []]) { assert.equal(missionOffer(bad).ok, false, JSON.stringify(bad)); }
+  for (const bad of [{}, { needId: 'x', mission: { id: 'F-1' } }, { needId: 'x', mission: { ...PARK, id: 'a b' } }, []]) { assert.equal(missionOffer(bad).ok, false, JSON.stringify(bad)); }
 });

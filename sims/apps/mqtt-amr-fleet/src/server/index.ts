@@ -286,6 +286,7 @@ export class FleetPublisher {
       const m = o.value.mission, r = this.fuuz.offer(o.value);
       this.missionsDirty = true;
       /* MQTT has no reply: an accepted mission reports its first step, a refused one says so here */
+      if (m && r.had && !this.transactions.repeat(m.id)) { r.accepted = false; r.reason = 'It was run before'; }
       if (m && !r.accepted) {
         this.serial(() => this.fleetPub('-steps', { missionId: m.id, fuuzId: m.fuuzId, needId: o.value.needId, seq: 0, phase: 'REFUSED', retry: r.retry ?? false, reason: r.reason, sentAt: new Date().toISOString() }, false, 1));
       }

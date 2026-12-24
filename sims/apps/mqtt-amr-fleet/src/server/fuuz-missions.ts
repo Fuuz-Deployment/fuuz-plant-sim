@@ -2,11 +2,11 @@
  * fuuz-missions.ts: robots that ask Fuuz for their next mission.
  *
  * A free robot sends "I need a mission" on <fleetTopic>-needs. The gateway hands it to the Fuuz flow simsAmrMissionNeed,
- * which picks the best waiting mission for that robot, assigns it, and publishes it on <fleetTopic>-orders (or says that
+ * which reads the next mission for that robot, assigns it, and publishes it on <fleetTopic>-orders (or says that
  * none is waiting). The robot then drives it, and every step goes back to Fuuz (transactions.ts).
  *
  * settings.missionSource decides who asks:
- *   simulator   the fleet makes up its own missions; robots ask only while Fuuz has missions waiting
+ *   simulator   the fleet makes up its own missions; a robot asks once Fuuz has news, until there is nothing for it
  *   fuuz        no missions of its own; every free robot asks, less and less often while there is nothing
  *   manual      no missions of its own; a robot asks only when a user presses the button
  * A user can ask in every mode. One robot asks at a time, so two never compete for the same mission.
@@ -20,7 +20,7 @@ import type { MissionOffer } from './schemas.ts';
 
 const KEEP = 30;
 export const ANSWER_MS = 20000;               /* no answer by then: the flow is not installed, not active or not reached */
-const AGAIN_MS = { first: 30000, most: 240000, refused: 60000 };
+const AGAIN_MS = { first: 30000, most: 240000, refused: 60000, had: 5000 };
 
 export type AskResult = 'asking' | 'mission' | 'none' | 'refused' | 'no answer' | 'not sent';
 export interface Ask {
@@ -34,7 +34,7 @@ export interface Ask {
   startMs: number | null;       /* asked to driving */
 }
 export interface Need { needId: string; robot: string; type: string; by: string; battery: number; node: string; x: number; y: number; runId: string; sentAt: string }
-export interface OfferAnswer { accepted: boolean; missionId?: string; reason?: string; retry?: boolean }
+export interface OfferAnswer { accepted: boolean; missionId?: string; reason?: string; retry?: boolean; had?: boolean }
 export interface FuuzMissionsOptions {
   source: () => MissionSource;
   publish: (need: Need) => Promise<boolean>;
@@ -46,10 +46,10 @@ const ms = (n: number): number => Math.round(n * 10) / 10;
 
 export class FuuzMissions {
   asks: Ask[] = [];                           /* the newest first */
-  waiting: number | null = null;              /* missions waiting in Fuuz, as of the last answer */
   /* one run of the simulator: Fuuz closes missions a robot had in an earlier run */
   readonly runId = randomUUID();
-  private work = false;
+  private work = new Set<string>();           /* the robots Fuuz may have a mission for */
+  private had = new Set<string>();            /* the missions of Fuuz this run took: none is ever run twice */
   private open: { ask: Ask; since: number } | null = null;
   private sent = new Map<string, number>();   /* needId -> when it was sent */
   private byUser: string[] = [];
@@ -66,7 +66,7 @@ export class FuuzMissions {
   /* does this robot ask by itself now? */
   private due(r: Robot): boolean {
     const s = this.o.source();
-    return this.o.connected() && (s === 'fuuz' || (s === 'simulator' && this.work)) && this.now() >= (this.again.get(r.serial)?.at ?? 0);
+    return this.o.connected() && (s === 'fuuz' || (s === 'simulator' && this.work.has(r.serial))) && this.now() >= (this.again.get(r.serial)?.at ?? 0);
   }
   /* the dispatcher keeps the fleet's own missions away from a robot that asks */
   private wants(r: Robot): boolean { return this.open?.ask.robot === r.serial || this.byUser.includes(r.serial) || this.due(r); }
@@ -100,8 +100,7 @@ export class FuuzMissions {
   news(n: { robot?: unknown; type?: unknown } = {}): void {
     const type = String(n.type ?? ''), def = Object.hasOwn(REQUEST_TYPES, type) ? REQUEST_TYPES[type] : Object.hasOwn(MISSIONS, type) ? MISSIONS[type] : undefined;
     const serial = String(n.robot ?? '').toUpperCase(), one = this.fleet.robots.some(r => r.serial === serial);
-    this.work = true;
-    for (const r of this.fleet.robots) { if (one ? r.serial === serial : !def || def.types.includes(r.type)) { this.again.delete(r.serial); } else if (!this.again.has(r.serial)) { this.later(r.serial, AGAIN_MS.first); } }
+    for (const r of this.fleet.robots) { if (one ? r.serial === serial : !def || def.types.includes(r.type)) { this.work.add(r.serial); this.again.delete(r.serial); } }
   }
   private later(serial: string, wait: number): void { this.again.set(serial, { at: this.now() + wait, wait }); }
 
@@ -111,7 +110,7 @@ export class FuuzMissions {
       const a = this.open.ask;
       this.later(a.robot, Math.min(AGAIN_MS.most, (this.again.get(a.robot)?.wait ?? AGAIN_MS.first / 2) * 2));
       this.close(a, 'no answer', 'No answer from Fuuz: is the AMR package installed and the gateway online? After an install, the gateway needs up to 15 minutes');
-      this.work = false;
+      this.work.clear();
     }
     if (this.open) { return; }
     this.byUser = this.byUser.filter(s => this.free(this.robot(s)!));
@@ -140,11 +139,11 @@ export class FuuzMissions {
     if (this.open?.ask === a) { this.open = null; }
   }
 
-  /* the flow's answer: a mission, or none. A mission that is here already is accepted again, so Fuuz can send it twice */
+  /* the flow's answer: a mission, or none. One that this run took before is not run again (had): Fuuz has missed its steps */
   offer(o: MissionOffer): OfferAnswer {
     const a = this.open?.ask.needId === o.needId ? this.open.ask : null, m = o.mission;
     if (!a) {
-      if (m && this.fleet.mission(m.id)) { return { accepted: true, missionId: m.id }; }
+      if (m && this.had.has(m.fuuzId)) { return { accepted: true, missionId: m.id, had: true }; }
       return { accepted: false, retry: true, reason: 'This request is no longer open' };
     }
     a.roundTripMs = ms(this.now() - this.open!.since);
@@ -154,21 +153,26 @@ export class FuuzMissions {
       const down = ms(a.roundTripMs - inFuuz - up);
       if (up >= 0 && down >= 0) { a.toFuuzMs = up; a.toRobotMs = down; }
     }
-    this.waiting = o.waiting ?? 0;
-    this.work = this.waiting > 0;
     if (!m) {
+      this.work.delete(a.robot);
       const wait = this.again.get(a.robot)?.wait;
       this.later(a.robot, wait ? Math.min(AGAIN_MS.most, wait * 2) : AGAIN_MS.first);
-      this.close(a, 'none', o.reason || (this.waiting ? `Nothing for ${a.robot}: ${this.waiting} waiting for other robots` : 'No mission is waiting in Fuuz'));
+      this.close(a, 'none', o.reason || `No mission in Fuuz for ${a.robot}`);
       return { accepted: false, reason: a.reason! };
     }
-    const known = this.fleet.mission(m.id);
-    const r = known ? null : this.fleet.requestMission({ ...m, robot: a.robot }, 'Fuuz', { id: m.id, fuuzId: m.fuuzId });
-    if (r && !r.accepted) {
+    if (this.had.has(m.fuuzId)) {
+      this.later(a.robot, AGAIN_MS.had);
+      this.close(a, 'none', `${m.id} was sent before and is not run again`);
+      return { accepted: true, missionId: m.id, had: true };
+    }
+    const r = this.fleet.requestMission({ ...m, robot: a.robot }, 'Fuuz', { id: m.id, fuuzId: m.fuuzId });
+    if (!r.accepted) {
       this.later(a.robot, AGAIN_MS.refused);
       this.close(a, 'refused', r.reason);
       return { accepted: false, reason: r.reason, retry: r.retry ?? false };
     }
+    this.had.add(m.fuuzId);
+    if (this.had.size > 10000) { this.had.delete(this.had.values().next().value!); }
     a.missionId = m.id; a.missionName = this.fleet.mission(m.id)?.name ?? null;
     this.again.delete(a.robot);
     this.close(a, 'mission', null);
@@ -183,7 +187,7 @@ export class FuuzMissions {
   }
 
   view() {
-    return { source: this.o.source(), connected: this.o.connected(), waiting: this.waiting, asks: this.asks,
+    return { source: this.o.source(), connected: this.o.connected(), asks: this.asks,
       robots: this.fleet.robots.map(r => ({ serial: r.serial, model: r.T.seriesName, why: this.why(r) })) };
   }
 }

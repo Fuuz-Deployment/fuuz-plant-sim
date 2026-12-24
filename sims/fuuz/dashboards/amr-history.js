@@ -1,6 +1,6 @@
 /*
  * amr-history.js: the page of the Missions tab. It makes no API calls: two hidden fields of the screen feed it.
- *   simsHistory   { at, total, waiting, rows, events } from the flow simsAmrMissionHistory: on load, then once a minute
+ *   simsHistory   { at, waiting, rows, events } from the flow simsAmrMissionHistory: on load, then once a minute
  *   simsMission   one changed mission, as it is saved (the screen's Data Changes node)
  */
 (function () {
@@ -19,7 +19,7 @@
   var STAGES = [['wait', 'Waiting in Fuuz', 'requestedAt', '--st-wait'], ['accept', 'Sent, not yet moving', 'sentAt', '--st-accept'], ['drive', 'Driving there', 'startedAt', '--st-drive'], ['work', 'Loading, moving, unloading', 'inProcessAt', '--st-work']];
   var LIFE = [['requestedAt', 'Created in Fuuz'], ['neededAt', 'Robot asked for a mission'], ['sentAt', 'Fuuz sent it to the robot'], ['receivedAt', 'Received by the fleet manager'], ['acknowledgedAt', 'Accepted by the robot'], ['startedAt', 'Started driving'], ['inProcessAt', 'In process']];
 
-  var M = {}, events = {}, total = 0, waitingTotal = 0, loaded = false, openId = null, skew = 0;
+  var M = {}, events = {}, waitingTotal = 0, loaded = false, loadedAt = 0, openId = null, skew = 0;
   var F = { span: 3600000, status: 'started', robot: '' };
   var root = document.getElementById('root');
 
@@ -27,8 +27,9 @@
   function dur(ms) {
     if (ms == null) { return '—'; }
     if (ms < 1000) { return Math.round(ms) + ' ms'; }
-    var s = ms / 1000;
-    return s < 60 ? s.toFixed(1) + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + Math.round(s % 60) + ' s' : Math.floor(s / 3600) + ' h ' + Math.round((s % 3600) / 60) + ' min';
+    if (ms < 59950) { return (ms / 1000).toFixed(1) + ' s'; }
+    var s = Math.round(ms / 1000), min = Math.round(s / 60);
+    return s < 3600 ? Math.floor(s / 60) + ' min ' + s % 60 + ' s' : Math.floor(min / 60) + ' h ' + min % 60 + ' min';
   }
   function two(n) { return (n < 10 ? '0' : '') + n; }
   function clock(t, frac) { var d = new Date(t); return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) + (frac ? '.' + ('00' + d.getMilliseconds()).slice(-3) : ''); }
@@ -47,7 +48,7 @@
   function onHistory(h) {
     M = {}; events = {};
     skew = h.at - Date.now(); if (Math.abs(skew) < 2000) { skew = 0; }
-    total = h.total; waitingTotal = h.waiting;
+    waitingTotal = h.waiting; loadedAt = h.at;
     h.rows.forEach(function (x) { var m = fromRow(x.r); M[m.id] = m; });
     h.events.forEach(function (x) { var e = x.e; (events[e[0]] = events[e[0]] || []).push({ phase: e[1], at: e[2], robot: e[3] }); });
     loaded = true; draw();
@@ -55,8 +56,10 @@
   function onMission(o) {
     if (!o || !o.id) { return; }
     var m = fromRecord(o), was = M[m.id];
-    if ((was ? was.status : '') === 'WAITING' && m.status !== 'WAITING') { waitingTotal = Math.max(0, waitingTotal - 1); total++; }
-    if ((!was || was.status !== 'WAITING') && m.status === 'WAITING') { waitingTotal++; }
+    /* the counts are as of loadedAt and cover more missions than the page has rows for */
+    var waited = was ? was.status === 'WAITING' : m.requestedAt <= loadedAt && (m.status === 'WAITING' || (m.sentAt || m.completedAt) > loadedAt);
+    if (waited && m.status !== 'WAITING') { waitingTotal = Math.max(0, waitingTotal - 1); }
+    if (!waited && m.status === 'WAITING') { waitingTotal++; }
     if (o.phase && m.status !== 'WAITING' && (!was || was.phase !== o.phase)) { m.phase = o.phase; }
     M[m.id] = m; draw();
   }
@@ -96,7 +99,7 @@
       if (F.status === 'COMPLETED' && m.status !== 'COMPLETED') { return false; }
       if (F.status === 'bad' && (!OVER[m.status] || m.status === 'COMPLETED')) { return false; }
       return (m.completedAt || now()) >= from;
-    }).sort(function (a, b) { return F.status === 'WAITING' ? a.priority - b.priority || a.requestedAt - b.requestedAt : (b.sentAt || b.completedAt) - (a.sentAt || a.completedAt); });
+    }).sort(function (a, b) { return F.status === 'WAITING' ? (a.requestedAt + a.priority * 1800000) - (b.requestedAt + b.priority * 1800000) : (b.sentAt || b.completedAt) - (a.sentAt || a.completedAt); });
   }
   function stages(m) {
     var end = m.completedAt || now(), at = STAGES.map(function (s) { return m[s[2]]; }), out = [];
@@ -131,7 +134,7 @@
     if ($('robot').innerHTML !== opts && document.activeElement !== $('robot')) { $('robot').innerHTML = opts; }
     var all = shown(), l = all.slice(0, 60), b = now(), a = b - F.span, x = function (t) { return 100 * (Math.max(a, Math.min(b, t)) - a) / (b - a); }, tk = ticks(a, b);
     rowsShown = l;
-    $('sub').textContent = total + ' missions sent to robots so far · ' + (all.length > l.length ? 'newest ' + l.length + ' of ' + all.length + ' shown' : l.length + ' shown') + ' · select a row for every step';
+    $('sub').textContent = (all.length > l.length ? 'newest ' + l.length + ' of ' + all.length + ' shown' : l.length + ' shown') + ' · select a row for every step';
     var grid = tk.at.map(function (t) { return '<i class="grid" style="left:' + x(t) + '%"></i>'; }).join('');
     var body = l.map(function (m, i) {
       var bars = m.status === 'WAITING' ? '' : stages(m).filter(function (s) { return s.to >= a; }).map(function (s) {
