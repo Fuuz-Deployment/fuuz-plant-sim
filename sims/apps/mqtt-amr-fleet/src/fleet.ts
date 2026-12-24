@@ -53,6 +53,8 @@ export interface Mission {
   source: string; types: RobotKind[]; phase: string; times: Record<string, string>;
   /* requested missions only (a template mission has no pinned key: the WMS may re-slot it) */
   pinned?: string | null; load?: string | null; requestId?: string | null;
+  /* its record in Fuuz, when a robot got it by asking (server/fuuz-missions.ts) */
+  fuuzId?: string;
   doneAt?: number;
   /* the robot whose order for it was canceled: not that one again for a while */
   avoid?: { robot: string; until: number };
@@ -112,7 +114,8 @@ export interface FleetEvent { timestamp: string; level: string; type: string; ro
 export interface VdaError { errorType: string; errorLevel: string; errorDescription: string; errorReferences: Array<{ referenceKey: string; referenceValue: string | undefined }> }
 export type MissionRequestResult =
   | { accepted: true; missionId: string; requestId: string | null; mission: ReturnType<FleetRuntime['missionView']> }
-  | { accepted: false; reason: string; requestId: unknown };
+  /* retry: the mission is fine, but not for this robot or not now */
+  | { accepted: false; reason: string; requestId: unknown; retry?: boolean };
 /* what the runtime tells its listeners (the publisher): an event, a robot worth a VDA state now, a mission change */
 export type FleetSignal = ['event', FleetEvent] | ['robot', Robot] | ['mission', Mission];
 export type FleetListener = (...a: FleetSignal) => void;
@@ -346,10 +349,10 @@ export class FleetRuntime {
   /* A mission request from a user (dashboard through Fuuz, REST, MQTT): validated, then queued for the dispatcher.
      req { type, from, to, robot ('any' or a serial), priority 1-3, load, requestId }. Returns { accepted, missionId, mission }
      or { accepted: false, reason }. */
-  requestMission(body: unknown = {}, source = 'REST'): MissionRequestResult {
+  requestMission(body: unknown = {}, source = 'REST', fuuz?: { id: string; fuuzId: string }): MissionRequestResult {
     const c = this.cfg;
     const raw = body && typeof body === 'object' ? (body as { requestId?: unknown }).requestId : undefined;
-    const reject = (reason: string): MissionRequestResult => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: raw || null }; };
+    const reject = (reason: string, retry = false): MissionRequestResult => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: raw || null, ...(retry ? { retry } : {}) }; };
     const decoded = missionRequest(body);
     if (!decoded.ok) { return reject(decoded.error); }
     const req = decoded.value;
@@ -361,16 +364,16 @@ export class FleetRuntime {
     const load = str(req.load);
     if (load && (load.length > 40 || !/^[A-Za-z0-9 ._/()-]+$/.test(load))) { return reject('load: up to 40 letters, digits, spaces and . _ / ( ) -'); }
     /* the fleet's own demand must not lock users out */
-    if (this.queue.filter(m => 'pinned' in m).length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`); }
+    if (this.queue.filter(m => 'pinned' in m).length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`, true); }
     const rs = str(req.robot);
     let robot: Robot | null = null;
     if (rs && rs.toLowerCase() !== 'any') {
       robot = this.robots.find(r => r.serial === rs.toUpperCase()) ?? null;
       if (!robot) { return reject(`unknown robot ${rs}`); }
-      if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`); }
-      if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`); }
-      if (robot.loads.length && !robot.mission && type !== 'charge' && type !== 'park') { return reject(`${robot.serial} still carries a load from a master control order; it must be dropped first`); }
-      if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`); }
+      if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`, true); }
+      if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`, true); }
+      if (robot.loads.length && !robot.mission && type !== 'charge' && type !== 'park') { return reject(`${robot.serial} still carries a load from a master control order; it must be dropped first`, true); }
+      if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`, true); }
     } else if (def.needs?.includes('robot')) { return reject(`choose a robot to ${type === 'charge' ? 'charge' : 'park'}`); }
     else if (!this.robots.some(r => def.types.includes(r.type) && !r.fault && !r.estop && !r.lost)) { return reject(`no ${def.types.join(' or ')} robot is available (all faulted, e-stopped or lost)`); }
     const station = (v: unknown, kinds: StationKind[], what: string): { err: string; id?: undefined } | { id: string; err?: undefined } => {
@@ -393,16 +396,16 @@ export class FleetRuntime {
       if (to) {
         const b = station(to, [kind], type === 'charge' ? 'charger' : 'parking spot');
         if (b.err !== undefined) { return reject(b.err); }
-        if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`); }
+        if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`, true); }
       } else {
         to = this.freeSpot(robot, kind);
-        if (!to) { return reject(`no free ${type === 'charge' ? 'charger' : 'parking spot'}`); }
+        if (!to) { return reject(`no free ${type === 'charge' ? 'charger' : 'parking spot'}`, true); }
       }
       stops = [{ station: to, action: type === 'charge' ? 'startCharging' : null }];
     } else {
       stops = (def.stops || []).map(([o, action]): Stop => ({ station: o[Math.floor(this.rng.next() * o.length)]!, action }));
     }
-    const m: Mission = { id: 'M-' + this.mSeq++, type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
+    const m: Mission = { id: fuuz?.id ?? 'M-' + this.mSeq++, ...(fuuz ? { fuuzId: fuuz.fuuzId } : {}), type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
       assignedAt: null, startedAt: null, attempts: 0, source, types: def.types, pinned: robot?.serial || null, load: load || null, requestId: str(req.requestId) || null,
       phase: 'QUEUED', times: { QUEUED: this.iso() } };
     this.queue.push(m);
@@ -410,6 +413,9 @@ export class FleetRuntime {
     this.emit('mission', m);
     return { accepted: true, missionId: m.id, requestId: m.requestId ?? null, mission: this.missionView(m) };
   }
+
+  /* a mission that waits, runs or ended lately */
+  mission(id: string): Mission | DoneMission | undefined { return this.queue.find(m => m.id === id) ?? this.active.get(id) ?? this.done.find(m => m.id === id); }
 
   /* ── controls (scenarios, tests) ── */
   robotOf(v: unknown): Robot | null {
@@ -694,6 +700,10 @@ export class FleetRuntime {
   }
 
   /* ── dispatcher ── */
+  /* the fleet makes up missions of its own */
+  ownDemand = true;
+  /* a robot that asks Fuuz for a mission, or is about to: not for other missions meanwhile */
+  wanted: ((r: Robot) => boolean) | null = null;
   available(r: Robot, m: Mission | null = null): boolean {
     const c = this.cfg;
     const ready = !r.mission && !r.handling && !r.canceling && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order';
@@ -705,14 +715,15 @@ export class FleetRuntime {
   dispatch(): void {
     if (!this.queue.length) { return; }
     /* half an hour of waiting counts as one priority level, so a low priority is served in the end too */
-    const rank = (m: Mission): number => m.priority * 1800 + m.created;
+    /* a mission a robot asked for goes first: that robot was kept free for it */
+    const rank = (m: Mission): number => (m.fuuzId ? 0 : 1e12) + m.priority * 1800 + m.created;
     this.queue.sort((a, b) => rank(a) - rank(b));
     for (const m of [...this.queue]) {
       const types = m.types || MISSIONS[m.type]!.types;
       const first = stationById[m.stops[0]!.station]!;
       let best: Robot | null = null, bd = Infinity;
       for (const r of this.robots) {
-        if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m) || (m.avoid?.robot === r.serial && this.now < m.avoid.until)) { continue; }
+        if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m) || (!m.fuuzId && this.wanted?.(r)) || (m.avoid?.robot === r.serial && this.now < m.avoid.until)) { continue; }
         const d = Math.abs(r.x - first.x) + Math.abs(r.y - first.y) + (r.charging ? 25 : 0);
         if (d < bd) { bd = d; best = r; }
       }
@@ -802,7 +813,7 @@ export class FleetRuntime {
     this.now += dt;
     this.clock();
     /* demand */
-    for (const k of Object.keys(MISSIONS)) {
+    for (const k of this.ownDemand ? Object.keys(MISSIONS) : []) {
       const left = this.nextGen[k]! - dt * this.demand;
       this.nextGen[k] = left;
       if (left <= 0) { this.nextGen[k] = this.genGap(k); this.newMission(k); }

@@ -256,7 +256,14 @@ test('cancelOrder without an order: the action FAILED with noOrderToCancel', asy
   assert.ok(['FAILED', 'RUNNING', 'FINISHED'].includes(j.actionStates.find(a => a.actionId === 'co-1').actionStatus));
 });
 
-test('mission steps: published once each, acknowledged by Fuuz over REST, timed to the last step', async () => {
+/* what the Fuuz flows do: publish next to the fleet's topic */
+const tell = (suffix, body) => client.publishAsync(FLEET + suffix, typeof body === 'string' ? body : JSON.stringify(body), { qos: 1 });
+async function logged(re) {
+  for (const end = Date.now() + 5000; Date.now() < end; await sleep(50)) { if (sim.log.entries.some(e => re.test(e.summary))) { return; } }
+  assert.fail('not in the log: ' + re);
+}
+
+test('mission steps: published once each, acknowledged by Fuuz over MQTT, timed to the last step', async () => {
   const from = msgs.length;
   const req = await api(rest, 'POST', '/api/v1/mission-requests', { type: 'transport', from: 'RK-01', to: 'PACK-1', robot: 'any', priority: '1', load: '', requestId: 'step-1', source: 'Fuuz dashboard' });
   assert.equal(req.body.accepted, true, req.body.reason);
@@ -266,20 +273,52 @@ test('mission steps: published once each, acknowledged by Fuuz over REST, timed 
     const { j } = await waitFor(on(FLEET + '-steps', x => x.missionId === id && x.seq === seen.length + 1), 60000, from);
     assert.equal(j.requestId, 'step-1');
     seen.push(j.phase);
-    const t0 = Date.now(), a = await api(rest, 'POST', '/api/v1/mission-acks', { missionId: id, seq: j.seq, startedAt: new Date(t0 - 2).toISOString(), answeredAt: new Date(t0 - 1).toISOString(), ok: true });
-    assert.equal(a.body.ok, true);
-    assert.ok(a.body.roundTripMs >= 0);
+    const t0 = Date.now();
+    await tell('-acks', { missionId: id, seq: j.seq, startedAt: new Date(t0 - 2).toISOString(), answeredAt: new Date(t0 - 1).toISOString(), ok: true });
     if (['DONE', 'FAILED', 'CANCELLED'].includes(j.phase)) { break; }
   }
   assert.deepEqual(seen, ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE']);
-  const t = (await api(ui, 'GET', '/api/amr/transactions')).body.find(x => x.missionId === id);
+  let t;
+  for (const end = Date.now() + 5000; Date.now() < end; await sleep(50)) { t = (await api(ui, 'GET', '/api/amr/transactions')).body.find(x => x.missionId === id); if (t.steps.every(s => s.ok)) { break; } }
   assert.ok(t.answerMs >= 0);
   assert.ok(t.steps.every(s => s.ok && s.roundTripMs >= 0 && s.brokerMs >= 0));
   assert.deepEqual((await api(rest, 'GET', '/api/v1/mission-transactions')).body.find(x => x.missionId === id), t);
   /* the fleet's own missions are not sent; an unknown step or a bad body gets a reason */
   assert.ok(ctx.server.transactions.view().every(x => x.source !== 'WMS'));
-  assert.match((await api(rest, 'POST', '/api/v1/mission-acks', { missionId: id, seq: 99 })).body.reason, /no step 99/);
-  assert.match((await api(rest, 'POST', '/api/v1/mission-acks', { seq: 1 })).body.reason, /missionId/);
+  for (const [body, why] of [[{ missionId: id, seq: 99 }, /-acks: no step 99/], [{ seq: 1 }, /-acks: .*missionId/], ['{', /-acks: invalid JSON/]]) {
+    await tell('-acks', body); await logged(why);
+  }
+});
+
+test('a robot asks Fuuz over MQTT; the mission comes back over MQTT, runs, and its steps carry its Fuuz id', async () => {
+  const from = msgs.length;
+  await client.subscribeAsync(FLEET + '-needs', { qos: 1 });
+  const cur = (await api(ui, 'GET', '/api/config/export')).body.settings;
+  assert.equal((await api(ui, 'PUT', '/api/settings', { ...cur, missionSource: 'nobody' })).status, 400);
+  assert.equal((await api(ui, 'PUT', '/api/settings', { ...cur, missionSource: 'manual' })).status, 200);
+  assert.equal(ctx.fleet.ownDemand, false);
+  /* wait for a free robot, then ask for it the way the page does */
+  let asked;
+  for (const end = Date.now() + 60000; Date.now() < end; await sleep(200)) { asked = (await api(ui, 'POST', '/api/amr/fuuz-missions', { robot: 'any' })).body; if (asked.ok) { break; } }
+  assert.equal(asked.ok, true, asked.reason);
+  const { j: need } = await waitFor(on(FLEET + '-needs'), 15000, from);
+  assert.equal(need.robot, asked.robot);
+  const answer = { needId: need.needId, startedAt: new Date().toISOString(), answeredAt: new Date().toISOString(), waiting: 3, mission: { id: 'F-77', fuuzId: 'fz77', type: 'park' } };
+  await tell('-orders', answer); await tell('-orders', answer);
+  const { j: step } = await waitFor(on(FLEET + '-steps', x => x.missionId === 'F-77' && x.phase === 'DONE'), 60000, from);
+  assert.equal(step.fuuzId, 'fz77');
+  assert.ok(!msgs.slice(from).some(on(FLEET + '-steps', x => x.missionId === 'F-77' && x.phase === 'REFUSED')), 'sent twice, run once');
+  assert.equal(step.robot, need.robot);
+  const v = (await api(ui, 'GET', '/api/amr/fuuz-missions')).body;
+  assert.deepEqual([v.source, v.waiting, v.asks[0].result, v.asks[0].missionId], ['manual', 3, 'mission', 'F-77']);
+  assert.ok(v.asks[0].startMs >= v.asks[0].roundTripMs);
+  await tell('-orders', { mission: null }); await logged(/-orders: .*needId/);
+  /* a mission nobody asked for: refused on the steps topic, so Fuuz can give it to another robot */
+  await tell('-orders', { needId: need.needId, mission: { id: 'F-78', fuuzId: 'fz78', type: 'park' } });
+  const { j: no } = await waitFor(on(FLEET + '-steps', x => x.missionId === 'F-78'), 15000, from);
+  assert.deepEqual([no.phase, no.fuuzId, no.needId, no.retry], ['REFUSED', 'fz78', need.needId, true]);
+  assert.match(no.reason, /no longer open/);
+  await api(ui, 'PUT', '/api/settings', cur);
 });
 
 test('topic change: the old topics get OFFLINE before the new ones are used', async () => {

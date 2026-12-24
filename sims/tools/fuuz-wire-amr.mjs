@@ -11,12 +11,6 @@ const json = topics => ({ topics, storeAndForward: false, continuousValues: fals
 
 export const amrDevices = sub => [
   {
-    /* the fleet manager's REST API, for the dashboard's mission requests (flow simsAmrMissionRequest); no subscriptions */
-    id: 'simsAmrFleetRest', name: 'sims: ACME Columbus DC fleet manager REST API (HTTP Client)', driver: 'HTTPClient', uiPort: 7053,
-    configuration: { baseUrl: 'http://host.docker.internal:8053', headers: { Accept: 'application/json', 'Content-Type': 'application/json' } },
-    async subscriptions() { return []; }
-  },
-  {
     id: 'simsAmrFleetMqtt', name: 'sims: ACME Columbus DC AMR fleet (VDA 5050 2.0 + fleet manager, MQTT)', driver: 'mqttClient', uiPort: 7053,
     configuration: { brokerUrl: 'mqtt://mqtt-broker:1883' },
     async subscriptions() {
@@ -26,7 +20,8 @@ export const amrDevices = sub => [
         ['connection', 'uagv/v2/+/+/connection', VDA('connection'), 'VDA 5050 connection: ONLINE / OFFLINE / CONNECTIONBROKEN (Last Will), retained'],
         ['factsheet', 'uagv/v2/+/+/factsheet', VDA('factsheet'), 'VDA 5050 factsheet of every robot (type, limits, supported actions), retained'],
         ['fleet', 'acme/columbus-dc/fleet/#', ['acme/columbus-dc/fleet/#'], 'Fleet manager: kpi and missions (retained, every 5 s), events, status'],
-        ['steps', 'acme/columbus-dc/fleet-steps', ['acme/columbus-dc/fleet-steps'], 'Fleet manager: each step of a requested mission, for the flow simsAmrMissionAck to acknowledge']
+        ['steps', 'acme/columbus-dc/fleet-steps', ['acme/columbus-dc/fleet-steps'], 'Fleet manager: each step of a requested mission, for the flow simsAmrMissionAck to acknowledge'],
+        ['needs', 'acme/columbus-dc/fleet-needs', ['acme/columbus-dc/fleet-needs'], 'Fleet manager: a robot asks for its next mission; starts the flow simsAmrMissionNeed']
       ].map(([key, name, topics, d]) => ({ t: { id: key }, row: sub(this.id, key, name, 'mqttTopics', json(topics), d) }));
     }
   }

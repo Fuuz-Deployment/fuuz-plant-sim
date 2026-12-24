@@ -1,6 +1,6 @@
 /*
  * AmrTransactions.jsx: how long Fuuz takes to answer each step of a requested mission. The simulator sends every step
- * to Fuuz over MQTT, the package's flow simsAmrMissionAck answers over REST, and the simulator times it
+ * to Fuuz over MQTT, the package's flow simsAmrMissionAck answers the same way, and the simulator times it
  * (mqtt-amr-fleet, src/server/transactions.ts).
  */
 import React, { useEffect, useState } from 'react';
@@ -9,10 +9,11 @@ import Typography from '@mui/material/Typography';
 import { api } from '../lib/live.js';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { Card, EmptyState, KpiTile, MetricGrid, Pill, SelectIn, fmtDuration } from '../components.jsx';
+import AmrMissionAsk from './AmrMissionAsk.jsx';
+import { fmtMs } from './amrFormat.js';
 
 /* no answer by then: the flow is not installed, not active or not reached */
 const LATE_MS = 30000;
-const fmtMs = v => (v === null || v === undefined ? '—' : v >= 10000 ? `${(v / 1000).toFixed(1)} s` : `${Math.round(v)} ms`);
 const words = p => p.charAt(0) + p.slice(1).toLowerCase().replace(/_/g, ' ');
 const at = s => Date.parse(s.sentAt);
 
@@ -52,10 +53,11 @@ export default function AmrTransactions() {
   const t = list.find(x => x.missionId === pick) || list[0];
   const s = t && summary(t, Date.now());
   return (
-    <Box sx={{ mt: 2 }}>
+    <Box sx={{ mt: 2, display: 'grid', gap: 2 }}>
+      <AmrMissionAsk />
       <Card title="Fuuz response time" hint="Each step of a requested mission: sent to Fuuz, handled by the flow, acknowledged"
         right={list.length > 1 && <SelectIn label="Mission" value={t.missionId} width={260} onChange={e => setPick(e.target.value)} options={list.map(x => ({ value: x.missionId, label: `${x.missionId} · ${x.name}` }))} />}>
-        {!t ? <EmptyState title="No requested missions yet" description="Request a mission from the AMR dashboard in Fuuz to see how long each step takes." /> : (
+        {!t ? <EmptyState title="No requested missions yet" description="Request a mission above, or send one from the AMR dashboard in Fuuz, to see how long each step takes." /> : (
           <>
             <MetricGrid min={150}>
               <KpiTile size="sm" label="Request to edge" value={fmtMs(t.requestMs)} />

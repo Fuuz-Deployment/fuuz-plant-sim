@@ -6,7 +6,8 @@
  *   tag addresses     { robot, field }, { kpi } or { fleetControl } (validateAddress)
  *   VDA 5050          the JSON of <base>/order and <base>/instantActions from a master control
  *   mission requests  <fleetTopic>/missions/request and the REST POST bodies (the fleet then checks the values)
- *   acknowledgments   the REST POST body of a mission step Fuuz handled
+ *   acknowledgments   <fleetTopic>-acks: Fuuz recorded a mission step
+ *   offers            <fleetTopic>-orders: Fuuz's answer to a robot that asked for a mission
  *
  * Each rule carries the message the simulator reported before (tests and the UI read them). Only this file imports
  * effect: callers get string lists, a Decoded result, or a throw at start.
@@ -15,7 +16,7 @@ import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as SchemaIssue from 'effect/SchemaIssue';
 import { BROKER_URL_RULE, isBrokerUrl } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
-import { CONTROLS, DEFAULT_FLEET } from '../fleet-config.ts';
+import { CONTROLS, DEFAULT_FLEET, MISSION_SOURCES } from '../fleet-config.ts';
 import { ROBOTS } from '../site.ts';
 
 const formatter = SchemaIssue.makeFormatterStandardSchemaV1();
@@ -86,6 +87,7 @@ const SETTINGS_CHECKS: Decode[] = [
   rule('visualizationIntervalMs', numeric(n => n >= 100, 'visualizationIntervalMs must be >= 100')),
   rule('fleetIntervalMs', numeric(n => n >= 250, 'fleetIntervalMs must be >= 250')),
   rule('fleetTopic', scalar(x => !!x && !/[+#]/.test(String(x)) && !/^\/|\/$/.test(String(x)), 'fleetTopic: a topic without + # or leading / trailing /')),
+  rule('missionSource', scalar(x => MISSION_SOURCES.some(s => s === x), 'missionSource must be simulator, fuuz or manual')),
   rule('restPort', numeric(n => Number.isInteger(n) && n >= 0 && n < 65536, 'restPort must be 0..65535 (0 = off)'))
 ];
 
@@ -212,6 +214,23 @@ export type MissionRequest = typeof MissionRequestSchema.Type;
 /* a mission request body; anything but an object (a list too) is an empty request, as before */
 export function missionRequest(u: unknown): Decoded<MissionRequest> {
   return decoded(decodeRequestResult(isRecord(u) ? u : {}));
+}
+
+/* the Fuuz flow's answer to a robot that asked { needId, startedAt, answeredAt, waiting, reason, mission: null | { id, fuuzId, ...a mission request } } */
+const OfferedMission = Schema.Struct({ id: Schema.String.check(Schema.makeFilter(s => /^[A-Za-z0-9_-]{1,40}$/.test(s), msg('mission.id: letters, digits, _ and -'))), fuuzId: Schema.String, ...MissionRequestSchema.fields });
+const OfferText = Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate(msg('startedAt, answeredAt and reason must be text')));
+const MissionOfferSchema = Schema.Struct({
+  needId: Schema.String, startedAt: OfferText, answeredAt: OfferText, reason: OfferText,
+  waiting: Schema.optionalKey(Schema.Union([Schema.Number, Schema.Null]).annotate(msg('waiting must be a number'))),
+  mission: Schema.optionalKey(Schema.Union([OfferedMission, Schema.Null]))
+}).annotate(msg('an answer needs needId, and a mission needs id and fuuzId'));
+const decodeOfferResult = Schema.decodeUnknownResult(MissionOfferSchema, OPTS);
+export type MissionOffer = typeof MissionOfferSchema.Type;
+export function missionOffer(u: unknown): Decoded<MissionOffer> {
+  if (!isRecord(u) || typeof u['needId'] !== 'string') { return { ok: false, error: 'an answer needs needId (text)' }; }
+  const m = u['mission'];
+  if (m && (!isRecord(m) || typeof m['id'] !== 'string' || typeof m['fuuzId'] !== 'string')) { return { ok: false, error: 'a mission needs id and fuuzId (text)' }; }
+  return decoded(decodeOfferResult(u));
 }
 
 /* the acknowledgment of a mission step { missionId, seq, startedAt, answeredAt, ok, error }: the last four from the Fuuz flow */

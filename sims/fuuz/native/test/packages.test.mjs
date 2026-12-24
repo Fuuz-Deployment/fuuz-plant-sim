@@ -12,7 +12,6 @@ import { records } from '../../dashboards/access.mjs';
 import * as historian from '../../historian/flows.mjs';
 import * as historianApp from '../../../apps/historian/fuuz/flows.mjs';
 import { lineDevices } from '../../../tools/fuuz-wire-lines.mjs';
-import { AMR_FLOWS } from '../../dashboards/amr-flow.mjs';
 
 const json = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const PKGS = appPackages().map(p => {
@@ -85,8 +84,10 @@ test('setVersion renames the version and every selection id with it; diff names 
   assert.deepEqual(diff({ a: ['x', 'y'], b: 1 }, { a: ['y', 'z'], b: 2 }), ['/a: - "x"', '/a: + "z"', '/b: 1 -> 2']);
 });
 
-test('the AMR package ships the mission flows of amr-flow.mjs', () => {
-  const flows = PKGS.find(p => p.id === 'mqtt-amr-fleet').data.dataFlows;
-  const work = nodes => nodes.map(n => [n.id, n.type, n.data.transform, n.data.nextNodes]);
-  for (const f of AMR_FLOWS) { assert.deepEqual(work(flows.find(x => x.header.id === f.id).version.flow.nodes), work(f.flow().nodes), f.id); }
+test('a package selects every record it carries', () => {
+  for (const p of PKGS) {
+    const selected = new Map(p.definition.packageDefinitionSelections.map(s => [s.modelName, s.selected.map(x => x.id).sort()]));
+    const carried = { DataModel: p.data.dataModels.map(x => x.header.id), DataFlow: p.data.dataFlows.map(x => x.header.id), Screen: p.data.screens.map(x => x.header.id), ...Object.fromEntries(p.data.data.map(e => [e.modelName, e.payload.map(x => x.id)])) };
+    for (const [model, ids] of Object.entries(carried)) { if (ids.length) { assert.deepEqual(selected.get(model), ids.sort(), `${p.id}: ${model}`); } }
+  }
 });

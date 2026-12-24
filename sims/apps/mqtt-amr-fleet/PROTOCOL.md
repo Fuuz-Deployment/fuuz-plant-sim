@@ -83,27 +83,41 @@ manufacturers (`ACME-Robotics`, `VectorMotion`) instead of `uagv/#`.
 | `connection` | `…/+/connection` | on connect / disconnect (retained) |
 | `factsheet` | `…/+/factsheet` | on connect (retained) |
 | `fleet` | `acme/columbus-dc/fleet/#` | KPIs and missions every 5 s (and on change), events as they happen |
-| `steps` | `acme/columbus-dc/fleet-steps` | each step of a requested mission, once (QoS 1, not retained); outside `fleet/#`, because the gateway gives a message only to the first subscription it matches |
+| `steps` | `acme/columbus-dc/fleet-steps` | each step of a requested mission (QoS 1, not retained); outside `fleet/#`, because the gateway gives a message only to the first subscription it matches |
+| `needs` | `acme/columbus-dc/fleet-needs` | a robot asks for its next mission (QoS 1, not retained) |
 
-### 2.1 Mission requests from Fuuz (dashboard → fleet manager)
+### 2.1 Missions from Fuuz
 
-A user builds a mission on the dashboard from lists and sends it; the fleet manager queues and dispatches it, and the
-dashboard follows it. The two gateway options:
+A user builds a mission on the dashboard from lists; it waits in Fuuz as a `SimsAmrMission` until a robot asks for one
+([SIMULATOR.md](SIMULATOR.md#robots-ask-fuuz-for-missions)). Both directions are MQTT, through the one gateway device
+`simsAmrFleetMqtt`; the simulator needs no Fuuz address or key. All of it is JSON and not retained:
 
-| | (a) `mqttClient` `mqttPublish` | (b) `HTTPClient` `HTTPRequest` (chosen) |
+| Topic | Direction | Content |
 |---|---|---|
-| Request | publish `<fleetTopic>/missions/request` | `POST /api/v1/mission-requests` on the fleet manager REST API |
-| Reply | none from the function: the answer comes later on `<fleetTopic>/missions/reply` | in the function's response: `{accepted, missionId, mission}` or `{accepted: false, reason}` |
-| Pick lists | from the fleet topics | `GET /api/v1/mission-options` |
+| `<fleetTopic>-needs` | robot → Fuuz | `{needId, robot, type, …, sentAt}`: a robot asks |
+| `<fleetTopic>-orders` | Fuuz → robot | `{needId, waiting, mission}`: the mission, or `null` and the `reason` |
+| `<fleetTopic>-steps` | robot → Fuuz | `{missionId, fuuzId, seq, phase, …, sentAt}`: each step; or phase `REFUSED` with `{needId, retry, reason}` |
+| `<fleetTopic>-acks` | Fuuz → robot | `{missionId, seq, startedAt, answeredAt, ok}`: Fuuz has recorded that step |
+| `<fleetTopic>-news` | Fuuz → robots | `{robot, type}`: missions wait, so free robots ask now |
 
-The `mqttPublish` function has no reply, so a flow can't return the accepted id or the rejection reason to the page.
-The gateway's `HTTPRequest` returns the fleet manager's answer, which is also how an MES talks to MiR / OTTO fleet
-managers. So: the screen's **native** request form (Options inputs fed by `GET /api/v1/mission-options`, a Flow
-Button) → the screen's inline web flow → Execute Flow `simsAmrMissionRequest` (System flow, inputs whitelisted to
-bounded strings) → `$executeDeviceFunction` on the HTTP Client device `simsAmrFleetRest` (`http://host.docker.internal:8053`)
-through `sims-gateway` → fleet manager; the answer goes back into the form (and the dashboard page's tracker).
-The dashboard page itself makes no API calls.
-The MQTT request / reply topics exist too, for MQTT-only clients.
+The gateway subscribes to `-needs` and `-steps`, the simulator to the other three. They are next to `<fleetTopic>/`, not
+under it, because the gateway gives a message only to the first subscription it matches.
+
+Flows publish with `$executeDeviceFunction` and the function id `mqttPublish` (the driver calls it `publish`), with
+`request: [{topic, payload, encoding: "UTF8"}]`. Leave `qualityOfService` out: Fuuz's schema asks for a number from a list
+of texts, which no value satisfies. The gateway then publishes with QoS 0, so nothing relies on a single message:
+
+- a step is sent again until it is acknowledged, and recording it twice changes nothing;
+- a mission that got no first step within a minute is offered again;
+- a request without an answer ends after 20 s, and the robot asks again later.
+
+A refusal with `retry` (that robot or that moment does not suit) puts the mission back to waiting; one without closes it
+as rejected. A refusal counts only for the offer it names (`needId`).
+
+To create a mission: the screen's **native** request form → its inline web flow → Execute Flow `simsAmrMissionRequest`
+(System flow, inputs whitelisted to bounded strings), which saves the mission and publishes on `-news`. The dashboard page
+itself makes no API calls. `POST /api/v1/mission-requests` and the MQTT topics `<fleetTopic>/missions/request` and
+`…/missions/reply` give a mission to the fleet manager directly, past Fuuz's records.
 
 Request: `{ type, from, to, robot, priority, load, requestId }`. `type` is `transport` (pick at `from`, drop at `to`),
 `charge` / `park` (a `robot`; `to` optional: the nearest free charger / spot), or a WMS template (`putaway`, `outbound`,
@@ -117,10 +131,8 @@ Lifecycle (`phase`, with an ISO time per phase in `times`, in `fleet/missions` a
 park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot faults before loading goes back to
 `QUEUED`). The requested `load` becomes the robot's VDA 5050 `loads[].loadId`.
 
-Fuuz acknowledges each of these phases: `<fleetTopic>-steps` starts the flow `simsAmrMissionAck`, which posts
-`{missionId, seq, startedAt, answeredAt, ok}` to `POST /api/v1/mission-acks`. MQTT has no reply, and this one needs no
-Fuuz address or key in the simulator. The two times come from Fuuz's clock and only their difference is used; the round
-trip is measured on the simulator's clock.
+Fuuz acknowledges each of these phases on `-acks`. The two times in it come from Fuuz's clock and only their difference
+is used; the round trip is measured on the simulator's clock.
 
 ## 3. The simulated site and fleet
 

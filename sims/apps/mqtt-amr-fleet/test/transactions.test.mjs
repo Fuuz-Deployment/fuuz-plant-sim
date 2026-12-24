@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Transactions } from '../src/server/transactions.ts';
 
-const MISSION = { id: 'M-1', requestId: 'r-1', name: 'Transport', source: 'Fuuz', phase: 'QUEUED', robot: null };
+const MISSION = { id: 'M-1', requestId: 'r-1', name: 'Transport', source: 'Fuuz', phase: 'QUEUED', robot: null, stops: [{ station: 'RCV-1' }, { station: 'RK-01' }] };
 const iso = n => new Date(n).toISOString();
 
 /* one step: 100 ms to Fuuz, 50 ms in the flow, 200 ms back, with Fuuz's clock `skew` ms ahead */
@@ -30,4 +30,20 @@ test('the way of a request from Fuuz, from its sentAt', () => {
   const ms = trip(iso(Date.now() - 400));
   assert.ok(ms >= 400 && ms < 1000, String(ms));
   for (const bad of [iso(Date.now() + 60000), 'soon', undefined, 5]) { assert.equal(trip(bad), null, String(bad)); }
+});
+
+test('a step of a mission from Fuuz is sent again until it is acknowledged; others are not', () => {
+  let now = 0;
+  const t = new Transactions(() => now);
+  t.step(MISSION); t.step({ ...MISSION, id: 'F-1', fuuzId: 'c1' }); t.step({ ...MISSION, id: 'F-1', fuuzId: 'c1', phase: 'ASSIGNED' });
+  assert.equal(t.due().length, 0);
+  now = 15000;
+  assert.deepEqual(t.due().map(s => [s.missionId, s.fuuzId, s.seq]), [['F-1', 'c1', 1], ['F-1', 'c1', 2]]);
+  assert.equal(t.due().length, 0, 'the next time later');
+  t.ack({ missionId: 'F-1', seq: 1 }); t.ack({ missionId: 'F-1', seq: 2, ok: false, error: 'no' });
+  now = 45000;
+  assert.deepEqual(t.due().map(s => s.seq), [2], 'an error is no acknowledgment');
+  for (let i = 0; i < 40; i++) { now += 600000; t.due(); }
+  now += 600000;
+  assert.equal(t.due().length, 0, 'it gives up in the end');
 });

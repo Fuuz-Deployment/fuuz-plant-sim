@@ -47,6 +47,7 @@ export const meta: ApiMeta = {
     { key: 'visualizationIntervalMs', label: 'Visualization interval (ms)', type: 'number' },
     { key: 'fleetIntervalMs', label: 'Fleet KPI interval (ms)', type: 'number' },
     { key: 'fleetTopic', label: 'Fleet manager topic', type: 'text', mono: true, hint: 'acme/columbus-dc/fleet' },
+    { key: 'missionSource', label: 'Missions come from', type: 'select', options: [{ value: 'simulator', label: 'The simulator' }, { value: 'fuuz', label: 'Fuuz: free robots ask' }, { value: 'manual', label: 'Fuuz: only when you ask' }], hint: 'With The simulator, robots still take missions that wait in Fuuz' },
     { key: 'restPort', label: 'Fleet REST port', type: 'number', hint: '0 = off; restart to apply (REST_PORT overrides it)' }
   ],
   endpoints: (sim: Simulator) => {
@@ -75,7 +76,10 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateSettings,
     meta,
     /* read when asked: the server starts after the simulator */
-    routes: route => { route('GET', '/api/amr/transactions', () => server?.transactions.view() ?? []); },
+    routes: route => { route('GET', '/api/amr/transactions', () => server?.transactions.view() ?? []);
+      route('GET', '/api/amr/fuuz-missions', () => server?.fuuz.view() ?? null);
+      route('POST', '/api/amr/fuuz-missions', ({ body }) => server?.fuuz.ask((body as { robot?: unknown } | null)?.robot) ?? { ok: false, reason: 'The simulator is starting' });
+    },
     ...overrides
   });
   const fleet = new FleetRuntime(ctx.sim).start();

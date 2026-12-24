@@ -32,5 +32,9 @@ export const DEFAULT_FLEET: FleetConfig = {
   trafficReplanS: 6, deadlockS: 40, obstacleReplanS: 15, maxQueue: 40, batteryStart: { min: 30, max: 95 }
 };
 
+/* settings.missionSource: who the fleet's missions come from (server/fuuz-missions.ts) */
+export const MISSION_SOURCES = ['simulator', 'fuuz', 'manual'] as const;
+export type MissionSource = typeof MISSION_SOURCES[number];
+
 export const CONTROLS = ['EStop', 'Obstacle', 'LocalizationLoss', 'DriveFault', 'LowBattery', 'BlockAisle', 'ChargerFault', 'ClearFaults', 'Mission', 'DemandPct'] as const;
 export type Control = typeof CONTROLS[number];

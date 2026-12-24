@@ -13,8 +13,13 @@
  *     <fleetTopic>/kpi        retained   fleet KPIs, robots summary, chargers, closed aisles   every fleetIntervalMs
  *     <fleetTopic>/missions   retained   queue, active and recent missions                    every fleetIntervalMs and on change
  *     <fleetTopic>/events     not retained, one message per fleet event (mission done, fault, aisle closed …)
- *     <fleetTopic>-steps      QoS 1, not retained: each phase of a requested mission, for Fuuz to acknowledge (transactions.ts).
- *                             Outside <fleetTopic>/#: the Fuuz gateway gives a message only to the first subscription it matches
+ *   the same session, with Fuuz (QoS 1, not retained):
+ *     <fleetTopic>-needs      out   a robot asks for its next mission (fuuz-missions.ts)
+ *     <fleetTopic>-orders     in    the answer: a mission, or none
+ *     <fleetTopic>-steps      out   each phase of a requested mission, or that an offered one is refused (transactions.ts)
+ *     <fleetTopic>-acks       in    Fuuz has recorded that step
+ *     <fleetTopic>-news       in    missions wait in Fuuz: free robots ask now
+ *                             All outside <fleetTopic>/#: the Fuuz gateway gives a message only to the first subscription it matches
  *
  * Device faults (sim.link()) act on every session through Conn (@fuuz-sims/mqtt-factory, src/server/conn.ts):
  * comm loss / power off drop the sockets without DISCONNECT, so the broker publishes each Will. Conn also bounds every
@@ -28,26 +33,29 @@ import type { AddressInfo } from 'node:net';
 import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
 import { Conn, sleep } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { ConnHost, ConnSettings } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
-import type { FleetRuntime, InstantState, Mission, MissionRequestResult, Robot } from '../fleet.ts';
+import type { FleetRuntime, InstantState, MissionRequestResult, Robot } from '../fleet.ts';
 import { ROBOTS, SITE, TYPES } from '../site.ts';
 import { VDA_VERSION, stateBody, visualizationBody, factsheetBody } from '../vda.ts';
-import { addressErrors, decodeEnv, json, missionAck, settingsErrors, vdaInstantActions, vdaOrder } from './schemas.ts';
+import { addressErrors, decodeEnv, json, missionAck, missionOffer, settingsErrors, vdaInstantActions, vdaOrder } from './schemas.ts';
+import type { MissionSource } from '../fleet-config.ts';
+import { FuuzMissions } from './fuuz-missions.ts';
 import { Transactions } from './transactions.ts';
+import type { SentStep } from './transactions.ts';
 
 /* the settings with their defaults; the values are as validateSettings let them through (numbers may be numeric strings) */
 export interface FleetSettings {
   brokerUrl: string; username: string; password: string; mqttVersion: number | string; keepaliveS: number | string; reconnectDelayMs: number | string;
   clientIdPrefix: string; interfaceName: string; majorVersion: string; stateIntervalMs: number | string; visualizationIntervalMs: number | string;
-  fleetIntervalMs: number | string; fleetTopic: string; restPort: number | string; fleet: Record<string, unknown>;
+  fleetIntervalMs: number | string; fleetTopic: string; missionSource: MissionSource; restPort: number | string; fleet: Record<string, unknown>;
 }
 type VdaTopic = 'state' | 'visualization' | 'connection' | 'factsheet';
 
 export const DEFAULT_SETTINGS: FleetSettings = {
   brokerUrl: '', username: '', password: '', mqttVersion: 4, keepaliveS: 30, reconnectDelayMs: 2000, clientIdPrefix: 'amr-fleet',
   interfaceName: 'uagv', majorVersion: 'v2', stateIntervalMs: 5000, visualizationIntervalMs: 1000, fleetIntervalMs: 5000,
-  fleetTopic: 'acme/columbus-dc/fleet', restPort: 8090, fleet: {}
+  fleetTopic: 'acme/columbus-dc/fleet', missionSource: 'simulator', restPort: 8090, fleet: {}
 };
-const SOFT = new Set(['stateIntervalMs', 'visualizationIntervalMs', 'fleetIntervalMs', 'reconnectDelayMs', 'fleet', 'restPort']);
+const SOFT = new Set(['stateIntervalMs', 'visualizationIntervalMs', 'fleetIntervalMs', 'reconnectDelayMs', 'fleet', 'restPort', 'missionSource']);
 
 /* the settings (defaults filled in), settings.fleet among them; [] when valid */
 export function validateSettings(s: Settings): string[] {
@@ -185,6 +193,7 @@ export class FleetPublisher {
   handlers: Array<[string, (e: never) => void]>;
   off: () => boolean;
   transactions = new Transactions();
+  fuuz: FuuzMissions;
   /* what every Conn reads: the simulator, the MQTT settings and the broker URL */
   readonly host: ConnHost;
 
@@ -195,12 +204,16 @@ export class FleetPublisher {
     this.envBroker = brokerUrl || env.brokerUrl;
     this.restHost = env.restHost;
     this.restPortOverride = restPort;
+    this.fuuz = new FuuzMissions(fleet, { source: () => this.settings().missionSource, connected: () => !!this.fleetConn?.connected,
+      publish: need => this.fleetPub('-needs', need, false, 1) });
+    fleet.ownDemand = this.settings().missionSource === 'simulator';
     this.agvs = new Map();
     this.fleetConn = null; this.lastFleet = 0; this.missionsDirty = true; this.lastMissions = '';
     this.timer = null; this.busy = Promise.resolve(); this.http = null;
     this.handlers = [
       ['link', (l: Link) => { if (!l.powered || !l.up) { for (const c of this.conns()) { if (c.connected) { c.drop(!l.powered ? 'power off' : 'link down'); } } } }],
       ['settings', (e: SettingsEvent) => {
+        fleet.ownDemand = this.settings().missionSource === 'simulator';
         const keys = new Set([...Object.keys(e.settings || {}), ...Object.keys(e.prev || {})]);
         const hard = [...keys].filter(k => !SOFT.has(k) && JSON.stringify(e.settings?.[k]) !== JSON.stringify(e.prev?.[k]));
         if (hard.length) { this.serial(() => this.rebuild('settings changed: ' + hard.join(', '))); }
@@ -210,7 +223,7 @@ export class FleetPublisher {
     for (const [ev, fn] of this.handlers) { sim.on(ev, fn as (...a: unknown[]) => void); }
     this.off = fleet.on((kind, p) => {
       if (kind === 'robot') { const a = this.agvs.get(p.serial); if (a) { a.dirty = true; } this.missionsDirty = true; }
-      else if (kind === 'mission') { this.missionsDirty = true; if ('pinned' in p) { this.publishStep(p); } }
+      else if (kind === 'mission') { this.missionsDirty = true; this.fuuz.phase(p); if ('pinned' in p) { this.publishStep(this.transactions.step(p)); } }
       else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('/events', p, false)); }
     });
   }
@@ -237,9 +250,9 @@ export class FleetPublisher {
       clientId: () => this.clientId('fleet-manager'),
       info: () => ({ base: this.fleetTopic() }),
       will: () => ({ topic: this.fleetTopic() + '/status', payload: this.status('offline'), qos: 1, retain: true }),
-      onMessage: (t, p) => this._onRequest(t, p),
+      onMessage: (t, p) => this.onMessage(t, p),
       onConnect: async c => {
-        await c.subscribe([this.fleetTopic() + '/missions/request'], 1);
+        await c.subscribe(['/missions/request', '-orders', '-acks', '-news'].map(x => this.fleetTopic() + x), 1);
         await c.publish(this.fleetTopic() + '/status', this.status('online'), { qos: 1, retain: true });
         this.missionsDirty = true; await this.publishFleet();
       }
@@ -254,9 +267,29 @@ export class FleetPublisher {
   async rebuild(why: string): Promise<void> { this.sim.log.add({ dir: 'info', summary: 'reconnecting every session: ' + why }); await this.stopAll(); this.build(); }
 
   /* the clock of a step starts when it is due: a publisher that is behind counts */
-  publishStep(m: Mission): void {
-    const s = this.transactions.step(m);
-    this.serial(async () => { if (await this.fleetPub('-steps', { missionId: s.missionId, requestId: s.requestId, seq: s.seq, phase: s.phase, robot: s.robot, sentAt: s.sentAt }, false, 1)) { this.transactions.delivered(s.missionId, s.seq); } });
+  publishStep(s: SentStep): void {
+    this.serial(async () => { if (await this.fleetPub('-steps', { missionId: s.missionId, fuuzId: s.fuuzId, requestId: s.requestId, route: s.route, seq: s.seq, phase: s.phase, robot: s.robot, sentAt: s.sentAt }, false, 1)) { this.transactions.delivered(s.missionId, s.seq); } });
+  }
+
+  private onMessage(topic: string, payload: Buffer): void {
+    const kind = topic.slice(this.fleetTopic().length);
+    if (kind === '/missions/request') { this._onRequest(topic, payload); return; }
+    const parsed = json(payload.toString('utf8'));
+    const bad = (why: string): void => { this.fleetConn?.log('error', `${topic}: ${why}`); };
+    if (!parsed.ok) { bad('invalid JSON'); return; }
+    if (kind === '-acks') {
+      const a = missionAck(parsed.value), r = a.ok ? this.transactions.ack(a.value) : { ok: false, reason: a.error };
+      if (!r.ok) { bad(String(r.reason)); }
+    } else if (kind === '-orders') {
+      const o = missionOffer(parsed.value);
+      if (!o.ok) { bad(o.error); return; }
+      const m = o.value.mission, r = this.fuuz.offer(o.value);
+      this.missionsDirty = true;
+      /* MQTT has no reply: an accepted mission reports its first step, a refused one says so here */
+      if (m && !r.accepted) {
+        this.serial(() => this.fleetPub('-steps', { missionId: m.id, fuuzId: m.fuuzId, needId: o.value.needId, seq: 0, phase: 'REFUSED', retry: r.retry ?? false, reason: r.reason, sentAt: new Date().toISOString() }, false, 1));
+      }
+    } else if (kind === '-news') { this.fuuz.news(parsed.value && typeof parsed.value === 'object' ? parsed.value : {}); }
   }
 
   /* <fleetTopic>/missions/request {type, from, to, robot, priority, load, requestId} → <fleetTopic>/missions/reply */
@@ -295,6 +328,8 @@ export class FleetPublisher {
   /* the publish loop: 100 ms, everything by its own interval; robot events publish state at once (250 ms apart) */
   async cycle(): Promise<void> {
     const s = this.settings(), now = Date.now();
+    if (this.sim.isRunning()) { this.fuuz.tick(); }
+    if (this.fleetConn?.connected) { for (const x of this.transactions.due()) { this.publishStep(x); } }
     const jobs: Array<Promise<unknown>> = [];
     for (const a of this.agvs.values()) {
       if (!a.conn.connected) { continue; }
@@ -362,18 +397,13 @@ export class FleetPublisher {
           return d ? send(res, 200, d) : send(res, 404, { error: 'no mission ' + id });
         }
         /* POST /api/v1/missions: 201 with the mission, or 400 with the reason. POST /api/v1/mission-requests: always 200
-           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure).
-           POST /api/v1/mission-acks: always 200 with { ok, roundTripMs } or { ok: false, reason }. */
-        if (req.method === 'POST' && ['/api/v1/missions', '/api/v1/mission-requests', '/api/v1/mission-acks'].includes(p)) {
+           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure). */
+        if (req.method === 'POST' && ['/api/v1/missions', '/api/v1/mission-requests'].includes(p)) {
           const since = this.transactions.now();
           let b = '';
           req.on('data', (d: Buffer) => { b += d; if (b.length > 65536) { req.destroy(); } });
           req.on('end', () => {
             const parsed = json(b || '{}');
-            if (p.endsWith('acks')) {
-              const a = parsed.ok ? missionAck(parsed.value) : parsed;
-              return send(res, 200, a.ok ? this.transactions.ack(a.value) : { ok: false, reason: a.error });
-            }
             if (!parsed.ok) { return send(res, p.endsWith('requests') ? 200 : 400, { accepted: false, reason: 'invalid JSON', error: 'invalid JSON' }); }
             const body = parsed.value;
             const { source, sentAt } = (body && typeof body === 'object' ? body : {}) as { source?: unknown; sentAt?: unknown };
@@ -392,7 +422,7 @@ export class FleetPublisher {
           this.missionsDirty = true;
           return send(res, 200, f.missionView(m));
         }
-        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'POST /api/v1/mission-acks {missionId, seq}', 'GET /api/v1/mission-transactions', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
+        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'GET /api/v1/mission-transactions', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
       } catch (e) { send(res, 500, { error: (e as Error).message }); }
     });
     await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, this.restHost, resolve); });

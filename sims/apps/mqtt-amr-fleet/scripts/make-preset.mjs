@@ -94,7 +94,7 @@ export function buildPreset() {
     settings: {
       brokerUrl: '', username: '', password: '', mqttVersion: 4, keepaliveS: 30, reconnectDelayMs: 2000, clientIdPrefix: 'amr-fleet',
       interfaceName: 'uagv', majorVersion: 'v2', stateIntervalMs: 5000, visualizationIntervalMs: 1000, fleetIntervalMs: 5000,
-      fleetTopic: 'acme/columbus-dc/fleet', restPort: 8090, fleet: {}
+      fleetTopic: 'acme/columbus-dc/fleet', missionSource: 'simulator', restPort: 8090, fleet: {}
     }
   };
 }

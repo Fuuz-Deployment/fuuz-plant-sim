@@ -8,6 +8,7 @@
  * In each apps/<id>/<package>@<version>.fuuz it brings these up to date, and nothing else:
  *   - the shared access records (role with its menu, policy, policy group and their joins) from dashboards/access.mjs;
  *   - the <package id>Subscriptions flow from subscriptions-via-flow.mjs, for the subscriptions the package lists;
+ *   - the AMR package's own data models, mission flows and screen from dashboards/ (amr-package.mjs);
  *   - the historian flows' "call" transform from apps/historian/fuuz/flows.mjs (a changed flow gets a new version).
  * A package that changes gets a new version (patch by default) everywhere it is written: file name, definition,
  * manifest, install/sim.json, packages.json, and the config an app builds its own package from. --note goes in front of
@@ -21,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import { appPackages } from '../install/fuuz-packages.mjs';
 import { records } from './dashboards/access.mjs';
 import { untar, tar, subscriptionFlow, bumpVersion } from './subscriptions-via-flow.mjs';
+import { AMR_PACKAGE, amrData, amrSelections, amrSubscriptions } from './dashboards/amr-package.mjs';
 import { WORK, transformOf } from '../apps/historian/fuuz/flows.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -44,11 +46,14 @@ export function refresh(data, definition) {
     const row = shared[modelName] && payload.find(x => x.id === shared[modelName].id);
     if (row) { Object.assign(row, shared[modelName]); }
   }
-  const flowId = definition.packageDefinitionVersion.packageDefinitionId + 'Subscriptions';
+  const id = definition.packageDefinitionVersion.packageDefinitionId, amr = id === AMR_PACKAGE;
+  if (amr) { amrData(out); }
+  const flowId = id + 'Subscriptions';
   const i = out.dataFlows.findIndex(f => f.header.id === flowId);
   if (i >= 0) {
-    const old = out.dataFlows[i];
-    out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions: subscriptionsOf(old), after: old.version.number });
+    const old = out.dataFlows[i], listed = subscriptionsOf(old), subscriptions = amr ? amrSubscriptions(listed) : listed;
+    out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions,
+      after: same(listed, subscriptions) ? old.version.number : bumpVersion(old.version.number, 'minor') });
   }
   for (const { header, version: v } of out.dataFlows.filter(f => WORK[f.header.id])) {
     const call = v.flow.nodes.find(n => n.id === 'call').data;
@@ -111,6 +116,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const version = bumpVersion(p.version, bump);
     const before = structuredClone({ definition, manifest });
     setVersion(definition, manifest, version);
+    if (definition.packageDefinitionVersion.packageDefinitionId === AMR_PACKAGE) { amrSelections(definition, next); }
     console.log(`${p.id}: ${p.package} ${p.version} -> ${version}`);
     if (dry) { for (const c of [...changes, ...diff(before, { definition, manifest })]) { console.log('  ' + c); } continue; }
 

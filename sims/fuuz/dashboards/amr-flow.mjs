@@ -1,67 +1,147 @@
 /*
- * amr-flow.mjs: the flows between the AMR dashboard, Fuuz and the fleet manager: the request a user sends, and the
- * acknowledgment of every step the mission then takes.
+ * amr-flow.mjs: the flows between Fuuz and the simulated AMR fleet. Missions are records in Fuuz (amr-missions.mjs).
+ * Everything goes over MQTT, through the gateway's device simsAmrFleetMqtt: subscriptions start the flows, and the flows
+ * answer with the device function mqttPublish. It publishes with QoS 0 (Fuuz's schema for its qualityOfService accepts no
+ * value), so nothing relies on one message: steps are sent until acknowledged, and a lost mission is offered again.
  *
- * simsAmrMissionRequest, the System flow behind the dashboard's "Send mission request" panel:
+ * simsAmrMissionNeed, an Integration flow. A robot that needs a mission starts it:
+ *   <fleetTopic>-needs { needId, robot, type, runId, sentAt } --> flow: find the best waiting mission for this robot, assign it
+ *     --> <fleetTopic>-orders { needId, waiting, mission | null }
+ *   Best: the lowest priority number, half an hour of waiting counting as one level. A mission that was sent but never
+ *   arrived is offered again after a minute.
  *
- *   screen: native request form -- Flow Button --> inline web flow -- Execute Flow { flowId: simsAmrMissionRequest, payload } --> flow
- *   (the form's options load with $executeFlow(simsAmrMissionRequest, { action: 'options' }); the dashboard page makes no API calls)
- *   flow -- $executeDeviceFunction(simsAmrFleetRest, HTTPRequest) through sims-gateway --> fleet manager REST (:8090)
+ * simsAmrMissionAck, an Integration flow. Every step of a mission starts it:
+ *   <fleetTopic>-steps { missionId, fuuzId, seq, phase, ... } --> flow: record the step --> <fleetTopic>-acks { missionId, seq, ... }
+ *   The simulator times the round trip, and sends a step again until it is acknowledged. A mission requested past Fuuz
+ *   (REST, MQTT) has no fuuzId and is only acknowledged. The phase REFUSED (with needId, retry, reason) says that the robot
+ *   did not take the mission: it waits again, or is closed as rejected.
  *
- *   payload { action: 'options' }                                   -> { ok, options: { types, stations, robots, priorities, loads } }
- *   payload { action: 'request', type, from, to, robot, priority, load, requestId }
- *                                                                   -> { ok, accepted, missionId, mission } | { ok, accepted: false, reason }
- * The whitelist node keeps only those fields, as trimmed strings of bounded length; the fleet manager validates the values
- * (types, stations, robots, priorities). sentAt lets the simulator time the request's way from Fuuz. An HTTP Client device is how an MES talks to a fleet manager's REST API; the
- * gateway's mqttClient publish has no reply, so it could not show the accepted id or the rejection reason.
+ * simsAmrMissionRequest, the System flow behind the screen's forms { action, ... }:
+ *   options                                              -> { ok, options: { types, stations, robots, priorities, loads } }
+ *   request { type, from, to, robot, priority, load }    -> { ok, accepted, missionId, mission, note } | { ok, accepted: false, reason }
+ *   samples { count }                                    -> { ok, note }    adds that many waiting missions
+ *   cancelWaiting                                        -> { ok, note }
+ *   A new mission waits in Fuuz until a robot asks; the flow says so on <fleetTopic>-news, so free robots ask at once.
  *
- * simsAmrMissionAck, an Integration flow the device subscription sims.simsAmrFleetMqtt.steps starts:
- *   <fleetTopic>-steps { missionId, seq, phase, ... } --> flow --> POST /api/v1/mission-acks { missionId, seq, startedAt, answeredAt, ok }
- * MQTT carries no reply, so the flow posts its result back; the simulator times the round trip (its page, "Fuuz response time").
+ * simsAmrMissionHistory, the System flow behind the Missions tab: { page: true, theme } -> the page, otherwise its data.
  */
+import fs from 'node:fs';
+import { CAN, CLOSED, LIFE, LISTS, OPEN } from './amr-missions.mjs';
+
 export const REQUEST_FLOW = 'simsAmrMissionRequest';
 export const ACK_FLOW = 'simsAmrMissionAck';
+export const NEED_FLOW = 'simsAmrMissionNeed';
+export const HISTORY_FLOW = 'simsAmrMissionHistory';
+export const NEED_SUBSCRIPTION = 'sims.simsAmrFleetMqtt.needs';
 export const ACK_SUBSCRIPTION = 'sims.simsAmrFleetMqtt.steps';
-export const REST_DEVICE = 'simsAmrFleetRest';
+const DEVICE = 'simsAmrFleetMqtt', FLEET_TOPIC = 'acme/columbus-dc/fleet';
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
 
+const UPDATE = 'mutation($p: [SimsAmrMissionUpdatePayloadInput!]!) { updateSimsAmrMission(payload: $p) { id status } }';
+
+/* $send(topic, body): publish through the gateway; an error when the gateway or the broker does not take it */
+const SEND = `$send := function($topic, $body) { (
+    $x := $executeDeviceFunction({ "deviceId": "${DEVICE}", "functionId": "mqttPublish", "functionTimeoutSeconds": 8,
+      "request": [{ "topic": $topic, "payload": $string($body), "encoding": "UTF8" }] });
+    $x.error ? $error("Publishing on " & $topic & " failed: " & $string($x.error)) : true
+  ) }`;
+
 const WHITELIST = `(
   $s := function($v, $n) { $type($v) = "string" ? $substring($trim($v), 0, $n) : ($type($v) = "number" ? $string($v) : "") };
+  $n := $type($.count) = "string" and $match($.count, /^[0-9]{1,3}$/) ? $number($.count) : $type($.count) = "number" ? $floor($.count) : 100;
   {
-    "action": $.action = "options" ? "options" : "request",
+    "action": $.action in ["options", "samples", "cancelWaiting"] ? $.action : "request",
+    "count": $n < 1 ? 1 : $n > 300 ? 300 : $n,
     "request": {
-      "type": $s($.type, 24), "from": $s($.from, 16), "to": $s($.to, 16), "robot": $s($.robot, 16),
-      "priority": $s($.priority, 2), "load": $s($.load, 40), "requestId": $s($.requestId, 48),
-      "source": "Fuuz dashboard"
+      "type": $s($.type, 24), "from": $uppercase($s($.from, 16)), "to": $uppercase($s($.to, 16)), "robot": $uppercase($s($.robot, 16)),
+      "priority": $s($.priority, 2), "load": $s($.load, 40)
     }
   }
 )`;
 
-const CALL = `(
-  $c := $state.context;
-  $call := function($req) { (
-    $x := $executeDeviceFunction({ "deviceId": "${REST_DEVICE}", "functionId": "HTTPRequest", "request": $req, "functionTimeoutSeconds": 8 });
-    $x.error ? { "error": $string($x.error) } : (
-      $r := $x.response;
-      $raw := $exists($r.body) ? $r.body : ($exists($r.data) ? $r.data : $r);
-      { "body": $type($raw) = "string" ? $eval($raw) : $raw }
-    )
-  ) };
-  $c.action = "options"
-    ? ( $o := $call({ "type": "GET", "path": "/api/v1/mission-options", "responseType": "json" });
-        $o.error ? { "ok": false, "reason": "Fleet manager unreachable: " & $o.error } : { "ok": true, "options": $o.body } )
-    : ( $o := $call({ "type": "POST", "path": "/api/v1/mission-requests", "data": $merge([$c.request, { "sentAt": $now() }]), "responseType": "json" });
-        $o.error ? { "ok": false, "accepted": false, "reason": "Fleet manager unreachable: " & $o.error } : $merge([{ "ok": true }, $o.body]) )
+const OPTIONS = JSON.stringify({ ok: true, options: LISTS });
+
+/* the mission to create, or the reason why not */
+const CHECK = `(
+  $r := $state.context.request; $l := ${JSON.stringify({ types: LISTS.types, stations: LISTS.stations.map(({ id, kind, pickDrop }) => ({ id, kind, pickDrop })), robots: LISTS.robots })};
+  $t := $l.types[id = $r.type]; $a := $l.stations[id = $r.from]; $b := $l.stations[id = $r.to];
+  $any := $r.robot in ["", "ANY"]; $bot := $l.robots[serial = $r.robot]; $spot := $r.type in ["charge", "park"];
+  $reason := $not($exists($t)) ? "Choose a mission type"
+    : $not($any) and $not($exists($bot)) ? "Unknown robot " & $r.robot
+    : $spot and $any ? "Choose a robot to " & $r.type
+    : $not($any) and $not($bot.type in $t.robotTypes) ? $bot.serial & " is a " & $bot.type & " robot; a " & $t.name & " needs a " & $join($t.robotTypes, " or ") & " robot"
+    : $r.priority != "" and $not($r.priority in ["1", "2", "3"]) ? "Priority must be 1, 2 or 3"
+    : $r.load != "" and $not($contains($r.load, /^[A-Za-z0-9 ._\\/()-]+$/)) ? "Load: letters, digits, spaces and . _ / ( ) -"
+    : $r.type = "transport" and $not($exists($a) and $a.pickDrop) ? "Choose a source station"
+    : $r.type = "transport" and $not($exists($b) and $b.pickDrop) ? "Choose a destination station"
+    : $r.type = "transport" and $a.id = $b.id ? "Source and destination are the same station"
+    : $spot and $r.to != "" and $not($b.kind = ($r.type = "charge" ? "charger" : "park")) ? $r.to & " is not a " & ($r.type = "charge" ? "charger" : "parking spot") : null;
+  $now := $millis();
+  $reason ? { "reason": $reason } : { "name": $t.name, "create": [{ "create": {
+    "status": "WAITING", "missionType": $t.id, "priority": $r.priority = "" ? $t.priority : $number($r.priority), "requestedRobot": $any ? "ANY" : $r.robot,
+    "requestedAt": $fromMillis($now), "dueAt": $fromMillis($now + $t.slaS * 1000), "source": "Fuuz dashboard", "attempt": 0, "lastSeq": 0,
+    "fromStation": $r.type = "transport" ? $r.from : null, "toStation": $t.template or $r.to = "" ? null : $r.to, "load": $r.load = "" ? null : $r.load } }] }
+)`;
+
+/* A mix like the warehouse's own work, half of it plain transports; each robot type gets some. Due one after the other,
+   as if they had been planned over the coming hours. */
+const TRIPS = { pallet: [['RCV-1', 'RCV-2', 'RCV-3'], ['RK-01', 'RK-02', 'RK-03', 'RK-04', 'RK-05', 'RK-06', 'RK-07', 'RK-08']], cart: [['RK-01', 'RK-03', 'RK-05', 'RK-07'], ['PACK-1', 'PACK-2']], tugger: [['KIT-1', 'KIT-2'], ['LINE-1', 'LINE-2', 'LINE-3']] };
+const SAMPLES = `(
+  $t := ${JSON.stringify(LISTS.types.filter(t => t.template))}; $trips := ${JSON.stringify(Object.values(TRIPS))}; $loads := ${JSON.stringify(LISTS.loads)};
+  $one := function($l) { ( $i := $floor($random() * $count($l)); $l[$i] ) };
+  $now := $millis();
+  { "create": [$map([1..$state.context.count], function($i) { (
+    $move := $i % 2 = 0; $x := $one($t); $trip := $trips[$floor($i / 2) % 3];
+    { "create": { "status": "WAITING", "missionType": $move ? "transport" : $x.id, "requestedRobot": "ANY",
+      "priority": $random() < 0.15 ? 1 : $random() < 0.7 ? 2 : 3, "requestedAt": $fromMillis($now), "dueAt": $fromMillis($now + 900000 + $i * 30000),
+      "source": "Sample", "attempt": 0, "lastSeq": 0, "fromStation": $move ? $one($trip[0]) : null, "toStation": $move ? $one($trip[1]) : null, "load": $one($loads) } }
+  ) })] }
+)`;
+const CREATE = 'mutation($p: [SimsAmrMissionCreatePayloadInput!]!) { createSimsAmrMission(payload: $p) { id number missionType priority requestedRobot fromStation toStation load } }';
+
+/* tell the robots that work is waiting; the mission waits in Fuuz whether or not they hear it */
+const NEWS = `(
+  ${SEND};
+  $m := $state.context.made[0];
+  $send("${FLEET_TOPIC}-news", $state.context.action = "request" ? { "type": $m.missionType, "robot": $m.requestedRobot } : { "robot": "ANY" });
+  { "told": true }
+)`;
+const REPLY = `(
+  $c := $state.context; $made := $append([], $c.made); $m := $made[0]; $one := $c.action = "request";
+  $next := $c.told ? "waiting in Fuuz until a robot asks for a mission" : "waiting in Fuuz; the gateway is not reachable, so robots are not told yet";
+  $one ? { "ok": true, "accepted": true, "missionId": $m.number, "note": $next, "mission": {
+      "id": $m.number, "type": $m.missionType, "name": $c.name, "phase": "QUEUED", "priority": $m.priority, "pinned": $m.requestedRobot = "ANY" ? null : $m.requestedRobot,
+      "stops": [$m.fromStation, $m.toStation][$ != null], "load": $m.load } }
+    : { "ok": true, "note": $string($count($made)) & " sample missions added, " & $next }
 )`;
 
 export function requestFlow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
-    { id: 'ctx', name: 'Whitelist Inputs', type: 'setContext', logging: LOG, data: { nextNodes: ['try'], transform: WHITELIST } },
-    { id: 'try', name: 'Try Fleet Manager', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['call'], catchNextNodes: ['fail'] } },
-    { id: 'call', name: 'Call Fleet Manager REST (HTTP Client)', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: CALL } },
-    { id: 'fail', name: 'Device Function Failed', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: '{ "ok": false, "accepted": false, "reason": "Device function failed: " & $string($) }' } },
+    { id: 'ctx', name: 'Whitelist Inputs', type: 'setContext', logging: LOG, data: { nextNodes: ['what'], transform: WHITELIST } },
+    { id: 'what', name: 'Which Action?', type: 'switch', logging: LOG, data: { branches: [
+      { name: 'Pick lists', transform: '$state.context.action = "options"', nextNodes: ['options'] },
+      { name: 'New mission', transform: '$state.context.action = "request"', nextNodes: ['check'] },
+      { name: 'Sample missions', transform: '$state.context.action = "samples"', nextNodes: ['samples'] },
+      { name: 'Cancel waiting ones', transform: '$state.context.action = "cancelWaiting"', nextNodes: ['waiting'] }] } },
+    { id: 'options', name: 'Pick Lists of the Site', type: 'transform', logging: LOG, data: { transform: OPTIONS, nextNodes: ['resp'] } },
+    { id: 'check', name: 'Check the Mission', type: 'transform', logging: LOG, data: { transform: CHECK, nextNodes: ['ok'] } },
+    { id: 'ok', name: 'Valid?', type: 'ifElse', logging: LOG, data: { transform: '$exists(create)', onTrueNextNodes: ['named'], onFalseNextNodes: ['bad'] } },
+    { id: 'bad', name: 'Reason', type: 'transform', logging: LOG, data: { transform: '{ "ok": true, "accepted": false, "reason": reason }', nextNodes: ['resp'] } },
+    { id: 'named', name: 'Keep the Mission', type: 'mergeContext', logging: LOG, data: { transform: '{ "name": name, "create": create }', nextNodes: ['create'] } },
+    { id: 'samples', name: 'Make Sample Missions', type: 'mergeContext', logging: LOG, data: { transform: SAMPLES, nextNodes: ['create'] } },
+    { id: 'create', name: 'Create the Missions', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: CREATE, variablesTransform: '{ "p": [$state.context.create] }', nextNodes: ['created'] } },
+    { id: 'created', name: 'Keep the Result', type: 'mergeContext', logging: LOG, data: { transform: '{ "made": [createSimsAmrMission] }', nextNodes: ['tryNews'] } },
+    { id: 'tryNews', name: 'Try the Gateway', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['news'], catchNextNodes: ['noNews'] } },
+    { id: 'news', name: 'Tell the Robots (MQTT)', type: 'mergeContext', logging: LOG, data: { transform: NEWS, nextNodes: ['reply'] } },
+    { id: 'noNews', name: 'Gateway Not Reached', type: 'mergeContext', logging: LOG, data: { transform: '{ "told": false }', nextNodes: ['reply'] } },
+    { id: 'reply', name: 'What the Form Shows', type: 'transform', logging: LOG, data: { transform: REPLY, nextNodes: ['resp'] } },
+    { id: 'waiting', name: 'Waiting Missions', type: 'query', logging: LOG, data: { api: 'Application', query: 'query { simsAmrMission(where: { status: { _eq: "WAITING" } }, first: 1000) { edges { node { id } } } }', variablesTransform: '{}', nextNodes: ['some'] } },
+    { id: 'some', name: 'Any?', type: 'ifElse', logging: LOG, data: { transform: '$count(simsAmrMission.edges) > 0', onTrueNextNodes: ['cancel'], onFalseNextNodes: ['none'] } },
+    { id: 'cancel', name: 'Cancel Them', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '( $at := $now(); { "p": [simsAmrMission.edges.node.{ "where": { "id": id }, "update": { "status": "CANCELLED", "completedAt": $at, "result": "Cancelled while waiting" } }] } )', nextNodes: ['cancelled'] } },
+    { id: 'cancelled', name: 'How Many', type: 'transform', logging: LOG, data: { transform: '{ "ok": true, "note": $string($count(updateSimsAmrMission)) & " waiting missions cancelled" }', nextNodes: ['resp'] } },
+    { id: 'none', name: 'Nothing to Cancel', type: 'transform', logging: LOG, data: { transform: '{ "ok": true, "note": "No mission is waiting" }', nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ] };
 }
@@ -70,16 +150,25 @@ export function requestFlow() {
    flow started. A message that is no step ends at the next node. */
 const STEP = `(
   $m := value.parsedValue;
-  { "startedAt": $now(), "missionId": $m.missionId, "seq": $m.seq, "phase": $m.phase }
+  { "startedAt": $now(), "replyTo": $replace(value.topic, /-steps$/, "-acks"), "needId": $m.needId, "retry": $m.retry, "reason": $m.reason, "missionId": $m.missionId, "seq": $m.seq, "phase": $m.phase, "fuuzId": $m.fuuzId, "robot": $m.robot, "route": $m.route, "at": $m.sentAt }
 )`;
+const RECORD = `(
+  $c := $state.context; $life := $lookup(${JSON.stringify(LIFE)}, $c.phase);
+  { "e": [{ "where": { "id": $c.fuuzId & "-" & $string($c.seq) }, "update": { "recordedAt": $now() },
+      "create": { "id": $c.fuuzId & "-" & $string($c.seq), "simsAmrMissionId": $c.fuuzId, "phase": $c.phase, "occurredAt": $c.at, "recordedAt": $now(), "robot": $c.robot } }],
+    "p": [{ "where": { "id": $c.fuuzId }, "update": $merge([{ "status": $life[0], "phase": $c.phase, "lastSeq": $c.seq }, { $life[1]: $c.at },
+      $c.robot ? { "robot": $c.robot } : {}, $c.route ? { "route": $c.route } : {}]) }] }
+)`;
+const RECORD_GQL = 'mutation($e: [SimsAmrMissionEventUpsertPayloadInput!]!, $p: [SimsAmrMissionUpdatePayloadInput!]!) { upsertSimsAmrMissionEvent(payload: $e) { id } updateSimsAmrMission(payload: $p) { id status } }';
 /* answeredAt is read in this node, after the others ran: the difference is the time in the flow */
 const ACK = `(
+  ${SEND};
   $c := $state.context;
-  $x := $executeDeviceFunction({ "deviceId": "${REST_DEVICE}", "functionId": "HTTPRequest", "functionTimeoutSeconds": 8, "request": {
-    "type": "POST", "path": "/api/v1/mission-acks", "responseType": "json",
-    "data": { "missionId": $c.missionId, "seq": $c.seq, "startedAt": $c.startedAt, "answeredAt": $now(), "ok": true } } });
-  $x.error ? $error("Acknowledgment of " & $c.missionId & " " & $c.phase & " failed: " & $string($x.error)) : $x.response
+  $send($c.replyTo, { "missionId": $c.missionId, "seq": $c.seq, "startedAt": $c.startedAt, "answeredAt": $now(), "ok": true })
 )`;
+/* refused: back to waiting when another robot or another time can do it */
+const BACK = `( $c := $state.context; $m := simsAmrMission.edges[0].node; $retry := $c.retry = true;
+  { "p": [{ "where": { "id": $m.id }, "update": $merge([{ "status": $retry ? "WAITING" : "REJECTED", "result": $m.robot & ": " & $string($c.reason) }, $retry ? { "robot": null } : { "completedAt": $now() }]) }] } )`;
 const picked = (id, name = id) => ({ id, name, label: name });
 
 export function ackFlow() {
@@ -87,15 +176,113 @@ export function ackFlow() {
     { id: 'ds', name: 'Mission Step from the Fleet Manager', type: 'deviceSubscription', logging: LOG, data: { deviceDriverType: picked('mqtt'), driver: picked('mqttClient'), device: picked('simsAmrFleetMqtt'),
       deviceGateway: picked('sims-gateway'), deviceSubscriptionType: { id: 'mqttTopics', label: 'mqttTopics' }, deviceSubscription: picked(ACK_SUBSCRIPTION), nextNodes: ['step'] } },
     { id: 'step', name: 'Read the Step', type: 'setContext', logging: LOG, data: { transform: STEP, nextNodes: ['is'] } },
-    { id: 'is', name: 'A Mission Step?', type: 'when', logging: LOG, data: { transform: '$exists($state.context.missionId) and $type($state.context.seq) = "number"', nextNodes: ['ack'] } },
-    { id: 'ack', name: 'Acknowledge to the Fleet Manager (HTTP Client)', type: 'transform', logging: LOG, data: { transform: ACK, nextNodes: [] } }
+    { id: 'is', name: 'A Mission Step?', type: 'when', logging: LOG, data: { transform: '$exists($state.context.missionId) and $type($state.context.seq) = "number"', nextNodes: ['took'] } },
+    { id: 'took', name: 'Refused by the Robot?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.phase = "REFUSED"', onTrueNextNodes: ['offered'], onFalseNextNodes: ['ours'] } },
+    { id: 'offered', name: 'The Mission as Offered', type: 'query', logging: LOG, note: 'Only while it is still the same offer: it may have gone to another robot since.', data: { api: 'Application',
+      query: 'query($id: String!, $need: String!) { simsAmrMission(where: { id: { _eq: $id }, needId: { _eq: $need }, status: { _eq: "SENT" } }, first: 1) { edges { node { id robot } } } }',
+      variablesTransform: '{ "id": $string($state.context.fuuzId), "need": $string($state.context.needId) }', nextNodes: ['same'] } },
+    { id: 'same', name: 'Still That Offer?', type: 'when', logging: LOG, data: { transform: '$count(simsAmrMission.edges) > 0', nextNodes: ['back'] } },
+    { id: 'back', name: 'Back to Waiting, or Rejected', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: BACK, nextNodes: [] } },
+    { id: 'ours', name: 'A Mission from Fuuz?', type: 'ifElse', logging: LOG, data: { transform: `$type($state.context.fuuzId) = "string" and $state.context.phase in ${JSON.stringify(Object.keys(LIFE))}`, onTrueNextNodes: ['record'], onFalseNextNodes: ['ack'] } },
+    { id: 'record', name: 'Record the Step', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: RECORD_GQL, variablesTransform: RECORD, nextNodes: ['ack'] } },
+    { id: 'ack', name: 'Acknowledge to the Fleet Manager (MQTT)', type: 'transform', logging: LOG, data: { transform: ACK, nextNodes: [] } }
+  ] };
+}
+
+/* ---------- a robot needs a mission ---------- */
+const NEED = `(
+  $m := value.parsedValue;
+  { "startedAt": $now(), "replyTo": $replace(value.topic, /-needs$/, "-orders"), "need": { "needId": $m.needId, "robot": $m.robot, "type": $m.type, "runId": $m.runId, "at": $m.sentAt } }
+)`;
+const MISSION = 'id number status missionType priority requestedRobot requestedAt fromStation toStation load attempt';
+const FIND_GQL = `query($types: [String!], $robots: [String!], $robot: String!, $stale: DateTime!) {
+  waiting: simsAmrMission(where: { status: { _eq: "WAITING" }, missionType: { _in: $types }, requestedRobot: { _in: $robots } }, orderBy: [{ field: priority, direction: asc }, { field: requestedAt, direction: asc }], first: 200) { edges { node { ${MISSION} } } }
+  stale: simsAmrMission(where: { status: { _eq: "SENT" }, sentAt: { _lt: $stale }, missionType: { _in: $types }, requestedRobot: { _in: $robots } }, first: 50) { edges { node { ${MISSION} } } }
+  all: simsAmrMission(where: { status: { _eq: "WAITING" } }, first: 1) { total }
+  open: simsAmrMission(where: { robot: { _eq: $robot }, status: { _in: ${JSON.stringify(OPEN.filter(s => s !== 'SENT'))} } }, first: 50) { edges { node { id runId } } }
+}`;
+/* missions this robot had in an earlier run of the simulator are lost: nobody drives them any more */
+const PICK = `(
+  $n := $state.context.need; $all := $append([], $append(waiting.edges.node, stale.edges.node));
+  $best := $all^(priority * 1800000 + $toMillis(requestedAt))[0];
+  { "mission": $exists($best) ? $best : null, "waiting": all.total - ($best.status = "WAITING" ? 1 : 0), "lost": [open.edges.node[$not(runId = $n.runId)].id] }
+)`;
+const CLAIM_GQL = 'mutation($e: [SimsAmrMissionEventCreatePayloadInput!]!) { createSimsAmrMissionEvent(payload: $e) { id } }';
+const CLAIM = `( $m := $state.context.mission; $at := $now();
+  { "e": [{ "create": { "id": $m.id & "-sent-" & $string($m.attempt + 1), "simsAmrMissionId": $m.id, "phase": "SENT", "occurredAt": $at, "recordedAt": $at, "robot": $state.context.need.robot } }] } )`;
+const ASSIGN = `( $c := $state.context;
+  { "p": [{ "where": { "id": $c.mission.id }, "update": { "status": "SENT", "robot": $c.need.robot, "needId": $c.need.needId, "runId": $c.need.runId, "neededAt": $c.need.at, "sentAt": $now(), "attempt": $c.mission.attempt + 1, "lastSeq": 0, "result": null } }] } )`;
+const OFFER = `(
+  ${SEND};
+  $c := $state.context; $m := $c.mission;
+  $send($c.replyTo, { "needId": $c.need.needId, "startedAt": $c.startedAt, "answeredAt": $now(), "waiting": $c.waiting, "reason": $c.reason,
+    "mission": $m ? { "id": $m.number, "fuuzId": $m.id, "type": $m.missionType, "from": $m.fromStation, "to": $m.toStation, "priority": $m.priority, "load": $m.load } : null })
+)`;
+
+export function needFlow() {
+  return { nodes: [
+    { id: 'ds', name: 'A Robot Needs a Mission', type: 'deviceSubscription', logging: LOG, data: { deviceDriverType: picked('mqtt'), driver: picked('mqttClient'), device: picked('simsAmrFleetMqtt'),
+      deviceGateway: picked('sims-gateway'), deviceSubscriptionType: { id: 'mqttTopics', label: 'mqttTopics' }, deviceSubscription: picked(NEED_SUBSCRIPTION), nextNodes: ['need'] } },
+    { id: 'need', name: 'Read the Request', type: 'setContext', logging: LOG, data: { transform: NEED, nextNodes: ['is'] } },
+    { id: 'is', name: 'A Robot of This Fleet?', type: 'when', logging: LOG, data: { transform: `$type($state.context.need.needId) = "string" and $state.context.need.robot in ${JSON.stringify(LISTS.robots.map(r => r.serial))} and $state.context.need.type in ${JSON.stringify(Object.keys(CAN))}`, nextNodes: ['find'] } },
+    { id: 'find', name: 'Missions for This Robot', type: 'query', logging: LOG, data: { api: 'Application', query: FIND_GQL,
+      variablesTransform: `( $n := $state.context.need; { "types": $lookup(${JSON.stringify(CAN)}, $n.type), "robots": ["ANY", $n.robot], "robot": $n.robot, "stale": $fromMillis($millis() - 60000) } )`, nextNodes: ['pick'] } },
+    { id: 'pick', name: 'The Best One', type: 'mergeContext', logging: LOG, data: { transform: PICK, nextNodes: ['any', 'lost'] } },
+    { id: 'lost', name: 'Lost Missions?', type: 'when', logging: LOG, data: { transform: '$count($state.context.lost) > 0', nextNodes: ['close'] } },
+    { id: 'close', name: 'Close the Lost Ones', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE,
+      variablesTransform: '( $at := $now(); { "p": [$state.context.lost.{ "where": { "id": $ }, "update": { "status": "FAILED", "completedAt": $at, "result": "The simulator restarted while it was running" } }] } )', nextNodes: [] } },
+    { id: 'any', name: 'Is There One?', type: 'ifElse', logging: LOG, data: { transform: '$type($state.context.mission) = "object"', onTrueNextNodes: ['try'], onFalseNextNodes: ['offer'] } },
+    { id: 'try', name: 'Only for One Robot', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['claim'], catchNextNodes: ['taken'] } },
+    { id: 'claim', name: 'Claim It', type: 'mutate', logging: LOG, note: 'A second event with this id is refused, so two robots never get the same mission.', data: { api: 'Application', mutation: CLAIM_GQL, variablesTransform: CLAIM, nextNodes: ['assign'] } },
+    { id: 'assign', name: 'Assign It to the Robot', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: ASSIGN, nextNodes: ['offer'] } },
+    { id: 'taken', name: 'Not This Time', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '{ "p": [{ "where": { "id": $state.context.mission.id }, "update": { "attempt": $state.context.mission.attempt + 1 } }] }', nextNodes: ['nothing'] } },
+    { id: 'nothing', name: 'No Mission for Now', type: 'mergeContext', logging: LOG, data: { transform: '{ "mission": null, "reason": "The mission went to another robot, or could not be sent" }', nextNodes: ['offer'] } },
+    { id: 'offer', name: 'Send It to the Robot (MQTT)', type: 'transform', logging: LOG, data: { transform: OFFER, nextNodes: [] } }
+  ] };
+}
+
+/* ---------- the Missions tab ---------- */
+const HISTORY_FIELDS = 'id number status missionType priority requestedRobot robot route fromStation toStation load source attempt result phase requestedAt dueAt neededAt sentAt receivedAt acknowledgedAt startedAt inProcessAt completedAt';
+/* no "not equal" in Fuuz's filters: every status but WAITING */
+const HISTORY_GQL = `query {
+  sent: simsAmrMission(where: { status: { _in: ${JSON.stringify([...OPEN, ...CLOSED])} } }, orderBy: [{ field: requestedAt, direction: desc }, { field: sentAt, direction: desc }], first: 300) { total edges { node { ${HISTORY_FIELDS} } } }
+  waiting: simsAmrMission(where: { status: { _eq: "WAITING" } }, orderBy: [{ field: priority, direction: asc }, { field: requestedAt, direction: asc }], first: 50) { total edges { node { ${HISTORY_FIELDS} } } }
+  simsAmrMissionEvent(orderBy: [{ field: occurredAt, direction: desc }], first: 1000) { edges { node { simsAmrMissionId phase occurredAt robot } } }
+}`;
+/* rows as lists, times as numbers: a third of the size */
+const ROWS = `(
+  $t := function($x) { $x ? $toMillis($x) : 0 }; $s := function($x) { $x ? $x : "" };
+  $row := function($m) { { "r": [$m.id, $m.number, $m.status, $m.missionType, $m.priority, $s($m.robot), $m.route ? $m.route : $join([$m.fromStation, $m.toStation][$ != null], " → "), $s($m.load), $s($m.source), $s($m.result),
+    $m.requestedRobot, $t($m.dueAt), $t($m.requestedAt), $t($m.neededAt), $t($m.sentAt), $t($m.receivedAt), $t($m.acknowledgedAt), $t($m.startedAt), $t($m.inProcessAt), $t($m.completedAt)] } };
+  { "history": $string({ "at": $millis(), "total": sent.total, "waiting": waiting.total,
+    "rows": [$map($append([], $append(waiting.edges.node, sent.edges.node)), $row)],
+    "events": [$map($append([], simsAmrMissionEvent.edges.node), function($e) { { "e": [$e.simsAmrMissionId, $e.phase, $t($e.occurredAt), $s($e.robot)] } })] }) }
+)`;
+const HERE = new URL('./', import.meta.url), rd = f => fs.readFileSync(new URL(f, HERE), 'utf8');
+const slim = t => t.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.trim()).filter(Boolean).join('\n');
+export const historyHtml = () => '<!doctype html><html><head><meta charset="utf-8"><title>Missions</title><style>' + rd('kit.css').split('\n').map(l => l.trim()).join('') + slim(rd('amr-history.css')) + '</style></head><body><div class="wrap" id="root"></div>'
+  + '<script>window.__THEME__="@THEME@";</script><script>' + slim(rd('kit.js') + '\n' + rd('amr-history.js')).replace(/<\/script>/gi, '<\\/script>') + '</script></body></html>';
+/* the render node runs in Fuuz's ES5 sandbox (build.mjs) */
+const renderer = () => ['var HTML = ' + JSON.stringify(historyHtml()) + ';', 'var Q = String.fromCharCode(34);',
+  'var html = HTML.split("@THEME@").join(String($state.context.theme || "").replace(/[^A-Za-z]/g, ""));',
+  'var esc = html.split("&").join("&amp;").split(Q).join("&quot;");',
+  'return { markdown: "<iframe title=" + Q + "Missions" + Q + " sandbox=" + Q + "allow-scripts allow-same-origin" + Q + " style=" + Q + "width:100%;height:900px;border:0;display:block;background:transparent" + Q + " srcdoc=" + Q + esc + Q + "></iframe>" };'].join('\n');
+
+export function historyFlow() {
+  return { nodes: [
+    { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
+    { id: 'ctx', name: 'Page or Data', type: 'setContext', logging: LOG, data: { transform: '{ "page": $.page = true, "theme": $exists($.theme) ? $string($.theme) : "" }', nextNodes: ['which'] } },
+    { id: 'which', name: 'The Page?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.page', onTrueNextNodes: ['render'], onFalseNextNodes: ['read'] } },
+    { id: 'render', name: 'Render the Page', type: 'javascriptTransform', logging: LOG, data: { transform: renderer(), nextNodes: ['resp'] } },
+    { id: 'read', name: 'Missions and Their Events', type: 'query', logging: LOG, data: { api: 'Application', query: HISTORY_GQL, variablesTransform: '{}', nextNodes: ['rows'] } },
+    { id: 'rows', name: 'Rows for the Page', type: 'transform', logging: LOG, data: { transform: ROWS, nextNodes: ['resp'] } },
+    { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ] };
 }
 
 /* the flows the dashboards add besides the shared render flow (push.mjs --only flows) */
-export const AMR_FLOWS = [{ id: REQUEST_FLOW, moduleId: 'simsAmr', typeId: 'System',
-  description: 'AMR fleet dashboard: mission request pick lists and submission. Request {action: options|request, type, from, to, robot, priority, load, requestId}; calls the fleet manager REST API through the HTTP Client device ' + REST_DEVICE + ' and returns its answer.',
-  flow: requestFlow },
-{ id: ACK_FLOW, moduleId: 'simsAmr', typeId: 'Integration',
-  description: 'AMR fleet: acknowledges every step of a requested mission. Started by the fleet manager\'s fleet-steps topic; posts its result to the fleet manager REST API through the HTTP Client device ' + REST_DEVICE + ', which times the round trip.',
-  flow: ackFlow }];
+export const AMR_FLOWS = [
+  { id: REQUEST_FLOW, moduleId: 'simsAmr', typeId: 'System', description: 'AMR fleet: the missions a user creates in Fuuz. Request { action: options | request | samples | cancelWaiting, ... }. A new mission waits until a robot asks for one.', flow: requestFlow },
+  { id: NEED_FLOW, moduleId: 'simsAmr', typeId: 'Integration', description: 'AMR fleet: a robot needs a mission. Finds the best waiting one for it, assigns it and publishes it for the robot.', flow: needFlow },
+  { id: ACK_FLOW, moduleId: 'simsAmr', typeId: 'Integration', description: 'AMR fleet: records every step of a mission and acknowledges it to the fleet manager, which times the round trip.', flow: ackFlow },
+  { id: HISTORY_FLOW, moduleId: 'simsAmr', typeId: 'System', description: 'AMR fleet: the Missions tab, its page and its data.', flow: historyFlow }];
