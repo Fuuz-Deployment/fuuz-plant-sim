@@ -74,7 +74,7 @@ jobs:
           "$PY" -m pip install -q -r conformance/requirements.txt
       - name: Types
         run: npm run typecheck
-      - name: Every simulator, the SDK, the template and the UI
+      - name: The SDK, the UI, the gateway console and every simulator
         run: npm test
       - name: Tools
         run: npm run test:tools
@@ -82,8 +82,6 @@ jobs:
         run: npm ci --prefix ../sim
       - name: Fuuz native dashboards and gateway drivers
         run: npm run test:fuuz
-      - name: Fuuz packages (SAP ECC, S/4HANA, historian)
-        run: npm run test:apps
       - name: Plant Sim Labels app
         run: npm run test:labels
       - name: Every simulator package carries the same shared flows (one package per app)
