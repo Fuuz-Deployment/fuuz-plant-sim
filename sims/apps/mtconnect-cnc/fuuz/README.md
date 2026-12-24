@@ -100,12 +100,12 @@ into the API Explorer. Then:
 
 Without the App Store, a `.fuuz` file can be installed directly from **Fuuz Packages** in the target tenant.
 
-**Status:** the current version is **1.0.2** (`Plant Sim MTConnect CNCs@1.0.2.fuuz`, exported from mesIsa95 on 2026-11-28;
-linter clean, sensitive-data scan empty). 1.0.0 and 1.0.1 are superseded. **Tested by installing it in another tenant:**
+**Status:** the current version is `package.version` in machines.json, the `.fuuz` in `sims/apps/mtconnect-cnc`. History: first exported as **1.0.2** (`Plant Sim MTConnect CNCs@1.0.2.fuuz`, exported from mesIsa95 on 2026-11-28;
+linter clean, sensitive-data scan empty). **That version was tested by installing it in another tenant:**
 mesIsa88Development, on the hosted MFGx build enterprise, paired with the test gateway below. The install completed,
 the flows arrived already deployed, the gateway started polling within a minute, and that tenant's Event Explorer
-showed all four subscriptions receiving a snapshot every 5 s. Not yet on the App Store. Exported versions are locked, so
-set `package.version` to 1.0.3 for the next change.
+showed all four subscriptions receiving a snapshot every 5 s. Exported versions are locked, so
+bump `package.version` for the next change.
 
 ### Testing in another tenant: [test-gateway/](test-gateway/docker-compose.yml)
 A second gateway container (UI on port 5800), which reaches the agents at `host.docker.internal` like the first, that you pair to the target tenant as `sims-gateway`:

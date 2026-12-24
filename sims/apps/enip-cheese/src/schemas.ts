@@ -133,7 +133,7 @@ const DEFAULT_RECIPES = {
     milkpH: 6.65, ripenpH: 6.55, cutpH: 6.45, drainpH: 6.05, stretchpH: 5.25, yieldPct: 10.8, rennetLper1000: 0.18, starterPct: 1.2 }
 } satisfies Record<string, Recipe>;
 
-/* the plant program's defaults (settings.cheese overrides them key by key; a recipe is replaced whole) */
+/* the plant program's defaults (settings.cheese overrides them key by key, a recipe's keys included) */
 export const DEFAULTS = {
   recipes: DEFAULT_RECIPES,
   vatRecipes: ['CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'CHEDDAR-MILD', 'MOZZ-LMPS'],
@@ -144,10 +144,15 @@ export const DEFAULTS = {
   faultMtbfH: { VAT_AGITATOR: 300, CHED_MILL_JAM: 120, PKG_SEAL_FAULT: 60, BLOCKFORMER_VAC: 200, RCV_PUMP_FAULT: 250, STRETCHER_FAULT: 200 }
 } satisfies CheeseConfig;
 
+/* a recipe with its missing keys from the default of its name, else the default of its product */
+const fullRecipe = (name: string, r: Partial<Recipe>): Recipe =>
+  ({ ...((DEFAULTS.recipes as Record<string, Recipe>)[name] ?? DEFAULTS.recipes[r.product === 'mozzarella' ? 'MOZZ-LMPS' : 'CHEDDAR-MILD']), ...r });
+
 /* the live plant program: the defaults with settings.cheese over them (validateSettings has checked it) */
 export function cheeseConfigOf(settings: Record<string, unknown> | null | undefined): CheeseConfig {
   const c = (settings?.['cheese'] || {}) as Partial<CheeseConfig>;
-  return { ...DEFAULTS, ...c, recipes: { ...DEFAULTS.recipes, ...(c.recipes || {}) }, faultMtbfH: { ...DEFAULTS.faultMtbfH, ...(c.faultMtbfH || {}) } };
+  const own = Object.fromEntries(Object.entries(c.recipes || {}).map(([n, r]) => [n, fullRecipe(n, r)]));
+  return { ...DEFAULTS, ...c, recipes: { ...DEFAULTS.recipes, ...own }, faultMtbfH: { ...DEFAULTS.faultMtbfH, ...(c.faultMtbfH || {}) } };
 }
 
 const CheeseObject = rule(isObject, 'cheese must be an object');
@@ -161,18 +166,20 @@ const vatRecipesErrors = (v: unknown, known: Record<string, unknown>): string[] 
     Schema.makeFilter((x: unknown) => (x as unknown[]).filter(n => !known[String(n)]).map(n => `cheese.vatRecipes: unknown recipe ${String(n)}`))
   ), OPTIONS)(v));
 
-/* one recipe: present (not null), then the numbers that must be positive (in this order), Vat.Volume's range, cook above set, the product */
-const RECIPE_NUMBERS = ['fillL', 'setTemp', 'cookTemp', 'ripenMin', 'setMin', 'cutMin', 'cookMin', 'stirMin', 'drainMin', 'cipMin', 'milkpH', 'ripenpH', 'cutpH', 'drainpH', 'yieldPct'] as const;
-const positive = (x: unknown) => x === undefined || (Number.isFinite(Number(x)) && Number(x) > 0);
+/* one recipe: an object, then the numbers that must be positive (in this order), Vat.Volume's range, cook above set, the product */
+const RECIPE_NUMBERS = ['fillL', 'setTemp', 'cookTemp', 'ripenMin', 'setMin', 'cutMin', 'cookMin', 'stirMin', 'drainMin', 'cipMin', 'milkpH', 'ripenpH', 'cutpH', 'drainpH', 'yieldPct', 'millpH', 'stretchpH'] as const;
+/* a real number, not a string of one: the plant adds and compares these */
+const inRange = (x: unknown, lo: number, hi: number) => typeof x === 'number' && x >= lo && x <= hi;
+const positive = (x: unknown) => x === undefined || (Number.isFinite(x) && (x as number) > 0);
 const PRODUCTS: readonly unknown[] = ['cheddar', 'mozzarella'];
 type Check = (r: unknown) => string[];
 function recipeChecks(n: string): Check[] {
   const p = `cheese.recipes.${n}`;
   const numbers = Schema.Struct(Object.fromEntries(RECIPE_NUMBERS.map(k => [k, Schema.optionalKey(rule(positive, `${p}.${k} must be a positive number`))])));
   const fill = Schema.Struct({ fillL: Schema.optionalKey(rule(x => x === undefined || !(Number(x) < 1000 || Number(x) > 20000), `${p}.fillL must be 1000..20000 L (Vat.Volume range)`)) });
-  const cook = rule(r => { const o = r as Record<string, unknown>; return !(o['cookTemp'] !== undefined && o['setTemp'] !== undefined && Number(o['cookTemp']) < Number(o['setTemp'])); }, `${p}: cookTemp below setTemp`);
+  const cook = rule(r => { const o = fullRecipe(n, r as Partial<Recipe>); return !(o.cookTemp < o.setTemp); }, `${p}: cookTemp below setTemp`);
   const product = Schema.Struct({ product: Schema.optionalKey(rule(x => x === undefined || PRODUCTS.includes(x), `${p}.product must be cheddar or mozzarella`)) });
-  const shape = Schema.decodeUnknownResult(rule(r => r !== null && r !== undefined, `${p} must be an object`), OPTIONS);
+  const shape = Schema.decodeUnknownResult(rule(isObject, `${p} must be an object`), OPTIONS);
   const rest = [numbers, fill, cook, product].map(s => Schema.decodeUnknownResult(s, OPTIONS));
   return [r => messages(shape(r)), r => rest.flatMap(d => messages(d(r)))];
 }
@@ -182,8 +189,7 @@ function recipeErrors(n: string, r: unknown): string[] {
   if (!checks) { checks = recipeChecks(n); if (recipeCheckCache.size < 256) { recipeCheckCache.set(n, checks); } }
   const [shape, rest] = checks as [Check, Check];
   const bad = shape(r);
-  /* a recipe that is not an object has none of the keys checked (as before); null used to throw */
-  return bad.length ? bad : (isObject(r) ? rest(r) : []);
+  return bad.length ? bad : rest(r);
 }
 
 /* the plant's scalar knobs and their ranges, in the order they are reported */
@@ -193,11 +199,17 @@ const RANGES: ReadonlyArray<readonly [string, number, number]> = [
   ['millCapacityKgph', 100, 20000], ['blockKg', 1, 300], ['packIdealBpm', 0.5, 60], ['shipBlocksPerH', 0, 10000]
 ];
 const Ranges = Schema.Struct(Object.fromEntries(RANGES.map(([k, lo, hi]) =>
-  [k, Schema.optionalKey(rule(x => x === undefined || (Number.isFinite(Number(x)) && Number(x) >= lo && Number(x) <= hi), `cheese.${k} must be ${lo}..${hi}`))])));
+  [k, Schema.optionalKey(rule(x => x === undefined || inRange(x, lo, hi), `cheese.${k} must be ${lo}..${hi}`))])));
 const decodeRangesResult = Schema.decodeUnknownResult(Ranges, OPTIONS);
 
+const TankerVolume = Schema.Struct({
+  tankerVolumeL: Schema.optionalKey(rule(x => x === undefined || (isObject(x) && inRange(x['min'], 1000, 60000) && inRange(x['max'], x['min'] as number, 60000)),
+    'cheese.tankerVolumeL must be { min, max } in litres, 1000..60000'))
+});
+const decodeTankerVolumeResult = Schema.decodeUnknownResult(TankerVolume, OPTIONS);
+
 const FaultMtbf = Schema.Struct({
-  faultMtbfH: Schema.optionalKey(rule(x => x === undefined || (typeof x === 'object' && x !== null && Object.values(x).every(v => Number.isFinite(Number(v)) && Number(v) >= 0)),
+  faultMtbfH: Schema.optionalKey(rule(x => x === undefined || (isObject(x) && Object.values(x).every(v => inRange(v, 0, Number.MAX_VALUE))),
     'cheese.faultMtbfH must be { KIND: hours ≥ 0 }'))
 });
 const decodeFaultMtbfResult = Schema.decodeUnknownResult(FaultMtbf, OPTIONS);
@@ -213,6 +225,7 @@ export function cheeseErrors(c: unknown): string[] {
     ...(o['vatRecipes'] !== undefined ? vatRecipesErrors(o['vatRecipes'], recipes) : []),
     ...Object.entries(o['recipes'] || {}).flatMap(([n, r]) => recipeErrors(n, r)),
     ...messages(decodeRangesResult(o)),
+    ...messages(decodeTankerVolumeResult(o)),
     ...messages(decodeFaultMtbfResult(o))
   ];
 }

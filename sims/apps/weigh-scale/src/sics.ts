@@ -15,7 +15,7 @@
  * Level 1   T (tare, when stable) · TI (tare now) · TA (tare value; TA <value> <unit> presets it) · TAC (clear tare) ·
  *           D "text" (display text) · DW (back to the weight) · DY (target and tolerances: DY <target> <unit>
  *           <tol+> <unit> <tol-> <unit>; DY alone reads them; % as the tolerance unit = % of target)
- * Level 2   M21 (units: M21 reads host 0 and display 1; M21 <0|1> <unit> sets one) · SU (stable weight in the display
+ * Level 2   M21 (units: M21 reads host 0 and display 1; M21 <0|1> reads and M21 <0|1> <unit code> sets one) · SU (stable weight in the display
  *           unit) · SIU (weight now in the display unit)
  *
  * S, SI, SIR, T, TI, TA, Z answer in the host unit (M21 0, default kg); SU and SIU in the display unit (M21 1, the
@@ -24,7 +24,7 @@
  */
 import type { Scale } from './scale.ts';
 import type { ScaleSettings } from './scale.ts';
-import { formatTo, incrementIn, isUnit, unitLabel } from './units.ts';
+import { formatTo, incrementIn, isUnit, UNITS } from './units.ts';
 import type { Unit } from './units.ts';
 
 export const MAX_LINE = 255;
@@ -93,6 +93,10 @@ function unitOf(ctx: SicsContext, tok: string | undefined): Unit | null {
   return tok === ctx.scale.settings().customName ? 'custom' : null;
 }
 const num = (s: string | undefined) => (s !== undefined && /^[-+]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN);
+
+/* the M21 unit codes of the MT-SICS manual (g, kg, t, lb, oz, piece, custom unit 1) */
+const UNIT_CODE: Record<Exclude<Unit, 'custom'>, number> = { g: 0, kg: 1, t: 2, lb: 7, oz: 8 };
+const unitCode = (sc: Scale, u: Unit) => (u === 'custom' ? (sc.settings().customMode === 'pieces' ? 26 : 28) : UNIT_CODE[u]);
 
 export async function sicsCommand(ctx: SicsContext, line: string): Promise<SicsReply> {
   const p = parseSics(line);
@@ -176,10 +180,12 @@ export async function sicsCommand(ctx: SicsContext, line: string): Promise<SicsR
       return one('DY A');
     }
     case 'M21': {
-      if (!args.length) { return { cmd, lines: [`M21 B 0 ${unitLabel(host, sc.custom())}`, `M21 A 1 ${unitLabel(shown, sc.custom())}`] }; }
-      const u = unitOf(ctx, args[1]);
-      if (args.length !== 2 || !['0', '1'].includes(args[0]!) || !u) { return EL; }
-      try { ctx.apply(args[0] === '0' ? { hostUnit: u } : { unit: u }); } catch { return EL; }
+      if (!args.length) { return { cmd, lines: [`M21 B 0 ${unitCode(sc, host)}`, `M21 A 1 ${unitCode(sc, shown)}`] }; }
+      if (args.length > 2 || !['0', '1'].includes(args[0]!)) { return one('M21 L'); }
+      if (args.length === 1) { return one(`M21 A ${args[0]} ${unitCode(sc, args[0] === '0' ? host : shown)}`); }
+      const u = UNITS.find(x => String(unitCode(sc, x)) === args[1]);
+      if (!u) { return one('M21 L'); }
+      try { ctx.apply(args[0] === '0' ? { hostUnit: u } : { unit: u }); } catch { return one('M21 L'); }
       return one('M21 A');
     }
     default: return { cmd, lines: ['ES'] };

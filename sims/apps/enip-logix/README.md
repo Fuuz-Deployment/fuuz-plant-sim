@@ -20,7 +20,7 @@ is at http://localhost:7031 and the CompactLogix 5380's at http://localhost:7032
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as `sims-gateway`.
 2. Install its Fuuz package, **Plant Sim ControlLogix EtherNet-IP** (the `.fuuz` in this folder), into the same
    tenant: copy its install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz Packages ›
-   Manual Installation › Install From URL**. It adds 2 devices, 8 device subscriptions, 4 data flows and 2 screens.
+   Manual Installation › Install From URL**. It adds 2 devices, 8 device subscriptions, 5 data flows and 2 screens.
 3. Give yourself the **Plant Simulators** role, then open **ControlLogix Dashboard**. The simulator's own page walks through
    the same steps under **Connect to Fuuz**.
 

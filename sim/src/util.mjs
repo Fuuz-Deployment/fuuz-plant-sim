@@ -36,7 +36,6 @@ export class LocalTime {
     for (const x of this.fmt.formatToParts(new Date(base))) { p[x.type] = x.value; }
     const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
     this._offsetMs = asUtc - base;
-    this._localDayStart = Math.floor((base + this._offsetMs) / 86400000) * 86400000;
   }
   /* milliseconds since local midnight */
   msOfDay(ms) { this._refresh(ms); return ((ms + this._offsetMs) % 86400000 + 86400000) % 86400000; }

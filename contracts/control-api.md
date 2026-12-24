@@ -69,17 +69,17 @@ OPC UA wire.
 ## Control
 | Method | Path | Body | Effect |
 |---|---|---|---|
-| GET/POST | `/params` | `{timeFactor (0.1–600), paused, faultRate (0–5, × base rates), noise (0–5)}` | clamped, not rejected |
+| GET/POST | `/params` | `{timeFactor (0.1–600), paused, faultRate (0–5, × base rates), noise (0–5)}` | clamped to the range; a value that is not a number is a 400 |
 | GET | `/scenarios` | | `[{machine, moduleCode, failureMode, name, category, usageDriven, active, p, phase, truthId}]` |
-| POST | `/scenarios/inject` | `{machine, failureMode, startP?:0..1, pfHours?:number, hold?:bool}` | starts the failure mode now (manual), writes `sim_truth`. `hold` freezes progress (a demo pin). → `{truthId}` |
+| POST | `/scenarios/inject` | `{machine, failureMode, startP?:0..1, pfHours?:number, hold?:bool}` | starts the failure mode now (manual), writes `sim_truth`. On a mode that is already active the same episode (same `truthId`) moves forward to `startP` and takes `pfHours`; it never moves back. `pfHours` must be above 0. `hold` freezes progress (a demo pin). → `{truthId}` |
 | POST | `/scenarios/clear` | `{machine, failureMode?}` | repair: clears one or all, fires `repair:<id>` |
-| POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec, params?, add?}` or `{path?\|machine?, effects:[{fault, holdSec?, params?}], add?}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, STUCK, NOISE, OUTLIER, QUANTIZE, DEADBAND, GAP, NONE (profile.md § Sensor faults and effects). Replaces the tag's injected effects unless `add: true` (then they compose, worst quality wins). Numeric effects skip String/Boolean signals. A bad `params` value is a 400 and changes nothing. NONE clears every injected effect. → `{paths}` |
+| POST | `/sensor-fault` | `{path?\|machine?, fault, holdSec, params?, add?}` or `{path?\|machine?, effects:[{fault, holdSec?, params?}], add?}` | `fault` ∈ COMMS, STALE, FLATLINE, DRIFT, SPIKE, COUNTER_RESET, STUCK, NOISE, OUTLIER, QUANTIZE, DEADBAND, GAP, NONE (profile.md § Sensor faults and effects). Replaces the tag's injected effects unless `add: true` (then they compose, worst quality wins). Numeric effects skip String/Boolean signals. `holdSec` is 0 to 31536000 (a year). A bad `holdSec` or `params` value is a 400 and changes nothing. NONE clears every injected effect. → `{paths}` |
 | POST | `/machines/:code/mode` | `{mode}` | autonomous ↔ mesDriven at runtime |
 | POST | `/machines/:code/command` | `{type, payload, code?}` | test helper: exactly as if `PLC/Cmd/Request` had been written with the next seq. → the result. Lets the console and tests drive an MES-driven line with no gateway. |
 | POST | `/machines/:code/roof` | `{action, value?}` | roofing lines only (v1.4, roll-former-hmi.md §6): the machine side Fuuz never controls. `start`, `stop`, `estop`, `reset`, `rollset`, `coilTag`, `printer`, `manual`, `maintenance`, `autostart`, `bundleReset` → `{code, ok, message, roof}` (409 when the line is not a roofing line). |
 
-**Plant swap** must complete in **≤ 2 s** for size M, including the OPC UA rebuild. Each plant type
-remembers its last size, seed and modes.
+**Plant swap** must complete in **≤ 2 s** for size M, including the OPC UA rebuild. Size, seed
+and modes come from the request (default size M, a random seed, the profile's modes).
 
 **One active plant at a time** (decided 2026-10-05): plant types share a site and its utility equipment
 (steel-processing and metal-fab both bind SITE-DETROIT and COMP-01/PWR-MAIN). Running two at once would

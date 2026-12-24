@@ -95,15 +95,17 @@ test('MT-SICS identification, D, DY, M21, SU / SIU and EL / ES', async () => {
   assert.deepEqual(await cmd('DY 20 kg 1 % 1 %'), ['DY A']);
   assert.deepEqual(await cmd('DY'), ['DY A 20.00 kg 1 % 1 %']);
   assert.deepEqual(await cmd('DY 20 kg 1 % 0.1 kg'), ['EL'], 'mixed tolerance units');
-  assert.deepEqual(await cmd('M21'), ['M21 B 0 kg', 'M21 A 1 kg']);
-  assert.deepEqual(await cmd('M21 1 lb'), ['M21 A']);
+  /* the unit codes of the MT-SICS manual: 0 g, 1 kg, 2 t, 7 lb, 8 oz, 26 piece */
+  assert.deepEqual(await cmd('M21'), ['M21 B 0 1', 'M21 A 1 1']);
+  assert.deepEqual(await cmd('M21 1 7'), ['M21 A']);
+  assert.deepEqual(await cmd('M21 1'), ['M21 A 1 7']);
   assert.equal(s.unit, 'lb');
   sc.addLoad(10); settle();
   assert.deepEqual(await cmd('SU'), ['SU S      22.04 lb']);
   assert.deepEqual(await cmd('S'), ['S S      10.00 kg'], 'S stays in the host unit');
   assert.deepEqual(await cmd('SIU'), ['SU S      22.04 lb']);
-  assert.deepEqual(await cmd('M21 1 stone'), ['EL']);
-  assert.deepEqual(await cmd('M21 1 pcs'), ['M21 A'], 'the custom unit by name');
+  for (const bad of ['M21 1 5', 'M21 1 kg', 'M21 2 1', 'M21 1 1 1']) { assert.deepEqual(await cmd(bad), ['M21 L'], bad); }
+  assert.deepEqual(await cmd('M21 1 26'), ['M21 A'], 'the custom unit counts pieces');
   assert.deepEqual(await cmd('SU'), ['SU S        200 pcs']);
   assert.deepEqual(await cmd('S 1'), ['EL']);
   assert.deepEqual(await cmd('PRINT'), ['ES']);
@@ -184,17 +186,23 @@ test('shared data: writes to sp and ce change the live scale; wt and st are read
   assert.deepEqual(say('write sp0113=1'), ['00R004~OK~']);
   assert.equal(s.tolMode, 'percent');
   assert.deepEqual(say('read sp0111'), ['00R005~0.1~%~']);
-  assert.deepEqual(say('write wt0101=5'), ['99R006~wt0101 is read-only~']);
-  assert.deepEqual(say('write ce0127=99'), ['99R007~ce0127: motion period is 0.1 to 10 s~']);
-  assert.deepEqual(say('write sp0105=abc'), ['99R008~sp0105: abc is not a weight >= 0~']);
+  assert.deepEqual(say('write sp0111=0.2 sp0113=0'), ['00R006~OK~']);
+  assert.deepEqual([s.tolMode, s.tolPlus], ['weight', 0.2]);
+  s.unit = 'lb';
+  assert.deepEqual(say('write sp0111=2 sp0113=1'), ['00R007~OK~'], 'the tolerance is read in the mode of the same write');
+  assert.deepEqual([s.tolMode, s.tolPlus], ['percent', 2]);
+  s.unit = 'kg';
+  assert.deepEqual(say('write wt0101=5'), ['99R008~wt0101 is read-only~']);
+  assert.deepEqual(say('write ce0127=99'), ['99R009~ce0127: motion period is 0.1 to 10 s~']);
+  assert.deepEqual(say('write sp0105=abc'), ['99R010~sp0105: abc is not a weight >= 0~']);
   s.unit = 'lb';
   say('write sp0113=0');
-  assert.deepEqual(say('write sp0105=50'), ['00R010~OK~'], 'in the display unit, lb');
+  assert.deepEqual(say('write sp0105=50'), ['00R012~OK~'], 'in the display unit, lb');
   assert.ok(Math.abs(s.targetKg - 22.6796185) < 1e-9);
   s.unit = 'kg';
   sc.addLoad(22.68); settle();
   assert.equal(sc.status().latched, true);
-  assert.deepEqual(say('write sp0107=1'), ['00R011~OK~']);
+  assert.deepEqual(say('write sp0107=1'), ['00R013~OK~']);
   assert.equal(sc.status().latched, false, 'latch reset');
 });
 

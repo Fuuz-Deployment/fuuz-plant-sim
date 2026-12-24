@@ -107,6 +107,7 @@ export class NxOpcuaServer {
   queue: Promise<unknown> = Promise.resolve();
   suspended = false;
   restartTimer: NodeJS.Timeout | undefined = undefined;
+  retryTimer: NodeJS.Timeout | undefined = undefined;
   handlers: { link: (l: Link) => void; device: (e: DeviceEvent) => void; settings: (e: SettingsEvent) => void; structure: () => void };
 
   constructor(sim: Simulator, { port = 4840, host, pkiDir, altHosts = [], advertised = [], version = '0.0.0', settings, controller }: NxOpcuaOptions) {
@@ -140,7 +141,12 @@ export class NxOpcuaServer {
   get running(): boolean { return !!this.server; }
   get endpointUrl(): string | null { return this.server ? `opc.tcp://${this.host && this.host !== '0.0.0.0' ? this.host : 'localhost'}:${this.port}/` : null; }
 
-  start(): Promise<unknown> { return this.serial(() => this._start()); }
+  /* the first start: its error is the caller's, so a taken port ends the program; later ones are logged (serial) */
+  start(): Promise<void> {
+    const run = this.queue.then(() => this._start());
+    this.queue = run.catch(() => {});
+    return run;
+  }
   stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
@@ -149,6 +155,7 @@ export class NxOpcuaServer {
     this.sim.off('settings', this.handlers.settings);
     this.sim.off('structure', this.handlers.structure);
     await this.stop();
+    clearTimeout(this.retryTimer);
   }
 
   restartSoon(why: string): void {
@@ -157,13 +164,13 @@ export class NxOpcuaServer {
       if (!this.server) { return; }
       this.sim.log.add({ dir: 'info', summary: `OPC UA server restarting (${why})` });
       await this._stop();
-      await this._start();
+      await this._reopen();
     }), 300);
   }
 
   async applySettings({ settings, prev }: SettingsEvent): Promise<void> {
     const was = opcuaEnabled(prev), now = opcuaEnabled(settings);
-    if (was !== now) { if (now) { await this._start(); } else { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'OPC UA server off' }); } return; }
+    if (was !== now) { if (now) { await this._reopen(); } else { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'OPC UA server off' }); } return; }
     if (now && RESTART_KEYS.some(k => JSON.stringify(prev?.[k]) !== JSON.stringify(settings?.[k]))) { this.restartSoon('settings'); }
   }
 
@@ -174,6 +181,15 @@ export class NxOpcuaServer {
       isValidUser: (name: string, password: string) => users.some(u => u.name === name && u.password === password),
       getUserRoles: (name: string) => makeRoles(rolesOf(users.find(u => u.name === name)?.role) || [WellKnownRoles.AuthenticatedUser])
     };
+  }
+
+  /* open the endpoint again after power on or a restart; a port taken meanwhile is tried again until it is free */
+  async _reopen(): Promise<void> {
+    try { await this._start(); } catch (e) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.serial(() => this._reopen()), 2000);
+      throw e;
+    }
   }
 
   async _start(): Promise<void> {
@@ -239,7 +255,7 @@ export class NxOpcuaServer {
       for (const e of (ep as unknown as EndPointInternals)._endpoints || []) { e.userIdentityTokens = (e.userIdentityTokens || []).filter(t => t.tokenType !== UserTokenType.Certificate); }
     }
     this.hookServer(server);
-    await server.start();
+    try { await server.start(); } catch (e) { await server.shutdown(0); await this.disposeCertificates(); throw e; }
     this.port = (server.endpoints[0] as OPCUAServerEndPoint).port;
     this.server = server;
     this.suspended = false;
@@ -257,6 +273,10 @@ export class NxOpcuaServer {
     for (const c of this.sessions.values()) { c.close(); }
     this.sessions.clear();
     await server.shutdown(0);
+    await this.disposeCertificates();
+  }
+
+  async disposeCertificates(): Promise<void> {
     const cm = this.certManager; this.certManager = null;
     try { await cm?.dispose(); } catch { /* already disposed */ }
   }
@@ -316,7 +336,7 @@ export class NxOpcuaServer {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
-    if (!this.server) { await this._start(); return; }
+    if (!this.server) { await this._reopen(); return; }
     const ep = this.server.endpoints[0] as OPCUAServerEndPoint;
     const wantSuspended = !l.up || !l.accept;
     let suspending: Promise<void> | null = null;
@@ -329,6 +349,6 @@ export class NxOpcuaServer {
 
 export async function startOpcua(sim: Simulator, opts: NxOpcuaOptions): Promise<NxOpcuaServer> {
   const s = new NxOpcuaServer(sim, opts);
-  await s.start();
+  try { await s.start(); } catch (e) { await s.close(); throw e; }
   return s;
 }

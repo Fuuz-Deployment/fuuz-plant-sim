@@ -72,3 +72,28 @@ test('apply: a value that is not a number is refused before anything changes', a
   assert.deepEqual([s.tun.faultRate, s.tun.timeFactor], [2, 5]);
   await s.shutdown();
 });
+
+test('tunables that are not numbers are a 400 and change nothing', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk({ type: 'example', size: 'M', seed: 3, timeFactor: 5 });
+  await s.startup();
+  assert.throws(() => s.setParams({ noise: 2, timeFactor: 'fast' }), e => e.status === 400 && /timeFactor/.test(e.message));
+  assert.deepEqual([s.tun.timeFactor, s.tun.noise], [5, 1]);
+  await s.shutdown();
+});
+
+test('after the computer slept, sim time jumps to the wall clock; sim time that ran ahead never goes back', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk({ type: 'example', size: 'M', seed: 3, timeFactor: 1 });
+  await s.startup();
+  const e = s.engine;
+  e.now -= 8 * 3600000; s.anchorSim = e.now; s.anchorWall = Date.now() - 8 * 3600000;   /* 8 h asleep */
+  let steps = 0; const step = e.step.bind(e); e.step = () => { steps++; step(); };
+  s.tick();
+  assert.ok(Math.abs(e.now - Date.now()) < 5000, 'at the wall clock, ' + (e.now - Date.now()) + ' ms off');
+  assert.ok(steps * e.stepMs < 4 * 3600000, 'the gap is not simulated');
+  const at = e.now;
+  e.skipTo(at - 3600000);
+  assert.equal(e.now, at, 'never back');
+  await s.shutdown();
+});

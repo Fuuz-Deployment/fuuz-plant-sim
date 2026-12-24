@@ -107,6 +107,16 @@ const intParam = (v: string, name: string): number => {
   return r.value;
 };
 
+/* setTimeout's longest delay: anything over it would fire at once */
+const MAX_MS = 2 ** 31 - 1;
+const msParam = (v: string, name: string): number => {
+  const n = intParam(v, name);
+  if (n > MAX_MS) { throw new MtcError('INVALID_REQUEST', `'${name}' must be at most ${MAX_MS}`); }
+  return n;
+};
+/* unread output of a stream past which its next parts wait */
+const STREAM_BACKLOG = 1 << 20;
+
 export class NodeAgent {
   feed: Feed;
   settings: () => Settings;
@@ -322,8 +332,8 @@ export class NodeAgent {
 
   stream(req: IncomingMessage, res: ServerResponse, q: MtcQuery, kind: 'current' | 'sample', hooks: AgentHooks): void {
     if (this.s['streaming'] === 'refuse') { req.socket.destroy(); return; }   /* "connection opened then closed" (Haas, reported) */
-    const interval = Math.max(10, intParam(q.interval ?? '', 'interval'));
-    const heartbeat = q.heartbeat !== undefined ? Math.max(2, intParam(q.heartbeat, 'heartbeat')) : 10000;
+    const interval = Math.max(10, msParam(q.interval ?? '', 'interval'));
+    const heartbeat = q.heartbeat !== undefined ? Math.max(2, msParam(q.heartbeat, 'heartbeat')) : 10000;
     let from = 0;
     if (kind === 'sample') { this.sampleDoc(q); from = q.from !== undefined ? Number(q.from) : this.firstSequence; }   /* validates first */
     else { this.currentDoc(q); }
@@ -338,6 +348,8 @@ export class NodeAgent {
     };
     const tick = () => {
       if (stopped) { return; }
+      /* a client that does not read gets no more parts: it falls out of the buffer (OUT_OF_RANGE) instead of filling memory */
+      if (res.writableLength > STREAM_BACKLOG) { timer = setTimeout(tick, interval); return; }
       try {
         const now = Date.now();
         if (kind === 'current') {

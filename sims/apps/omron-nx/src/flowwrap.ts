@@ -20,7 +20,7 @@
  * status(). The program only runs while the core says the controller runs:
  * PROGRAM mode (device run = stop, or the notRunning fault) and a major fault freeze everything.
  */
-import type { AlarmChange, Simulator, StateEvent, ValueChange, Value } from '@fuuz-sims/sdk';
+import type { AlarmChange, Simulator, StateEvent, StructureEvent, ValueChange, Value } from '@fuuz-sims/sdk';
 import type { ControllerStatus } from './opcua/nodes.ts';
 
 const STATE_CODE: Readonly<Record<string, number>> = { Stopped: 0, Running: 1, Starved: 2, Blocked: 3, Jam: 4, RegFault: 4, FilmSplice: 5 };
@@ -47,7 +47,7 @@ export class FlowWrapper {
   onValues: (batch: ValueChange[]) => void;
   onAlarm: (e: AlarmChange) => void;
   onState: (e: StateEvent) => void;
-  onStructure: () => void;
+  onStructure: (e: StructureEvent) => void;
   timer: NodeJS.Timeout;
 
   constructor(sim: Simulator, { tickMs = 250 }: { tickMs?: number } = {}) {
@@ -70,7 +70,10 @@ export class FlowWrapper {
     };
     this.onAlarm = e => this.alarmChanged(e);
     this.onState = e => this.stateChanged(e);
-    this.onStructure = () => this.alarmTags();
+    this.onStructure = e => {
+      if (e.op === 'reload') { this.majorFaults.clear(); }   /* a loaded config starts without faults */
+      this.alarmTags();
+    };
     sim.on('values', this.onValues);
     sim.on('alarm', this.onAlarm);
     sim.on('state', this.onState);
@@ -85,6 +88,11 @@ export class FlowWrapper {
   val(id: string, d: Value = 0): Value { const v = this.sim.get(id)?.value; return v === undefined || v === null ? d : v; }
   /* a number tag's value (the program's tags are numbers) */
   num(id: string, d = 0): number { return this.val(id, d) as number; }
+  /* a setpoint inside its tag's range, whatever was written: a negative cut length would wind the reel up */
+  sp(id: string, d: number): number {
+    const r = this.sim.tag(id)?.range;
+    return Math.min(Number(r?.max ?? Infinity), Math.max(Number(r?.min ?? -Infinity), this.num(id, d)));
+  }
   set(id: string, v: Value): void {
     if (!this.has(id)) { return; }
     const cur = this.sim.get(id)!.value;
@@ -198,7 +206,7 @@ export class FlowWrapper {
     const zones: Array<[string, string, number]> = [['FW_JawTempTop', 'SP_JawTemp', 0], ['FW_JawTempBottom', 'SP_JawTemp', -1.5], ['FW_FinSealTemp', 'SP_FinSealTemp', 0]];
     const out: number[] = [];
     for (const [pv, sp, off] of zones) {
-      const target = heat ? this.num(sp, 160) + off : 25;
+      const target = heat ? this.sp(sp, 160) + off : 25;
       const cur = this.num(pv, 25);
       const a = 1 - Math.exp(-dt / (heat ? 90 : 900));
       const next = cur + (target - cur) * a + 0.15 * r.n() * Math.min(1, dt);
@@ -207,20 +215,20 @@ export class FlowWrapper {
     }
     out.push(heat ? Math.max(0, Math.min(100, (out[2] as number) * 0.95)) : 0);
     this.set('FW_HeaterOutput', out.map(x => Math.round(x * 10) / 10));
-    const cold = this.num('FW_JawTempTop', 0) < this.num('SP_JawTemp', 160) - 12;
+    const cold = this.num('FW_JawTempTop', 0) < this.sp('SP_JawTemp', 160) - 12;
     this.set('Sts_HeatersAtTemp', !cold);
     if (running && cold && !this.active('JAW_TEMP_LOW')) { sim.raiseAlarm('JAW_TEMP_LOW'); }
     if (!cold && this.active('JAW_TEMP_LOW')) { sim.clearAlarm('JAW_TEMP_LOW'); }
 
     /* packs and the checkweigher */
-    const sp = this.num('SP_PackRate', 100);
+    const sp = this.sp('SP_PackRate', 100);
     const rate = running ? sp * (0.975 + 0.02 * r.u()) : 0;
     this.set('FW_PackRate', Math.round(rate * 10) / 10);
     this.acc += rate / 60 * dt;
     let n = Math.floor(this.acc);
     this.acc -= n;
     n = Math.min(n, 5000);
-    const target = this.num('CW_TargetWeight', 45), lo = this.num('CW_LowLimit', 43.2), hi = this.num('CW_HighLimit', 48.5);
+    const target = this.sp('CW_TargetWeight', 45), lo = this.sp('CW_LowLimit', 43.2), hi = this.sp('CW_HighLimit', 48.5);
     const rejectOn = this.val('Cfg_RejectEnable', true);
     const regErr = Math.abs(this.num('FW_RegError', 0));
     let total = 0, good = 0, under = 0, over = 0, seal = 0, last: number | null = null;
@@ -251,7 +259,7 @@ export class FlowWrapper {
     this.set('FW_ConsecRejects', this.consec);
 
     /* film reel */
-    const cut = this.num('SP_CutLength', 160);
+    const cut = this.sp('SP_CutLength', 160);
     const filmMpm = rate * cut / 1000;
     this.reelM = Math.max(0, this.reelM - filmMpm / 60 * dt);
     const dia = Math.sqrt(CORE_MM ** 2 + (REEL_MM ** 2 - CORE_MM ** 2) * this.reelM / REEL_M);

@@ -52,7 +52,7 @@ Objects/ENT-ACME                                  FolderType    ns=1;s=ENT-ACME
         Status/State|StateName|Reason|Mode|UowId|JobId|CutLineSeq|Speed|GoodCount|ScrapCount|RunHours
         Events/Seq, Events/Ring                   JSON array of the last 128 events
         PLC/Facts/Seq, PLC/Facts/Ring             JSON array of the last 64 facts
-        PLC/Cmd/Request                           String, writable: one JSON { seq, code, type, payload }
+        PLC/Cmd/Request                           String, writable: one JSON { seq, code, type, payload }; seq 1..4294967295, above LastSeq
         PLC/Cmd/LastSeq, PLC/Cmd/LastResult       the mailbox acknowledgement (JSON)
         Roof/… Bundle/… Coil/… Permissive/… Pause/… Job/… Status/PackState|PackMode, PLC/Heartbeat   (RF01, roofing)
         PLC/Cmd/MesWatchdog                       UInt32, writable (RF01, roofing)

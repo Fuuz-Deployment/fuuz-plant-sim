@@ -18,7 +18,7 @@ export default function Alarms({ state, refresh, notify, onError }) {
   const [history, setHistory] = useState([]);
   const [editing, setEditing] = useState(false);
   const loadHistory = async () => setHistory((await api('GET', '/api/alarms/history')).slice().reverse());
-  useEffect(() => { loadHistory(); }, [state.alarms.active.length, JSON.stringify(state.alarms.active.map(a => [a.key, a.active, a.acked]))]);
+  useEffect(() => { loadHistory().catch(onError); }, [state.alarms.active.length, JSON.stringify(state.alarms.active.map(a => [a.key, a.active, a.acked]))]);
 
   const act = (verb, id) => run(async () => { await api('POST', `/api/alarms/${encodeURIComponent(id)}/${verb}`, {}); });
   const ackAll = () => run(async () => { await api('POST', '/api/alarms/ack-all', {}); notify('All alarms acknowledged'); });

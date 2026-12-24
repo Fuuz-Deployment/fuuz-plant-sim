@@ -83,6 +83,7 @@ manufacturers (`ACME-Robotics`, `VectorMotion`) instead of `uagv/#`.
 | `connection` | `…/+/connection` | on connect / disconnect (retained) |
 | `factsheet` | `…/+/factsheet` | on connect (retained) |
 | `fleet` | `acme/columbus-dc/fleet/#` | KPIs and missions every 5 s (and on change), events as they happen |
+| `steps` | `acme/columbus-dc/fleet/missions/steps` | each step of a requested mission, once (QoS 1, not retained) |
 
 ### 2.1 Mission requests from Fuuz (dashboard → fleet manager)
 
@@ -116,6 +117,11 @@ Lifecycle (`phase`, with an ISO time per phase in `times`, in `fleet/missions` a
 park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot faults before loading goes back to
 `QUEUED`). The requested `load` becomes the robot's VDA 5050 `loads[].loadId`.
 
+Fuuz acknowledges each of these phases: `<fleetTopic>/missions/steps` starts the flow `simsAmrMissionAck`, which posts
+`{missionId, seq, startedAt, answeredAt, ok}` to `POST /api/v1/mission-acks`. MQTT has no reply, and this one needs no
+Fuuz address or key in the simulator. The two times come from Fuuz's clock and only their difference is used; the round
+trip is measured on the simulator's clock.
+
 ## 3. The simulated site and fleet
 
 **ACME Columbus Distribution Center** (fictional), 120 × 64 m, map `COL-DC-L1`
@@ -137,8 +143,8 @@ park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot
 **Fleet manager** ([src/fleet.ts](src/fleet.ts)):
 
 - **Demand**: five mission templates (Poisson arrivals, ~114 missions/h at 100 %; `Sim_DemandPct` scales it), each
-  with an SLA (10-25 min) and a priority. Queue limit 40.
-- **Dispatch**: priority then age; the nearest available robot of a compatible type with battery above the low
+  with an SLA (10-25 min) and a priority. Up to 40 requested missions wait in the queue.
+- **Dispatch**: priority, then age (30 min of waiting counts as one priority level, so nothing waits forever); the nearest available robot of a compatible type with battery above the low
   threshold (a charging robot is taken once above 50 %).
 - **Routing**: Dijkstra on the graph; closed aisles excluded, intersections held by a stopped robot penalised.
   Every leg is a VDA 5050 order (`M-<n>-<leg>`, nodes with even, edges with odd sequence ids; `pick` / `drop` /
@@ -163,7 +169,7 @@ park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot
   this shift, on-time %, average mission and queue time, queue length, battery average / minimum / health, traffic
   waits per hour, distance and energy this shift, chargers in use / faulted, robots by state and type, closed aisles.
   Shifts: 3 × 8 h from 06:00 plant time (UTC−5); counters reset at the shift change and are seeded as if the shift
-  had run when the simulator starts.
+  had run when the simulator starts. Robots, missions and counters are not saved: a restart begins a new run.
 
 Robot states (`information[infoType=robotState]`, the fleet KPI robots list and the dashboard):
 `IDLE, MOVING, WAITING, PICKING, DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT`.

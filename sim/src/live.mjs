@@ -14,8 +14,21 @@ import { IlpQueue, truthLine, commandLine } from './ilp.mjs';
 import { iso } from './util.mjs';
 import { applyDdl } from './backfill.mjs';
 
+const MAX_JOBS = 20;   /* finished backfill jobs kept for GET /backfill/:jobId */
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const httpError = (status, msg) => Object.assign(new Error(msg), { status });
+
+/* the tunables given in a request body as numbers, clamped to their range; absent or null = not given, not a number = 400 */
+const TUNABLES = [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5]];
+function tunablesOf(body) {
+  const tun = {};
+  for (const [k, min, max] of TUNABLES) {
+    if (body[k] === undefined || body[k] === null) { continue; }
+    if (body[k] === '' || !Number.isFinite(Number(body[k]))) { throw httpError(400, k + ' must be a number from ' + min + ' to ' + max); }
+    tun[k] = clamp(Number(body[k]), min, max);
+  }
+  return tun;
+}
 
 export class LiveSim {
   constructor({ plantRoot, stateFile, opcua = null, qdbHttp = null, defaults = {}, autoMes = false, log = console.log, tickMs = 50 }) {
@@ -40,6 +53,7 @@ export class LiveSim {
     this.ddlRetryMs = 5000;
     this.ddlTimer = null;
     this.jobs = new Map();
+    this.worker = null;              /* the running backfill */
     this.lastPersist = 0;
     this.timer = null;
     this.tickCpuMs = 0; this.tickWallStart = Date.now();
@@ -85,8 +99,9 @@ export class LiveSim {
     }
     this.lagMs = Math.max(0, target - e.now);
     if (this.lagMs > 60000 * Math.max(1, this.tun.timeFactor)) {
-      /* hopelessly behind (host suspended): skip ahead rather than replay hours */
-      this.log('[sim] engine ' + Math.round(this.lagMs / 1000) + ' sim-s behind; re-anchoring the clock');
+      /* hopelessly behind (host suspended): skip ahead to the wall clock rather than replay hours */
+      e.skipTo(Date.now());
+      this.log('[sim] engine was ' + Math.round(this.lagMs / 1000) + ' sim-s behind (computer asleep or overloaded); continuing at ' + iso(e.now));
       this.reanchor(e.now);
       this.lagMs = 0;
     }
@@ -119,12 +134,7 @@ export class LiveSim {
     const seed = body.seed ?? Math.floor(Math.random() * 1e9);
     const loaded = loadPlant(this.root, String(body.type), size);
     /* everything is checked before anything changes */
-    const tun = {};
-    for (const [k, min, max] of [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5]]) {
-      if (body[k] === undefined || body[k] === null) { continue; }
-      if (body[k] === '' || !Number.isFinite(Number(body[k]))) { throw httpError(400, k + ' must be a number from ' + min + ' to ' + max); }
-      tun[k] = clamp(Number(body[k]), min, max);
-    }
+    const tun = tunablesOf(body);
     const modes = {};
     for (const [code, mode] of Object.entries(body.modes || {})) {
       if (!loaded.plant.machines.some(m => m.code === code)) { throw httpError(400, 'modes: unknown machine ' + code); }
@@ -181,11 +191,10 @@ export class LiveSim {
   /* ── tunables ── */
   params() { return { ...this.tun }; }
   setParams(p = {}) {
+    const tun = tunablesOf(p);   /* before anything changes */
     const now = this.simNow();
-    if (p.timeFactor !== undefined) { this.tun.timeFactor = clamp(Number(p.timeFactor) || 0.1, 0.1, 600); }
+    Object.assign(this.tun, tun);
     if (p.paused !== undefined) { this.tun.paused = !!p.paused; }
-    if (p.faultRate !== undefined) { this.tun.faultRate = clamp(Number(p.faultRate) || 0, 0, 5); }
-    if (p.noise !== undefined) { this.tun.noise = clamp(Number(p.noise) || 0, 0, 5); }
     this.reanchor(now);
     if (this.engine) { this.engine.tun.faultRate = this.tun.faultRate; this.engine.tun.noise = this.tun.noise; }
     this.persist();
@@ -294,6 +303,8 @@ export class LiveSim {
     const from = body.from ? Date.parse(body.from) : to - days * 86400000;
     if (!Number.isFinite(from) || !Number.isFinite(to) || !(to > from)) { throw httpError(400, 'need from < to (ISO times) or days > 0'); }
     if (to - from > 400 * 86400000) { throw httpError(400, 'backfill window over 400 days'); }
+    /* keep the last finished jobs only (Map order: oldest first) */
+    for (const id of [...this.jobs.keys()].slice(0, -MAX_JOBS)) { this.jobs.delete(id); }
     const jobId = randomUUID();
     const job = { jobId, status: 'running', simFrom: iso(from), simTo: iso(to), simCursor: iso(from), progress: 0, rows: {}, rowsPerSec: 0, startedAt: iso(Date.now()) };
     this.jobs.set(jobId, job);
@@ -304,9 +315,10 @@ export class LiveSim {
         from, to, truth: body.truth !== false, chunkHours: body.chunkHours ?? 6, qdb: this.qdbHttp, scenarios: Array.isArray(body.scenarios) ? body.scenarios : []
       }
     });
+    this.worker = w;
     w.on('message', msg => { Object.assign(job, msg.status, { jobId }); if (msg.type === 'done') { job.finishedAt = iso(Date.now()); this.log('[backfill] ' + jobId + ' ' + job.status + ': ' + JSON.stringify(job.rows) + ' at ' + job.rowsPerSec + ' rows/s, ' + job.simDaysPerWallMin + ' sim-days/min' + (job.error ? ' error ' + job.error : '')); } });
     w.on('error', err => { job.status = 'failed'; job.error = err.message; });
-    w.on('exit', code => { if (job.status === 'running') { job.status = 'failed'; job.error = 'worker exited ' + code; } });
+    w.on('exit', code => { this.worker = null; if (job.status === 'running') { job.status = 'failed'; job.error = 'worker exited ' + code; } });
     return { jobId };
   }
 
@@ -320,6 +332,7 @@ export class LiveSim {
     if (this.timer) { clearInterval(this.timer); }
     if (this.ddlTimer) { clearTimeout(this.ddlTimer); }
     this.persist(true);
+    if (this.worker) { await this.worker.terminate(); }
     await this.ilp.flush();
     this.ilp.close();
   }

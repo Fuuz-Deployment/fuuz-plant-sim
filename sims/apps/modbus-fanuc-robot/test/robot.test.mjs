@@ -1,6 +1,7 @@
 /* Robot behavior seen over Modbus: UOP handshake, PNS, the cycle, alarms in ALM[], RESET, limits, faults. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { startApp, sleep, until, pulse, f32lowFirst, str } from './lib.mjs';
 
 /* addresses (0-based wire) */
@@ -201,4 +202,68 @@ test('preset defaults (auto-run) keep cycling with no tick errors across many cy
     const errors = app.sim.log.since(0).filter(e => e.dir === 'error' && /tick failed/.test(e.summary));
     assert.equal(errors.length, 0, errors[0]?.summary);
   } finally { await app.stop(); }
+});
+
+test('inputs written together count together: PNS bits with the strobe, *IMSTP with RESET', async () => {
+  const app = await startApp({ autoRun: false });
+  const c = await app.client();
+  try {
+    await sleep(150);
+    await c.writeCoils(F(9), [true, true, false, false, false, false, false, false, true]);
+    await sleep(60);
+    assert.equal((await c.readInputRegisters(1000, 1)).data[0], 3, 'GO[1] = PNS 3 from the same write as the strobe');
+    await c.writeCoil(F(1), false);
+    await sleep(80);
+    assert.equal(await uo(c, 6), true, 'SRVO-037');
+    await c.writeCoils(F(1), [true, true, true, false, true]);
+    await sleep(80);
+    assert.equal(await uo(c, 6), false, '*IMSTP and RESET raised in one write clear it');
+  } finally { await app.stop(); }
+});
+
+test('Running from the UI needs CMDENBL; GO[2] is the top active alarm and a warning does not replace it', async () => {
+  const app = await startApp({ autoRun: false });
+  const c = await app.client();
+  const go2 = async () => (await c.readInputRegisters(1001, 1)).data[0];
+  try {
+    await sleep(150);
+    app.sim.raiseAlarm('SRVO_050');
+    assert.equal(await go2(), 11050);
+    app.sim.model.set('Running');
+    assert.notEqual(await prgStatus(c), 2, 'a faulted robot does not start');
+    app.sim.raiseAlarm('PRIO_490');
+    assert.notEqual(await go2(), 13490, 'WARN is not an active alarm');
+    app.sim.clearAlarm('INTP_105');
+    assert.equal(await go2(), 11050);
+    await pulse(c, F(5));
+    assert.equal(await go2(), 0);
+  } finally { await app.stop(); }
+});
+
+test('the cycle counters restart together before R[1] passes INT16', async () => {
+  const app = await startApp({ autoRun: true });
+  try {
+    await until(() => app.sim.model.sequence);
+    const r = [...app.sim.get('R').value];
+    r[0] = 32767; r[2] = 32000; r[3] = 767;
+    app.sim.write('R', r, 'model');
+    app.sim.model._cycleDone();
+    const after = app.sim.get('R').value;
+    assert.equal(after[0], 1);
+    assert.equal(after[2] + after[3], 1);
+  } finally { await app.stop(); }
+});
+
+test('power on while another program holds the port: logged and tried again, then it listens', async () => {
+  const app = await startApp();
+  const { port } = app.server;
+  const squatter = net.createServer();
+  try {
+    const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, '127.0.0.1', () => r(true)); }));
+    app.sim.clearFault(f.id);
+    await until(() => app.sim.log.entries.some(e => /cannot listen on .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(() => new Promise(r => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.once('error', () => r(false)); }));
+  } finally { squatter.close(); await app.stop(); }
 });

@@ -21,6 +21,8 @@ import { SplitPane } from './kit/components/Panels';
 import { url } from './lib/live.js';
 import { Icon } from './kit/components/icons';
 
+export { fmtValue, parseLoose } from './lib/format.js';
+
 /*
  * The simulator's building blocks: the shared-ui kit (./kit, vendored from D:\dev\shared-ui) plus thin
  * wrappers that keep the page code short. Colors come from the kit's --mes-* tokens, so light and dark
@@ -212,32 +214,9 @@ export function Severity({ value }) {
   return <span title={'Severity ' + v}><Pill tone={tone} variant={b === 4 ? 'solid' : 'soft'} size="sm">{label}</Pill></span>;
 }
 
-export const fmtValue = (v, t) => {
-  if (v === null || v === undefined) { return '—'; }
-  if (Array.isArray(v)) { return '[' + v.slice(0, 8).map(x => fmtValue(x, t)).join(', ') + (v.length > 8 ? ', …' : '') + ']'; }
-  if (typeof v === 'number') {
-    if (t?.decimals !== undefined) { return v.toFixed(t.decimals); }
-    return Number.isInteger(v) ? String(v) : v.toPrecision(6).replace(/\.?0+$/, '');
-  }
-  if (typeof v === 'boolean') { return v ? 'true' : 'false'; }
-  if (typeof v === 'object') { return JSON.stringify(v); }
-  return String(v);
-};
-
 export const fmtTime = ms => (ms ? new Date(ms).toLocaleTimeString([], { hour12: false }) : '—');
 export const fmtAgo = ms => { if (!ms) { return '—'; } const s = Math.max(0, (Date.now() - ms) / 1000); return s < 60 ? Math.round(s) + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; };
 export const fmtDuration = s => { s = Math.max(0, +s || 0); if (s < 60) { return s.toFixed(0) + ' s'; } if (s < 3600) { return (s / 60).toFixed(1) + ' min'; } if (s < 86400) { return (s / 3600).toFixed(1) + ' h'; } return (s / 86400).toFixed(1) + ' d'; };
-
-/* Parse a text input into a number / bool / JSON where it looks like one. */
-export function parseLoose(s) {
-  if (typeof s !== 'string') { return s; }
-  const t = s.trim();
-  if (t === '') { return undefined; }
-  if (/^-?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(t)) { return +t; }
-  if (t === 'true' || t === 'false') { return t === 'true'; }
-  if (/^[[{"]/.test(t)) { try { return JSON.parse(t); } catch { return s; } }
-  return s;
-}
 
 export function download(href) { const a = document.createElement('a'); a.href = url(href); a.download = ''; document.body.appendChild(a); a.click(); a.remove(); }
 

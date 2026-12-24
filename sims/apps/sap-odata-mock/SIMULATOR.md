@@ -55,19 +55,29 @@ shows `dataMadeOn` and `agedDays`.
 - **CSRF**: send `x-csrf-token: Fetch` on a GET (the service root is the usual one) and the token comes back in
   the same header, with a session cookie. Every POST, PUT, PATCH, MERGE or DELETE needs that token; without it,
   `403` with `x-csrf-token: Required` and `CSRF token validation failed`. A token belongs to the user who fetched it.
-- **Authorization**: `RFC_READ` gets `403` with an SAP error body on any change.
+  The simulator keeps the newest 1000 tokens.
+- **Authorization**: `RFC_READ` gets `403` with an SAP error body on any change. `StockSet` is read-only for
+  everyone: `405`.
 - **OData V2 JSON**: the `d` / `d.results` envelope, `__metadata`, `__count`, dates as `/Date(ms)/`, decimals as
   strings. Query options: `$filter`, `$select`, `$expand`, `$orderby`, `$top`, `$skip`, `$inlinecount`,
   `$count`, `$format=json`.
-- **`$batch`** (multipart/mixed), answered `202 Accepted`.
+- **`$batch`** (multipart/mixed), answered `202 Accepted`. If one operation in it is not allowed, or names an
+  unknown entity set, the whole batch is refused and nothing in it runs.
 - **Errors** in SAP's shape: `{ error: { code, message: { lang, value }, innererror: { … errordetails } } }`, for
-  example `/IWFND/MED/170` for an unknown service.
+  example `/IWFND/MED/170` for an unknown service: `400` for a query or body that cannot be read, `404` for an
+  unknown entity set or key, `412` for an ETag that no longer matches.
 
 ## Not like a real system
 
 - **No business logic.** A confirmation is stored, but it does not change the operation's confirmed yield or
   the order's status. The sap-ecc simulator is where BAPIs, LUWs and locks behave like ECC. This app is about the
   OData protocol.
+- **The CSRF token alone is checked**, not its session cookie. The sap-s4hana simulator checks both.
+- **Limits of the mock server**: a `$filter` on a property that does not exist finds nothing (a Gateway answers 400);
+  an unknown navigation property is ignored; a `DELETE` of a missing key answers 204; reading a key of an entity set
+  without any entries (`ConfirmationSet` at the start) returns an initial entry; `If-Match` needs the entry's ETag, `*`
+  is not accepted; a failed `If-Match` inside a change set fails the whole `$batch` with 500, and other errors in a
+  batch part carry plain text; a JSON body in a batch part must be on one line.
 - **Changes live in memory** and are gone when the simulator restarts.
 - **ETags** come back as `@odata.etag` in each entry. SAP Gateway V2 puts them in `__metadata.etag`. This is the
   mock server's format.
@@ -78,15 +88,16 @@ shows `dataMadeOn` and `agedDays`.
 
 | Variable | Default | |
 |---|---|---|
-| `SAP_ODATA_PORT` | `8122` | host port |
-| `SAP_ODATA_CLIENT` / `SAP_ODATA_SID` | `100` / `EC1` | client and system id |
-| `SAP_ODATA_USERS` | `RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read` | `USER:password:full\|read`, comma separated |
-| `SAP_ODATA_PASSWORD` | | replaces every user's password |
-| `SAP_ODATA_LOG_REQUESTS` | `0` | `1` logs each request |
+| `PORT` | `8000` (the fuuz-sim app sets `8122`) | port |
+| `HOST` | `0.0.0.0` | address to listen on |
+| `SAP_CLIENT` / `SAP_SID` | `100` / `EC1` | client and system id |
+| `ODATA_USERS` | `RFC_FUUZ:Fuuz-Sim-1:full,RFC_READ:Fuuz-Sim-1:read` | `USER:password:full\|read`, comma separated |
+| `ODATA_PASSWORD` | | replaces every user's password |
+| `LOG_REQUESTS` | `0` | `1` logs each request |
 
 ## Tests
 
-`npm test` (in this folder, after `npm ci`) checks logon, metadata, queries, CSRF, the read-only user and `$batch`
+`npm test` (in this folder, after `npm ci`) checks logon, metadata, queries, CSRF, the read-only user, `$batch` and errors
 against the server in-process. The tests make the data first if `data/` is missing.
 
 ## Licenses

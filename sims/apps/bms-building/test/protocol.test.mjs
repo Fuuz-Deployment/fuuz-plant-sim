@@ -137,3 +137,36 @@ test('device faults: protocol error → exception 04 and BadCommunicationError, 
     assert.ok((await c2.readInputRegisters(0, 1)).data.length === 1, 'answers after power on');
   } finally { await ua.close(); await app.stop(); }
 });
+
+test('power on while another program holds the port: logged and tried again, then it listens', async () => {
+  const app = await startApp({ opcua: false });
+  const { port } = app.modbus;
+  const squatter = net.createServer();
+  try {
+    const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, '127.0.0.1', () => r(true)); }));
+    app.sim.clearFault(f.id);
+    await until(() => app.sim.log.entries.some(e => /cannot listen on .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(() => new Promise(r => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.once('error', () => r(false)); }));
+  } finally { squatter.close(); await app.stop(); }
+});
+
+test('OPC UA port already in use: the first start fails; after power on it is tried again until it is free', async () => {
+  const app = await startApp();
+  const port = Number(new URL(app.opcuaUrl.replace('opc.tcp', 'http')).port);
+  const second = new app.opcua.constructor(app.sim, { port, pkiDir: app.opcua.pkiDir });
+  const squatter = net.createServer();
+  try {
+    await assert.rejects(second.start(), /EADDRINUSE/);
+    await second.close();
+    const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await until(() => !app.opcua.running);
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, () => r(true)); }));
+    app.sim.clearFault(f.id);
+    await until(() => app.sim.log.entries.some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary)));
+    assert.equal(app.opcua.running, false);
+    await new Promise(r => squatter.close(r));
+    await until(() => app.opcua.running);
+  } finally { squatter.close(); await app.stop(); }
+});

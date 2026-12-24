@@ -16,7 +16,7 @@ const COIL = {
   package: 'simsCoilLine', module: 'simsCoilLine', screenId: 'plantSimCoilLineDashboard', menuIcon: 'industry', device: 'simsCoilLine', gateway: G,
   driverType: 'opcua', driver: 'opcuaClient', subType: 'nodeValues',
   screen: 'Plant Sim Coil Line Dashboard', route: 'Coil Line Dashboard', icon: 'opcua',
-  title: 'Coil Processing · ACME Detroit', subtitle: 'Two roll formers, a cut-to-length line and a slitter on one OPC UA server (opc.tcp :4850, ISA-95 node ids in ns=1)',
+  title: 'Coil Processing · ACME Detroit', subtitle: 'Two roll formers, a cut-to-length line and a slitter on one OPC UA server (opc.tcp :4862, ISA-95 node ids in ns=1)',
   chips: ['OPC UA', 'opcuaClient', 'ISA-95 address space', '24 nodes'],
   subs: {
     ...Object.fromEntries(MACHINES.flatMap(([m, label, max]) => [

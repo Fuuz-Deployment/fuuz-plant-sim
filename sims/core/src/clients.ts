@@ -47,7 +47,8 @@ export interface ClientRecord {
   errors: number;
   lastError: { at: number; message: string } | null;
   lastRequestAt: number | null;
-  _win: number[];
+  /* requests of the last 10 s, counted per 100 ms */
+  _win: Array<{ at: number; n: number }>;
 }
 /* a client as the API and the UI show it */
 export type ClientView = Omit<ClientRecord, '_win'> & { ratePerS: number };
@@ -86,7 +87,11 @@ export class Clients {
     });
     return {
       id,
-      request(n = 1) { const t = Date.now(); rec.requests += n; rec.lastRequestAt = t; rec._win.push(t); if (rec._win.length > 2000) { rec._win.splice(0, 1000); } },
+      request(n = 1) {
+        const t = Date.now(), at = Math.floor(t / 100), last = rec._win.at(-1);
+        rec.requests += n; rec.lastRequestAt = t;
+        if (last?.at === at) { last.n += n; } else { rec._win.push({ at, n }); if (rec._win.length > 100) { rec._win.shift(); } }
+      },
       error(msg) { rec.errors++; rec.lastError = { at: Date.now(), message: String(msg) }; self.emit('client', { op: 'updated', client: self.view(rec) }); },
       update(patch = {}) { if (patch.info) { rec.info = { ...rec.info, ...patch.info }; } self.emit('client', { op: 'updated', client: self.view(rec) }); },
       close() { if (self.map.delete(id)) { self.emit('client', { op: 'disconnected', client: self.view(rec) }); } }
@@ -94,8 +99,8 @@ export class Clients {
   }
 
   view(rec: ClientRecord): ClientView {
-    const cut = Date.now() - 10000;
-    const recent = rec._win.filter(t => t >= cut).length;
+    const cut = Math.floor(Date.now() / 100) - 100;
+    const recent = rec._win.reduce((sum, w) => (w.at > cut ? sum + w.n : sum), 0);
     const { _win, ...rest } = rec;
     return { ...rest, ratePerS: recent / 10 };
   }
@@ -124,7 +129,7 @@ export class ProtocolLog {
   constructor(emit: Emit, size = 1000) { this.entries = []; this.size = size; this.seq = 0; this.emit = emit; this.on = true; }
   add({ dir = 'info', client = null, summary, detail = null }: LogInput): void {
     if (!this.on) { return; }
-    const e: LogEntry = { seq: ++this.seq, at: Date.now(), dir, client, summary: String(summary), detail: detail === null ? null : String(detail).slice(0, 4000) };
+    const e: LogEntry = { seq: ++this.seq, at: Date.now(), dir, client, summary: String(summary).slice(0, 4000), detail: detail === null ? null : String(detail).slice(0, 4000) };
     this.entries.push(e);
     if (this.entries.length > this.size) { this.entries.splice(0, this.entries.length - this.size); }
     this.emit('log', e);

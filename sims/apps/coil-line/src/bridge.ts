@@ -257,6 +257,7 @@ export class PlantBridge extends EventEmitter {
     const i = this.engineIndex(id);
     if (!e || i < 0) { return this._plainWrite(id, value); }
     const tag = e.tags[i]!;
+    if (!this.sim!.tag(id)?.writable) { return { ok: false, status: 'BadNotWritable' }; }   /* before the engine acts on it */
     let r: WriteStatus;
     if (tag.signal === 'PLC/Cmd/MesWatchdog') {
       if (typeof value !== 'number') { return { ok: false, status: 'BadTypeMismatch' }; }
@@ -265,12 +266,13 @@ export class PlantBridge extends EventEmitter {
     } else if (tag.signal === 'PLC/Cmd/Request') {
       if (uaType !== 'String') { return { ok: false, status: 'BadTypeMismatch' }; }
       const x = e.writeRequestByPath(tag.path, value);
+      if (x.ignored) { this.sim!.log.add({ dir: 'info', summary: `${tag.path}: ignored, ${x.message}` }); }
       r = x.error ? { ok: false, status: 'BadInvalidArgument', error: x.error } : { ok: true, status: 'Good' };
     } else {
       return this._plainWrite(id, value);
     }
     /* record the write in the core (client log, value) with the engine's view of the tag */
-    try { this.sim!.write(id, tag.signal === 'PLC/Cmd/Request' ? e.val[i] : value, 'client'); } catch { /* not writable in the core */ }
+    if (r.ok) { r = this._plainWrite(id, tag.signal === 'PLC/Cmd/Request' ? e.val[i] : value); }
     this.publish(false);
     return r;
   }
@@ -292,7 +294,7 @@ export class PlantBridge extends EventEmitter {
       const tag = e.tags[i]!;
       if (tag.signal === 'PLC/Cmd/Request') {
         const r = e.writeRequestByPath(tag.path, String(w.value));
-        this.sim!.log.add({ dir: r.error ? 'error' : 'in', summary: `${w.source} write ${tag.path}: ${r.error || 'accepted'}` });
+        this.sim!.log.add({ dir: r.error ? 'error' : 'in', summary: `${w.source} write ${tag.path}: ${r.error || (r.ignored ? 'ignored, ' + r.message : 'accepted')}` });
         any = true;
       } else if (tag.signal === 'PLC/Cmd/MesWatchdog') {
         e.writeWatchdogByPath(tag.path, Number(w.value));

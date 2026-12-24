@@ -12,6 +12,7 @@
  *     <fleetTopic>/status     retained   {"value":"online"|"offline", …}
  *     <fleetTopic>/kpi        retained   fleet KPIs, robots summary, chargers, closed aisles   every fleetIntervalMs
  *     <fleetTopic>/missions   retained   queue, active and recent missions                    every fleetIntervalMs and on change
+ *     <fleetTopic>/missions/steps   QoS 1, not retained: each phase of a requested mission, for Fuuz to acknowledge (transactions.ts)
  *     <fleetTopic>/events     not retained, one message per fleet event (mission done, fault, aisle closed …)
  *
  * Device faults (sim.link()) act on every session through Conn (@fuuz-sims/mqtt-factory, src/server/conn.ts):
@@ -26,10 +27,11 @@ import type { AddressInfo } from 'node:net';
 import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
 import { Conn, sleep } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { ConnHost, ConnSettings } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
-import type { FleetRuntime, MissionRequestResult, Robot } from '../fleet.ts';
+import type { FleetRuntime, InstantState, Mission, MissionRequestResult, Robot } from '../fleet.ts';
 import { ROBOTS, SITE, TYPES } from '../site.ts';
 import { VDA_VERSION, stateBody, visualizationBody, factsheetBody } from '../vda.ts';
-import { addressErrors, decodeEnv, json, settingsErrors, vdaInstantActions, vdaOrder } from './schemas.ts';
+import { addressErrors, decodeEnv, json, missionAck, settingsErrors, vdaInstantActions, vdaOrder } from './schemas.ts';
+import { Transactions } from './transactions.ts';
 
 /* the settings with their defaults; the values are as validateSettings let them through (numbers may be numeric strings) */
 export interface FleetSettings {
@@ -63,8 +65,12 @@ class AgvSession {
   headers: Record<VdaTopic, number>;
   lastState: number; lastViz: number; dirty: boolean;
   conn: Conn;
+  /* its topics while this session lives: after a settings change the old ones still get their OFFLINE */
+  readonly topic: string;
   constructor(pub: FleetPublisher, robot: { serial: string }) {
     this.p = pub; this.serial = robot.serial;
+    const s = pub.settings();
+    this.topic = `${s.interfaceName}/${s.majorVersion}/${this.manufacturer()}/${this.serial}`;
     this.headers = { state: 0, visualization: 0, connection: 0, factsheet: 0 };
     this.lastState = 0; this.lastViz = 0; this.dirty = true;
     this.conn = new Conn(pub.host, {
@@ -78,7 +84,7 @@ class AgvSession {
   }
   robot(): Robot | undefined { return this.p.fleet.robots.find(r => r.serial === this.serial); }
   manufacturer(): string { return TYPES[ROBOTS.find(r => r.serial === this.serial)!.type].manufacturer; }
-  base(): string { const s = this.p.settings(); return `${s.interfaceName}/${s.majorVersion}/${this.manufacturer()}/${this.serial}`; }
+  base(): string { return this.topic; }
   header(topic: VdaTopic, bump = true, body: object = {}) {
     const id = bump ? this.headers[topic]++ : this.headers[topic];
     return { headerId: id, timestamp: new Date().toISOString(), version: VDA_VERSION, manufacturer: this.manufacturer(), serialNumber: this.serial, ...body };
@@ -113,7 +119,12 @@ class AgvSession {
   _onMessage(topic: string, payload: Buffer): void {
     const kind = topic.split('/').pop();
     const parsed = json(payload.toString('utf8'));
-    if (!parsed.ok) { this.conn.log('error', `VDA 5050: invalid JSON on ${topic}`); return; }
+    if (!parsed.ok) {
+      this.conn.log('error', `VDA 5050: invalid JSON on ${topic}`);
+      const to = this.robot();
+      if (kind === 'order' && to) { this.p.fleet.rejectOrder(to, '', 'invalid JSON'); void this.publishState(); }
+      return;
+    }
     const msg = parsed.value;
     const orderId = msg && typeof msg === 'object' ? (msg as { orderId?: unknown }).orderId : undefined;
     this.conn.log('in', `VDA 5050 ${kind} ${this.serial}${orderId ? ' ' + String(orderId) : ''}`);
@@ -127,22 +138,26 @@ class AgvSession {
       const actions = vdaInstantActions(msg);
       if (!actions.ok) { this.conn.log('error', `VDA 5050: ${actions.error} on ${topic}`); return; }
       for (const a of actions.value) {
+        const st: InstantState = { actionId: String(a.actionId || ''), actionType: String(a.actionType || ''), actionStatus: 'FINISHED' };
         let status = 'FINISHED', result = '';
         switch (a.actionType) {
           case 'startPause': r.paused = true; break;
           case 'stopPause': r.paused = false; break;
-          case 'cancelOrder': f.cancelOrder(r); break;
+          case 'cancelOrder':
+            if (f.cancelOrder(r, st)) { status = st.actionStatus; } else { status = 'FAILED'; result = 'no order to cancel'; f.rejectOrder(r, '', result, 'noOrderToCancel'); }
+            break;
           case 'initPosition': if (r.lost) { f.relocalize(r, 'initPosition instant action'); } else { result = 'position already initialized'; } break;
           case 'factsheetRequest': void this.publishFactsheet(); break;
           case 'stateRequest': break;
           case 'startCharging': {
             const ch = f.freeSpot(r, 'charger');
-            if (ch && !r.mission) { f.setTask(r, { kind: 'charge', dest: ch, action: 'startCharging' }); } else { status = 'FAILED'; result = r.mission ? 'busy with a mission' : 'no free charger'; }
+            const busy = r.mission ? 'busy with a mission' : r.task?.kind === 'order' ? 'busy with an order' : '';
+            if (ch && !busy) { f.setTask(r, { kind: 'charge', dest: ch, action: 'startCharging' }); } else { status = 'FAILED'; result = busy || 'no free charger'; }
             break;
           }
           default: status = 'FAILED'; result = 'actionType not supported';
         }
-        r.instant.unshift({ actionId: String(a.actionId || ''), actionType: String(a.actionType || ''), actionStatus: status, resultDescription: result || undefined });
+        r.instant.unshift(Object.assign(st, { actionStatus: status, resultDescription: result || undefined }));
         r.instant.length = Math.min(r.instant.length, 5);
       }
     }
@@ -168,6 +183,7 @@ export class FleetPublisher {
   http: http.Server | null;
   handlers: Array<[string, (e: never) => void]>;
   off: () => boolean;
+  transactions = new Transactions();
   /* what every Conn reads: the simulator, the MQTT settings and the broker URL */
   readonly host: ConnHost;
 
@@ -193,7 +209,7 @@ export class FleetPublisher {
     for (const [ev, fn] of this.handlers) { sim.on(ev, fn as (...a: unknown[]) => void); }
     this.off = fleet.on((kind, p) => {
       if (kind === 'robot') { const a = this.agvs.get(p.serial); if (a) { a.dirty = true; } this.missionsDirty = true; }
-      else if (kind === 'mission') { this.missionsDirty = true; }
+      else if (kind === 'mission') { this.missionsDirty = true; if ('pinned' in p) { this.publishStep(p); } }
       else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('events', p, false)); }
     });
   }
@@ -207,10 +223,13 @@ export class FleetPublisher {
   clientId(kind: string, ...parts: string[]): string { return [this.settings().clientIdPrefix, kind, ...parts].join('-').replace(/[^A-Za-z0-9_-]+/g, '-').slice(0, 120); }
   conns(): Conn[] { return [...[...this.agvs.values()].map(a => a.conn), ...(this.fleetConn ? [this.fleetConn] : [])]; }
   serial(fn: () => unknown): Promise<unknown> { this.busy = this.busy.then(fn).catch((e: Error) => this.sim.log.add({ dir: 'error', summary: 'fleet publisher: ' + e.message })); return this.busy; }
-  fleetTopic(): string { return this.settings().fleetTopic; }
+  /* the topic of the running session, as AgvSession.topic */
+  topic = '';
+  fleetTopic(): string { return this.topic || this.settings().fleetTopic; }
   status(v: string): string { return JSON.stringify({ value: v, timestamp: Date.now(), site: SITE.name, robots: ROBOTS.length }); }
 
   build(): void {
+    this.topic = this.settings().fleetTopic;
     for (const r of ROBOTS) { const a = new AgvSession(this, r); this.agvs.set(r.serial, a); a.start(); }
     this.fleetConn = new Conn(this.host, {
       kind: 'Fleet manager',
@@ -233,22 +252,30 @@ export class FleetPublisher {
   }
   async rebuild(why: string): Promise<void> { this.sim.log.add({ dir: 'info', summary: 'reconnecting every session: ' + why }); await this.stopAll(); this.build(); }
 
+  /* the clock of a step starts when it is due: a publisher that is behind counts */
+  publishStep(m: Mission): void {
+    const s = this.transactions.step(m);
+    this.serial(async () => { if (await this.fleetPub('missions/steps', { missionId: s.missionId, requestId: s.requestId, seq: s.seq, phase: s.phase, robot: s.robot, sentAt: s.sentAt }, false, 1)) { this.transactions.delivered(s.missionId, s.seq); } });
+  }
+
   /* <fleetTopic>/missions/request {type, from, to, robot, priority, load, requestId} → <fleetTopic>/missions/reply */
   _onRequest(_topic: string, payload: Buffer): void {
+    const since = this.transactions.now();
     const parsed = json(payload.toString('utf8'));
     const req = parsed.ok ? parsed.value : null;
     const res: MissionRequestResult = req && typeof req === 'object' ? this.fleet.requestMission(req, 'MQTT') : { accepted: false, reason: 'invalid JSON', requestId: null };
+    if (res.accepted) { this.transactions.answered(res.missionId, since); }
     this.fleetConn?.log('in', `mission request over MQTT: ${res.accepted ? 'accepted ' + res.missionId : 'rejected: ' + res.reason}`);
     this.missionsDirty = true;
     this.serial(() => this.fleetPub('missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
   }
 
-  async fleetPub(sub: string, body: unknown, retain: boolean): Promise<boolean> {
+  async fleetPub(sub: string, body: unknown, retain: boolean, qos: 0 | 1 = 0): Promise<boolean> {
     const c = this.fleetConn;
     if (!c?.connected) { return false; }
     const l = this.sim.link();
     if (l.latencyMs) { await sleep(l.latencyMs); }
-    return c.publish(`${this.fleetTopic()}/${sub}`, JSON.stringify(body), { qos: 0, retain });
+    return c.publish(`${this.fleetTopic()}/${sub}`, JSON.stringify(body), { qos, retain });
   }
   async publishFleet(): Promise<void> {
     const k = { ...this.fleet.kpi(), robotsOnline: [...this.agvs.values()].filter(a => a.conn.connected).length };
@@ -310,52 +337,61 @@ export class FleetPublisher {
       let u: URL;   /* a malformed request line answers 400 and must not end the process */
       try { u = new URL(String(req.url), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }
       const p = u.pathname.replace(/\/+$/, '');
+      const method = req.method === 'HEAD' ? 'GET' : req.method;   /* Node leaves the body of a HEAD answer out */
+      let id = '';
+      try { id = decodeURIComponent(p.split('/').pop()!); } catch { send(res, 400, { error: 'malformed URL' }); return; }
       if (this.sim.log.on) { this.sim.log.add({ dir: 'in', summary: `REST ${req.method} ${p}` }); }
       const l = this.sim.link();
       if (!l.powered || !l.up || !l.accept) { req.socket.destroy(); return; }
       try {
         if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,DELETE' }); res.end(); return; }
         /* the root and /api/v1 answer like /status: an HTTP client's connection check (Fuuz HTTPClient) requests the base URL */
-        if ((req.method === 'GET' || req.method === 'HEAD') && (p === '' || p === '/api/v1' || p === '/api/v1/status')) { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
-        if (req.method === 'GET' && p === '/api/v1/kpi') { return send(res, 200, f.kpi()); }
-        if (req.method === 'GET' && p === '/api/v1/robots') { return send(res, 200, f.robots.map(robotView)); }
-        if (req.method === 'GET' && p.startsWith('/api/v1/robots/')) { const r = f.robots.find(x => x.serial === decodeURIComponent(p.split('/').pop()!)); return r ? send(res, 200, robotView(r)) : send(res, 404, { error: 'no such robot' }); }
-        if (req.method === 'GET' && p === '/api/v1/missions') { return send(res, 200, f.missions()); }
-        if (req.method === 'GET' && p === '/api/v1/map') { return send(res, 200, { ...SITE, blocked: [...f.blocked.keys()] }); }
-        if (req.method === 'GET' && p === '/api/v1/events') { return send(res, 200, f.events.slice(-50).reverse()); }
-        if (req.method === 'GET' && p === '/api/v1/mission-options') { return send(res, 200, f.requestOptions()); }
-        if (req.method === 'GET' && p.startsWith('/api/v1/missions/')) {
-          const id = decodeURIComponent(p.split('/').pop()!);
+        if (method === 'GET' && (p === '' || p === '/api/v1' || p === '/api/v1/status')) { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
+        if (method === 'GET' && p === '/api/v1/kpi') { return send(res, 200, f.kpi()); }
+        if (method === 'GET' && p === '/api/v1/robots') { return send(res, 200, f.robots.map(robotView)); }
+        if (method === 'GET' && p.startsWith('/api/v1/robots/')) { const r = f.robots.find(x => x.serial === id); return r ? send(res, 200, robotView(r)) : send(res, 404, { error: 'no such robot' }); }
+        if (method === 'GET' && p === '/api/v1/missions') { return send(res, 200, f.missions()); }
+        if (method === 'GET' && p === '/api/v1/mission-transactions') { return send(res, 200, this.transactions.view()); }
+        if (method === 'GET' && p === '/api/v1/map') { return send(res, 200, { ...SITE, blocked: [...f.blocked.keys()] }); }
+        if (method === 'GET' && p === '/api/v1/events') { return send(res, 200, f.events.slice(-50).reverse()); }
+        if (method === 'GET' && p === '/api/v1/mission-options') { return send(res, 200, f.requestOptions()); }
+        if (method === 'GET' && p.startsWith('/api/v1/missions/')) {
           const m = f.queue.find(x => x.id === id) || f.active.get(id);
           const d = m ? f.missionView(m) : f.done.find(x => x.id === id);
           return d ? send(res, 200, d) : send(res, 404, { error: 'no mission ' + id });
         }
         /* POST /api/v1/missions: 201 with the mission, or 400 with the reason. POST /api/v1/mission-requests: always 200
-           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure). */
-        if (req.method === 'POST' && (p === '/api/v1/missions' || p === '/api/v1/mission-requests')) {
+           with { accepted, missionId, mission } or { accepted: false, reason } (for clients that treat 4xx as a failure).
+           POST /api/v1/mission-acks: always 200 with { ok, roundTripMs } or { ok: false, reason }. */
+        if (req.method === 'POST' && ['/api/v1/missions', '/api/v1/mission-requests', '/api/v1/mission-acks'].includes(p)) {
+          const since = this.transactions.now();
           let b = '';
           req.on('data', (d: Buffer) => { b += d; if (b.length > 65536) { req.destroy(); } });
           req.on('end', () => {
             const parsed = json(b || '{}');
+            if (p.endsWith('acks')) {
+              const a = parsed.ok ? missionAck(parsed.value) : parsed;
+              return send(res, 200, a.ok ? this.transactions.ack(a.value) : { ok: false, reason: a.error });
+            }
             if (!parsed.ok) { return send(res, p.endsWith('requests') ? 200 : 400, { accepted: false, reason: 'invalid JSON', error: 'invalid JSON' }); }
             const body = parsed.value;
             const source = body && typeof body === 'object' ? (body as { source?: unknown }).source : undefined;
-            const r = f.requestMission(body && typeof body === 'object' ? body : {}, String(source || '').slice(0, 24) || 'REST');
+            let r: MissionRequestResult;
+            try { r = f.requestMission(body && typeof body === 'object' ? body : {}, String(source || '').slice(0, 24) || 'REST'); } catch (e) { return send(res, 500, { error: (e as Error).message }); }
             this.missionsDirty = true;
+            if (r.accepted) { this.transactions.answered(r.missionId, since); }
             if (p.endsWith('requests')) { return send(res, 200, r); }
             return r.accepted ? send(res, 201, r.mission) : send(res, 400, { error: r.reason });
           });
           return;
         }
         if (req.method === 'DELETE' && p.startsWith('/api/v1/missions/')) {
-          const id = decodeURIComponent(p.split('/').pop()!), i = f.queue.findIndex(m => m.id === id);
-          if (i < 0) { return send(res, 404, { error: 'no queued mission ' + id }); }
-          const m = f.queue.splice(i, 1)[0]!; m.state = 'CANCELLED'; f.setPhase(m, 'CANCELLED');
-          f.event('INFO', 'mission', `${m.id} canceled over REST`, null, m.id);
+          const m = f.cancelQueued(id, 'REST');
+          if (!m) { return send(res, 404, { error: 'no queued mission ' + id }); }
           this.missionsDirty = true;
           return send(res, 200, f.missionView(m));
         }
-        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
+        send(res, 404, { error: 'not found', endpoints: ['GET /api/v1/status', 'GET /api/v1/kpi', 'GET /api/v1/robots[/<serial>]', 'GET /api/v1/missions[/<id>]', 'GET /api/v1/mission-options', 'POST /api/v1/missions {type, from, to, robot, priority, load}', 'POST /api/v1/mission-requests', 'POST /api/v1/mission-acks {missionId, seq}', 'GET /api/v1/mission-transactions', 'DELETE /api/v1/missions/<id>', 'GET /api/v1/map', 'GET /api/v1/events'] });
       } catch (e) { send(res, 500, { error: (e as Error).message }); }
     });
     await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, this.restHost, resolve); });

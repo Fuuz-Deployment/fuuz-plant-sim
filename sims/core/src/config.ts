@@ -96,7 +96,10 @@ export type ValidateIdentity = (identity: Record<string, unknown>) => readonly s
 export type ValidateSettings = (settings: Settings, cfg: Partial<SimConfig>) => readonly string[] | null | undefined;
 export interface ConfigError { path: string; message: string }
 
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
+
 export function normalizeTag(t: TagInput): Tag {
+  if (!isObject(t)) { throw Object.assign(new Error('a tag must be an object'), { status: 400 }); }
   const tag: Tag = {
     id: t.id as string,                         /* validateTag refuses a missing id */
     name: (t.name ?? t.id) as string,
@@ -129,6 +132,8 @@ export function normalizeConfig(c: unknown): SimConfig {
   return cfg;
 }
 
+const isRate = (ms: unknown): boolean => +(ms as number) >= MIN_UPDATE_MS && +(ms as number) < Infinity;
+
 export interface TagContext {
   tagIds?: Set<string> | undefined;
   groups?: Set<unknown> | undefined;
@@ -147,9 +152,10 @@ export function validateTag(tag: unknown, ctx: TagContext = {}): string[] {
   if (!tag || typeof tag !== 'object') { return ['tag must be an object']; }
   const t = tag as Tag;
   if (!TAG_ID.test(t.id || '')) { errs.push('id must match ' + TAG_ID + ' (letters, digits, _; not starting with a digit)'); }
-  if (!DATA_TYPES[t.dataType]) { errs.push('unknown dataType ' + JSON.stringify(t.dataType)); }
+  if (!Object.hasOwn(DATA_TYPES, t.dataType)) { errs.push('unknown dataType ' + JSON.stringify(t.dataType)); }
   if (t.arrayLength !== undefined && !(Number.isInteger(+t.arrayLength) && +t.arrayLength > 0 && +t.arrayLength <= 10000)) { errs.push('arrayLength must be 1..10000'); }
-  if (t.updateMs !== undefined && !(+t.updateMs >= MIN_UPDATE_MS)) { errs.push('updateMs must be >= ' + MIN_UPDATE_MS); }
+  if (t.updateMs !== undefined && !isRate(t.updateMs)) { errs.push('updateMs must be >= ' + MIN_UPDATE_MS); }
+  if (t.decimals !== undefined && !(Number.isInteger(+t.decimals) && +t.decimals >= 0 && +t.decimals <= 10)) { errs.push('decimals must be a whole number from 0 to 10'); }
   if (t.group !== undefined && ctx.groups && !ctx.groups.has(t.group)) { errs.push('unknown group ' + t.group); }
   if (t.range && (+(t.range.max as number) < +(t.range.min as number))) { errs.push('range.max must be >= range.min'); }
   errs.push(...validateGenerator(t.generator, ctx.tagIds).map(e => 'generator: ' + e));
@@ -164,19 +170,21 @@ export interface ConfigRules { validateAddress?: ValidateAddress | undefined; va
 export function validateConfig(cfg: Partial<SimConfig>, { validateAddress, validateIdentity, validateSettings }: ConfigRules = {}): ConfigError[] {
   const errs: ConfigError[] = [];
   const add = (path: string, list: readonly string[]) => list.forEach(message => errs.push({ path, message }));
+  /* the entries of a list that are objects; anything else is reported */
+  const each = <T>(path: string, list: readonly T[] | undefined, fn: (x: T, i: number) => void) => (list || []).forEach((x, i) => { if (isObject(x)) { fn(x, i); } else { add(`${path}[${i}]`, ['must be an object']); } });
   const d: Partial<DeviceConfig> = cfg.device || {};
   if (!d.name || typeof d.name !== 'string') { add('device.name', ['name is required']); }
-  if (!(+(d.updateMs as number) >= MIN_UPDATE_MS)) { add('device.updateMs', ['updateMs must be >= ' + MIN_UPDATE_MS]); }
-  if (!(+(d.timeFactor as number) > 0)) { add('device.timeFactor', ['timeFactor must be > 0']); }
+  if (!isRate(d.updateMs)) { add('device.updateMs', ['updateMs must be >= ' + MIN_UPDATE_MS]); }
+  if (!(+(d.timeFactor as number) > 0 && +(d.timeFactor as number) < Infinity)) { add('device.timeFactor', ['timeFactor must be > 0']); }
   if (!['run', 'stop'].includes(d.run as string)) { add('device.run', ['run must be "run" or "stop"']); }
   if (validateIdentity) { add('device.identity', validateIdentity(d.identity || {}) || []); }
   if (validateSettings) { add('settings', validateSettings(cfg.settings || {}, cfg) || []); }
 
   const groups = new Set<unknown>();
-  (cfg.groups || []).forEach((g, i) => {
+  each('groups', cfg.groups, (g, i) => {
     if (!g.id) { add(`groups[${i}]`, ['id is required']); }
     if (groups.has(g.id)) { add(`groups[${i}]`, ['duplicate group ' + g.id]); }
-    if (!(+g.updateMs >= MIN_UPDATE_MS)) { add(`groups[${i}]`, ['updateMs must be >= ' + MIN_UPDATE_MS]); }
+    if (!isRate(g.updateMs)) { add(`groups[${i}]`, ['updateMs must be >= ' + MIN_UPDATE_MS]); }
     groups.add(g.id);
   });
 
@@ -185,7 +193,7 @@ export function validateConfig(cfg: Partial<SimConfig>, { validateAddress, valid
   for (const t of cfg.tags || []) { add('tags.' + (t.id || '?'), validateTag(t, { tagIds, groups, validateAddress, tags: cfg.tags || [], settings: cfg.settings || {} })); }
 
   const alarmIds = new Set<unknown>();
-  (cfg.alarms || []).forEach((a, i) => {
+  each('alarms', cfg.alarms, (a, i) => {
     if (!a.id) { add(`alarms[${i}]`, ['id is required']); }
     if (alarmIds.has(a.id)) { add(`alarms[${i}]`, ['duplicate alarm id ' + a.id]); }
     alarmIds.add(a.id);
@@ -193,12 +201,13 @@ export function validateConfig(cfg: Partial<SimConfig>, { validateAddress, valid
 
   const states = new Set(Object.keys(cfg.model?.states || {}));
   for (const [s, def] of Object.entries(cfg.model?.states || {})) {
+    if (!isObject(def)) { add('model.states.' + s, ['must be an object']); continue; }
     for (const n of Object.keys(def.next || {})) { if (!states.has(n)) { add('model.states.' + s, ['next: unknown state ' + n]); } }
     if (def.alarm && !alarmIds.has(def.alarm)) { add('model.states.' + s, ['unknown alarm ' + def.alarm]); }
   }
   if (cfg.model?.initial && !states.has(cfg.model.initial)) { add('model.initial', ['unknown state ' + cfg.model.initial]); }
 
-  (cfg.scenarios || []).forEach((s, i) => {
+  each('scenarios', cfg.scenarios, (s, i) => {
     if (!s.id) { add(`scenarios[${i}]`, ['id is required']); }
     add('scenarios.' + (s.id || i), validateSteps(s.steps, { tagIds, alarmIds, states }));
   });
@@ -212,7 +221,7 @@ export const generatorTypes = (): Record<string, GeneratorType> => GENERATOR_TYP
 
 /* ── CSV (tags only; nested fields as JSON cells) ─────────────────────────────────────────── */
 
-const CSV_COLS = ['id', 'name', 'description', 'dataType', 'arrayLength', 'unit', 'min', 'max', 'writable', 'updateMs', 'group', 'decimals', 'generator', 'alarms', 'address'];
+const CSV_COLS = ['id', 'name', 'description', 'dataType', 'arrayLength', 'maxLength', 'unit', 'min', 'max', 'writable', 'updateMs', 'group', 'decimals', 'noise', 'generator', 'alarms', 'address'];
 
 const cell = (v: unknown): string => {
   if (v === undefined || v === null) { return ''; }
@@ -223,7 +232,7 @@ const cell = (v: unknown): string => {
 export function tagsToCsv(tags: readonly Tag[]): string {
   const rows = [CSV_COLS.join(',')];
   for (const t of tags) {
-    rows.push(CSV_COLS.map(c => cell(c === 'min' ? t.range?.min : c === 'max' ? t.range?.max : c === 'alarms' ? (t.alarms?.length ? t.alarms : '') : c === 'address' ? (Object.keys(t.address || {}).length ? t.address : '') : t[c])).join(','));
+    rows.push(CSV_COLS.map(c => cell(c === 'min' ? t.range?.min : c === 'max' ? t.range?.max : c === 'noise' ? t.noise?.sigma : c === 'alarms' ? (t.alarms?.length ? t.alarms : '') : c === 'address' ? (Object.keys(t.address || {}).length ? t.address : '') : t[c])).join(','));
   }
   return rows.join('\r\n') + '\r\n';
 }
@@ -253,10 +262,12 @@ export function csvToTags(text: string): Tag[] {
     const o: Record<string, string> = Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']));
     const t: TagInput = { id: o['id'], name: o['name'] || o['id'], description: o['description'], dataType: o['dataType'] || 'float64', unit: o['unit'], writable: /^(1|true|yes)$/i.test(o['writable'] || '') };
     if (o['arrayLength']) { t.arrayLength = +o['arrayLength']; }
+    if (o['maxLength']) { t.maxLength = +o['maxLength']; }
+    if (o['noise']) { t.noise = { sigma: +o['noise'] }; }
     if (o['updateMs']) { t.updateMs = +o['updateMs']; }
     if (o['group']) { t.group = o['group']; }
     if (o['decimals'] !== '' && o['decimals'] !== undefined) { t.decimals = +o['decimals']; }
-    if (o['min'] !== '' || o['max'] !== '') { t.range = { min: o['min'] === '' ? undefined : +(o['min'] as string), max: o['max'] === '' ? undefined : +(o['max'] as string) }; }
+    if (o['min'] || o['max']) { t.range = { min: o['min'] ? +o['min'] : undefined, max: o['max'] ? +o['max'] : undefined }; }
     t.generator = json(o['generator'], { type: 'manual', value: 0 }) as GeneratorSpec;
     t.alarms = json(o['alarms'], []) as LimitAlarm[];
     t.address = json(o['address'], {}) as TagAddress;

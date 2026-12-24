@@ -216,7 +216,7 @@ spF('SP_EntryProof', 'Setpoint.BarrelEntryProof', 24, 'proof', 120, 100, 140, 'B
 spF('SP_BottlingProof', 'Setpoint.BottlingProof', 26, 'proof', 90, 80, 125);
 spF('SP_BottlingBPM', 'Setpoint.BottlingSpeed', 28, 'bpm', 60, 0, 400);
 spU('SP_CornPct', 'Setpoint.MashBillCorn', 30, '%', 75, 51, 100, 'Bourbon: at least 51 % corn');
-spU('SP_RyePct', 'Setpoint.MashBillRye', 31, '%', 13, 0, 49);
+spU('SP_RyePct', 'Setpoint.MashBillRye', 31, '%', 13, 0, 49, 'Limited to 100 - corn');
 spU('SP_MaltPct', 'Setpoint.MashBillMalt', 32, '%', 12, 0, 49, 'Informational; malt = 100 - corn - rye');
 str('SP_ProductCode', 'Setpoint.ProductCode', HR, 34, 16, { writable: true, value: 'ACME-KSB-BIB' });
 str('BT_SKU', 'Bottling.SKU', HR, 42, 16, { writable: true, value: 'ACME BIB 750ML' });
@@ -304,7 +304,7 @@ const preset = {
   ],
   settings: {
     wordOrder: 'lowFirst', unitIdPolicy: 'any', unitId: 1, maxConnections: 8, idleTimeoutS: 0, unmapped: 'range',
-    fermenterCapacityL: 60000, beerWellCapacityL: 80000, doublerChargeL: 4000, doublerWaterL: 1500,
+    beerWellCapacityL: 80000, doublerChargeL: 4000, doublerWaterL: 1500,
     barrelGal: 53, angelsSharePctYr: 4, initialBarrels: 38000, dumpBarrelsPerDay: 60, bottlingMtbfMin: 45, autoFaults: true, utcOffsetH: -5
   }
 };

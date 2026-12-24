@@ -71,10 +71,10 @@ export function validateFault(f: unknown, tagIds: Set<string>): string[] {
   if (!f || typeof f !== 'object') { return ['fault must be an object']; }
   const x = f as Partial<FaultSpec>;
   if (x.target === 'device') {
-    if (!DEVICE_FAULTS[x.type as string]) { errs.push('unknown device fault ' + JSON.stringify(x.type)); }
+    if (!Object.hasOwn(DEVICE_FAULTS, x.type as string)) { errs.push('unknown device fault ' + JSON.stringify(x.type)); }
   } else {
     if (!tagIds.has(x.target as string)) { errs.push('unknown fault target ' + JSON.stringify(x.target)); }
-    if (!TAG_FAULTS[x.type as string]) { errs.push('unknown tag fault ' + JSON.stringify(x.type)); }
+    if (!Object.hasOwn(TAG_FAULTS, x.type as string)) { errs.push('unknown tag fault ' + JSON.stringify(x.type)); }
   }
   const d = x.durationS;
   if (d !== undefined && d !== null) {
@@ -91,7 +91,7 @@ export class Faults {
   seq: number;
   random: FaultSpec[];
   _randomNext: number[];
-  _tagState: Map<string, unknown>;
+  _tagState: Map<string, unknown[]>;
 
   constructor(rng: Rng) {
     this.rng = rng;
@@ -99,7 +99,7 @@ export class Faults {
     this.seq = 0;
     this.random = [];            /* config: random fault definitions */
     this._randomNext = [];       /* sim time of next onset per definition */
-    this._tagState = new Map();  /* faultId -> per-fault state (stuck value, drift accumulator) */
+    this._tagState = new Map();  /* faultId -> per array element: the stuck value or the drift so far */
   }
 
   start(f: FaultSpec, simT: number, now: number): Fault {
@@ -147,12 +147,14 @@ export class Faults {
     return { started, ended };
   }
 
+  _stateOf(id: string): unknown[] { let s = this._tagState.get(id); if (!s) { this._tagState.set(id, s = []); } return s; }
+
   /*
    * Apply the tag's faults to a freshly generated value.
    * Returns { value, quality } (quality null = unchanged). Numbers only; non-numeric tags get
-   * stuck / quality / flatline (as their literal value).
+   * stuck / quality / flatline (as their literal value). index: the element of an array tag.
    */
-  apply(tagId: string, value: unknown, prevValue: unknown, dt: number, numeric: boolean): { value: unknown; quality: Quality | null } {
+  apply(tagId: string, value: unknown, prevValue: unknown, dt: number, numeric: boolean, index = 0): { value: unknown; quality: Quality | null } {
     let quality: Quality | null = null;
     for (const f of this.active.values()) {
       if (f.target !== tagId) { continue; }
@@ -160,8 +162,9 @@ export class Faults {
       /* on a numeric tag the value is a number here (Simulator._post) */
       switch (f.type) {
         case 'stuck': {
-          if (!this._tagState.has(f.id)) { this._tagState.set(f.id, prevValue); }
-          value = this._tagState.get(f.id);
+          const st = this._stateOf(f.id);
+          if (!(index in st)) { st[index] = prevValue; }
+          value = st[index];
           break;
         }
         case 'quality': quality = p['quality'] === 'uncertain' ? 'uncertain' : 'bad'; break;
@@ -171,8 +174,8 @@ export class Faults {
         case 'offset': if (numeric) { value = (value as number) + num(p['value'], 0); } break;
         case 'drift': {
           if (!numeric) { break; }
-          const acc = ((this._tagState.get(f.id) as number) || 0) + num(p['ratePerS'], 0.1) * (dt || 0);
-          this._tagState.set(f.id, acc);
+          const st = this._stateOf(f.id) as number[];
+          const acc = st[index] = (st[index] || 0) + num(p['ratePerS'], 0.1) * (dt || 0);
           value = (value as number) + acc;
           break;
         }

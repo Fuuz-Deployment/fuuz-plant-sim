@@ -143,7 +143,7 @@ const pmPreset = {
   ],
   scenarios: [
     { id: 'voltage-sag', name: 'Utility voltage sag', description: 'MSB-1 voltage drops 12 % for 20 s (utility event).',
-      steps: [{ atS: 0, action: 'alarm', id: 'UNDERVOLTAGE' }, { atS: 0, action: 'fault', fault: { target: 'MainVll', type: 'spike', params: { probability: 1, magnitude: -58 }, durationS: 20 } }, { atS: 20, action: 'clearAlarm', id: 'UNDERVOLTAGE' }] },
+      steps: [{ atS: 0, action: 'alarm', id: 'UNDERVOLTAGE' }, { atS: 0, action: 'fault', fault: { target: 'MainVll', type: 'offset', params: { value: -58 }, durationS: 20 } }, { atS: 20, action: 'clearAlarm', id: 'UNDERVOLTAGE' }] },
     { id: 'compressor-offline', name: 'Compressor meter off the bus', description: 'Unit 3 stops answering for 2 minutes (RS-485 wire pulled): the gateway returns exception 0B after its 3 s timeout.',
       steps: [{ atS: 0, action: 'settings', settings: { units: METERS.map(m => pmUnit(m.unit, m.label, m.serial, m.unit !== 3)) } }, { atS: 120, action: 'settings', settings: { units: pmUnits } }] },
     { id: 'shutdown', name: 'Plant idle', description: 'Production stops for 10 minutes: loads drop to base load.',
@@ -161,8 +161,9 @@ const pmPreset = {
  */
 const U = 1;
 const SPD = 1800, HZ = 60, KW = 30, AMP = 45;
-const bit = (n, w = 'DriveCw') => `(floor(${w} / ${2 ** n}) % 2)`;
-const RUNNING = `(${bit(0)} == 1 && ${bit(1)} == 1 && ${bit(2)} == 1 && ${bit(3)} == 1 && ${bit(10)} == 1 && DriveFault == 0)`;
+const FAULTS = [['2310', 'Overcurrent', 900], ['4210', 'IGBT overtemperature', 900], ['3220', 'DC link undervoltage', 800]];
+const bit = (n, w = 'DriveCwUsed') => `(floor(${w} / ${2 ** n}) % 2)`;
+const RUNNING = `(${bit(0)} == 1 && ${bit(1)} == 1 && ${bit(2)} == 1 && ${bit(3)} == 1 && DriveFault == 0)`;
 const drv = (id, reg, gen, o = {}) => tag(id, U, H(reg), o.dt || 'int16', gen, { fmt: o.fmt || 'int16', ...o });
 /* model values the drive has but does not publish at a register of their own */
 const internal = (id, gen, o = {}) => { const t = tag(id, U, 0, o.dt || 'float64', gen, o); t.address = { unit: U, table: 'internal' }; return t; };
@@ -172,21 +173,26 @@ const drvTags = [
   drv('DriveCw', 400001, { type: 'manual', value: 0x047F }, { dt: 'uint16', fmt: 'uint16', w: true, name: 'control word (400001)', desc: '0x047E ready, 0x047F run, rising bit 7 resets a fault' }),
   drv('DriveRef1', 400002, { type: 'manual', value: Math.round(20000 * 1650 / SPD) }, { w: true, name: 'reference 1, speed (400002)', desc: '20000 = 46.01 (1800 rpm)', range: { min: -32768, max: 32767 } }),
   drv('DriveRef2', 400003, { type: 'manual', value: 0 }, { w: true, name: 'reference 2 (400003)' }),
-  /* fault first: 04.01 tripping fault (hex code), cleared by a bit-7 reset */
-  drv('DriveFault', 400401, expr(`${bit(7)} == 1 ? 0 : (DriveFault > 0 ? DriveFault : 0)`), { dt: 'uint16', fmt: 'uint16', name: '04.01 tripping fault', desc: 'ACS880 fault code, e.g. 0x2310 overcurrent; write it to trip the drive' }),
+  /* control word bit 10 REMOTE_CMD = 0: the drive takes only bits 0-2 (OFF1-OFF3) and keeps the last word and reference */
+  internal('DriveCwPrev', expr('DriveCwUsed'), { dt: 'uint16', name: 'control word in use at the last update (reset edge)' }),
+  internal('DriveCwUsed', expr(`${bit(10, 'DriveCw')} == 1 ? DriveCw : DriveCwUsed - DriveCwUsed % 8 + DriveCw % 8`), { dt: 'uint16', name: 'control word in use' }),
+  internal('DriveRef1Used', expr(`${bit(10, 'DriveCw')} == 1 ? DriveRef1 : DriveRef1Used`), { name: 'reference 1 in use' }),
+  /* fault first: 04.01 tripping fault (hex code), cleared by a rising edge on bit 7 */
+  drv('DriveFault', 400401, expr(`${bit(7)} == 1 && ${bit(7, 'DriveCwPrev')} == 0 ? 0 : (DriveFault > 0 ? DriveFault : 0)`), { dt: 'uint16', fmt: 'uint16', name: '04.01 tripping fault', desc: 'ACS880 fault code, e.g. 0x2310 overcurrent',
+    alarms: FAULTS.map(([code, text, severity]) => ({ id: 'F' + code, type: 'discrete', on: parseInt(code, 16), code, text, severity, category: 'drive' })) }),
   internal('DriveRunning', expr(RUNNING), { dt: 'bool', name: 'running (derived from the control word and faults)' }),
   /* actual values (01.xx), 16-bit fieldbus scaling */
   /* ramp function generator (ABB Drives profile control word): bit 6 RAMP_IN_ZERO = 0 forces its input to zero,
      bit 4 RAMP_OUT_ZERO = 0 forces its output to zero (the drive ramps to a stop), bit 5 RAMP_HOLD = 0 holds the output */
-  internal('DriveSpeedTarget', expr(`DriveRunning && ${bit(4)} == 1 && ${bit(6)} == 1 ? DriveRef1 / 20000 * ${SPD} : 0`), { name: 'speed target (ramp input)', unit: 'rpm' }),
+  internal('DriveSpeedTarget', expr(`DriveRunning && ${bit(4)} == 1 && ${bit(6)} == 1 ? DriveRef1Used / 20000 * ${SPD} : 0`), { name: 'speed target (ramp input)', unit: 'rpm' }),
   /* linear ramp, 23.12 / 23.13 acceleration and deceleration time 4 s (0 → 1800 rpm) */
   drv('DriveSpeed', 400101, expr(`DriveRunning && ${bit(4)} == 1 && ${bit(5)} == 0 ? DriveSpeed : DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -${SPD / 4} * dt, ${SPD / 4} * dt)`), { dt: 'float32', scale: 20000 / SPD, unit: 'rpm', dec: 1, name: '01.01 motor speed used', desc: '20000 = 46.01' }),
   drv('DriveFreq', 400106, expr(`DriveSpeed / ${SPD} * ${HZ}`), { dt: 'float32', scale: 20000 / HZ, unit: 'Hz', dec: 2, name: '01.06 output frequency' }),
-  drv('DriveTorque', 400110, expr(`DriveRunning ? 38 + 6 * sin(t / 47) + gauss(0, 1.5) : 0`), { dt: 'float32', scale: 100, unit: '%', dec: 1, name: '01.10 motor torque', desc: '10000 = 46.03 (100 %)' }),
+  drv('DriveTorque', 400110, expr(`DriveRunning ? (DriveSpeed < 0 ? -1 : 1) * (38 + 6 * sin(t / 47) + gauss(0, 1.5)) : 0`), { dt: 'float32', scale: 100, unit: '%', dec: 1, name: '01.10 motor torque', desc: '10000 = 46.03 (100 %)' }),
   drv('DrivePower', 400114, expr(`DriveTorque / 100 * 30 * DriveSpeed / 1775`), { dt: 'float32', scale: 10000 / KW, unit: 'kW', dec: 2, name: '01.14 output power', desc: '10000 = 46.04 (30 kW)' }),
   drv('DriveCurrent', 400107, expr(`DriveRunning ? 14 + DrivePower / 30 * 30 + gauss(0, 0.3) : 0`), { dt: 'float32', scale: 10000 / AMP, unit: 'A', dec: 1, name: '01.07 motor current', desc: '10000 = 46.05 (45 A)', alarms: [{ type: 'hi', limit: 40, deadband: 1, delayS: 5, text: 'Filler drive current high' }] }),
   drv('DriveDcV', 400111, walk(645, 662, 652, 0.3), { dt: 'float32', scale: 10, unit: 'V', dec: 1, name: '01.11 DC voltage', desc: '10 = 1 V' }),
-  drv('DriveOutV', 400113, expr(`DriveSpeed / ${SPD} * 460`), { dt: 'float32', scale: 1, unit: 'V', dec: 0, name: '01.13 output voltage' }),
+  drv('DriveOutV', 400113, expr(`abs(DriveSpeed) / ${SPD} * 460`), { dt: 'float32', scale: 1, unit: 'V', dec: 0, name: '01.13 output voltage' }),
   /* energy 01.18 GWh / 01.19 MWh / 01.20 kWh (kWh 10 = 1, 0..1000, rolls into MWh) */
   internal('DriveKwhTotal', expr(`(DriveKwhTotal > 0 ? DriveKwhTotal : 184210.4) + max(DrivePower, 0) * dt / 3600`), { unit: 'kWh', dec: 3, name: 'motoring energy total (feeds 01.18-01.20)' }),
   drv('DriveGwh', 400118, expr('floor(DriveKwhTotal / 1000000)'), { name: '01.18 inverter GWh motoring' }),
@@ -209,8 +215,8 @@ const drvTags = [
     ` + (${bit(1)} == 1 ? 16 : 0) + (${bit(2)} == 1 ? 32 : 0)` +                               /* 4 OFF_2_STA, 5 OFF_3_STA */
     ` + (DriveInvTemp >= 94 ? 128 : 0)` +                                                     /* 7 ALARM */
     ` + (DriveRunning && abs(DriveSpeed - DriveSpeedTarget) < 15 ? 256 : 0)` +                 /* 8 AT_SETPOINT */
-    ` + (${bit(10)} == 1 ? 512 : 0)` +                                                        /* 9 REMOTE */
-    ` + (DriveSpeed > 1700 ? 1024 : 0)` +                                                     /* 10 ABOVE_LIMIT */
+    ` + (${bit(10, 'DriveCw')} == 1 ? 512 : 0)` +                                                        /* 9 REMOTE */
+    ` + (abs(DriveSpeed) > 1700 ? 1024 : 0)` +                                                     /* 10 ABOVE_LIMIT */
     ` + 4096`                                                                                 /* 12 EXT_RUN_ENABLE */
   ), { dt: 'uint16', fmt: 'uint16', name: 'status word (400051)' }),
   drv('DriveAct1', 400052, expr(`DriveSpeed`), { dt: 'float32', scale: 20000 / SPD, name: 'actual 1, speed (400052)', desc: '20000 = 46.01' }),
@@ -232,14 +238,10 @@ const drvPreset = {
   model: { initial: 'Normal', states: { Normal: {} } },
   groups: [],
   tags: drvTags,
-  alarms: [
-    { id: 'F2310', code: '2310', text: 'Overcurrent', severity: 900, category: 'drive' },
-    { id: 'F4210', code: '4210', text: 'IGBT overtemperature', severity: 900, category: 'drive' },
-    { id: 'F3220', code: '3220', text: 'DC link undervoltage', severity: 800, category: 'drive' }
-  ],
+  alarms: [],
   scenarios: [
     { id: 'overcurrent-trip', name: 'Overcurrent trip (2310)', description: 'The drive trips on 2310 overcurrent; a PLC (or you) resets it with a rising edge on control-word bit 7, e.g. 0x04FE then 0x047E then 0x047F.',
-      steps: [{ atS: 0, action: 'write', tag: 'DriveFault', value: 0x2310 }, { atS: 0, action: 'alarm', id: 'F2310' }] },
+      steps: [{ atS: 0, action: 'write', tag: 'DriveFault', value: 0x2310 }] },
     { id: 'stop-start', name: 'Stop and restart', description: 'The PLC ramps the drive down (0x047E), waits 30 s and restarts it (0x047F).',
       steps: [{ atS: 0, action: 'write', tag: 'DriveCw', value: 0x047E }, { atS: 30, action: 'write', tag: 'DriveCw', value: 0x047F }] },
     { id: 'hot-cabinet', name: 'Hot cabinet', description: 'Ambient temperature climbs for five minutes; the inverter temperature warning (A4290) follows.',

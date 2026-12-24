@@ -16,12 +16,13 @@
 import http from 'node:http';
 import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import type { ClientHandle, Link, Simulator } from '@fuuz-sims/sdk';
-import { parse, evaluate, promValue, PromQLError } from './promql.ts';
+import type { ClientHandle, Simulator } from '@fuuz-sims/sdk';
+import { query, promValue, PromQLError, PromQLTimeout } from './promql.ts';
 import type { Labels, Series } from './promql.ts';
-import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, RACKS, TRAYS, GPUS_PER_TRAY, REASON, hostName } from '../model.ts';
-import type { DataCenterModel, Gpu, Job, Snapshot } from '../model.ts';
-import { decodePromQuery } from '../schemas.ts';
+import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, GPUS_PER_TRAY, REASON, hostsOf, workOn } from '../model.ts';
+import type { DataCenterModel, Gpu, Snapshot } from '../model.ts';
+import { decodePromQuery, promTime } from '../schemas.ts';
+import { followLink } from './link.ts';
 
 const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
 
@@ -69,7 +70,7 @@ export function gpuSeries(snap: Snapshot, cap: number): Sample[] {
 export function slurmSeries(snap: Snapshot): Sample[] {
   const nodes = slurmNodes(snap);
   const st = (s: string) => nodes.filter(n => n.state.includes(s)).length;
-  const alloc = snap.gpus.filter(g => g.onBus && nodeBusy(snap, g.rack, g.tray)).length;
+  const alloc = snap.gpus.filter(g => g.onBus && workOn(snap, g.rack, g.tray)).length;
   const total = snap.gpus.length;
   return [
     ['slurm_queue_running', snap.jobs.filter(j => j.state === 'RUNNING').length],
@@ -91,13 +92,6 @@ export function promText(series: readonly Sample[], meta: readonly MetricDef[]):
 }
 
 /* ── slurm helpers ── */
-function nodeBusy(snap: Snapshot, rack: number, tray: number): boolean {
-  const tr = Number(snap.settings.trainingRacks);
-  if (snap.phase === 'Drained') { return false; }
-  if (rack < tr) { return ['Training', 'Checkpoint', 'Restarting'].includes(snap.phase); }
-  if (tray < 12) { return true; }
-  return snap.jobs.some(j => j.kind === 'finetune' && j.state === 'RUNNING' && j.trays?.includes(tray));
-}
 export function hostlist(hosts: readonly string[]): string {
   const by = new Map<string, Array<number | null>>();
   for (const h of hosts) { const m = /^(.*-ct)(\d+)$/.exec(h); const k = m ? m[1]! : h; (by.get(k) || by.set(k, []).get(k)!).push(m ? +m[2]! : null); }
@@ -109,15 +103,9 @@ export function hostlist(hosts: readonly string[]): string {
     return ns.length === 1 ? p + String(ns[0]).padStart(2, '0') : `${p}[${parts.join(',')}]`;
   }).join(',');
 }
-function jobHosts(snap: Snapshot, j: Job): string[] {
-  const tr = Number(snap.settings.trainingRacks);
-  if (j.kind === 'training') { const h: string[] = []; for (let r = 0; r < tr; r++) { for (let t = 0; t < TRAYS; t++) { h.push(hostName(r, t)); } } return h; }
-  if (j.kind === 'inference') { const h: string[] = []; for (let r = tr; r < RACKS; r++) { for (let t = 0; t < 12; t++) { h.push(hostName(r, t)); } } return h; }
-  return (j.trays || []).map(t => hostName(RACKS - 1, t));
-}
 export function slurmNodes(snap: Snapshot) {
   return snap.trays.map(t => {
-    const busy = nodeBusy(snap, t.rack, t.tray);
+    const busy = workOn(snap, t.rack, t.tray) !== null;
     const sick = t.gpus.some(g => !g.onBus);
     return {
       name: t.host, hostname: t.host, architecture: 'aarch64', cpus: 144, sockets: 2, cores: 72, threads: 1, real_memory: 884736,
@@ -130,7 +118,7 @@ export function slurmNodes(snap: Snapshot) {
 }
 
 /* ── one HTTP listener that obeys the core's link (power / comm loss / latency / errors) ── */
-interface Face { listen(): Promise<void>; close(): Promise<void>; onLink(l: Link): Promise<void>; readonly port: number }
+interface Face { listen(): Promise<void>; close(): Promise<void>; readonly port: number }
 function face(sim: Simulator, name: string, port: number, handler: Handler): Face {
   let server: Server | null = null;
   const socks = new Map<Socket, ClientHandle>();
@@ -167,16 +155,17 @@ function face(sim: Simulator, name: string, port: number, handler: Handler): Fac
       socks.set(s, sim.clients.add({ protocol: name, remote: `${s.remoteAddress}:${s.remotePort}`, kick: () => s.destroy() }));
       s.on('close', () => { const c = socks.get(s); if (c) { socks.delete(s); c.close(); } });
     });
-    srv.once('error', reject);
+    srv.once('error', e => { server = null; reject(e); });
     srv.listen(port, '0.0.0.0', () => { port = (srv.address() as AddressInfo).port; resolve(); });
   });
   const close = () => new Promise<void>(resolve => { for (const s of socks.keys()) { s.destroy(); } if (!server) { return resolve(); } const s = server; server = null; s.close(() => resolve()); });
-  const onLink = async (l: Link) => {
+  const link = followLink(sim, name, async () => {
+    const l = sim.link();
     if (!l.powered) { if (server) { await close(); } return; }
     if (!server) { await listen(); }
     if (!l.up) { for (const s of socks.keys()) { s.destroy(); } }
-  };
-  return { listen, close, onLink, get port() { return port; } };
+  });
+  return { listen, close: async () => { await link.stop(); await close(); }, get port() { return port; } };
 }
 
 export interface HttpPorts { dcgm: number; prom: number; redfish: number; slurm: number }
@@ -224,19 +213,19 @@ export async function startHttp(sim: Simulator, ports: Partial<HttpPorts> = {}):
       if (!qp.ok) { return { status: 400, body: { status: 'error', errorType: 'bad_data', error: qp.error } }; }
       const { query: q, time } = qp.value;
       try {
-        const ast = parse(q);
         const { series, now } = promAll();
-        const ts = time ? +time : +now.toFixed(3);
-        const rows = evaluate(ast, series);
+        const ts = time ? promTime(time) : +now.toFixed(3);
+        const rows = query(q, series);
         return { body: { status: 'success', data: { resultType: 'vector', result: rows.map(r => ({ metric: r.metric, value: [ts, promValue(r.value)] })) } } };
       } catch (e) {
+        if (e instanceof PromQLTimeout) { return { status: 503, body: { status: 'error', errorType: 'timeout', error: e.message } }; }
         if (e instanceof PromQLError) { return { status: 400, body: { status: 'error', errorType: 'bad_data', error: `invalid parameter "query": 1:1: parse error: ${e.message}` } }; }
         throw e;
       }
     }
     if (p === '/api/v1/labels') { const ls = new Set<string>(); promAll().series.forEach(s => Object.keys(s.labels).forEach(k => ls.add(k))); return { body: { status: 'success', data: [...ls].sort() } }; }
     const lv = /^\/api\/v1\/label\/([^/]+)\/values$/.exec(p);
-    if (lv) { const vs = new Set<string>(); promAll().series.forEach(s => { const v = s.labels[lv[1]!]; if (v !== undefined) { vs.add(v); } }); return { body: { status: 'success', data: [...vs].sort() } }; }
+    if (lv) { const vs = new Set<string>(); promAll().series.forEach(s => { if (Object.hasOwn(s.labels, lv[1]!)) { vs.add(s.labels[lv[1]!]!); } }); return { body: { status: 'success', data: [...vs].sort() } }; }
     if (p === '/api/v1/targets') {
       const snap = model().snapshot();
       const t = [...snap.trays.map(x => ({ job: 'dcgm-exporter', instance: x.host + ':9400', rack: x.host.slice(0, 3) })), { job: 'slurm', instance: 'slurmctld:8080' }];
@@ -341,7 +330,7 @@ export async function startHttp(sim: Simulator, ports: Partial<HttpPorts> = {}):
     const nowS = Math.floor(Date.now() / 1000), t0 = nowS - Math.floor(snap.t);
     if (v[2] === 'jobs') {
       const jobs = snap.jobs.map(j => {
-        const hosts = jobHosts(snap, j);
+        const hosts = hostsOf(snap, j);
         return { job_id: j.id, name: j.name, user_name: j.user, account: j.partition === 'train' ? 'foundation' : j.partition === 'serve' ? 'product' : 'research', partition: j.partition,
           job_state: [j.state], state_reason: j.state === 'REQUEUED' ? 'BeginTime' : 'None', nodes: hostlist(hosts), node_count: { set: true, infinite: false, number: hosts.length },
           tres_alloc_str: `cpu=${hosts.length * 144},mem=${hosts.length * 768}G,node=${hosts.length},billing=${hosts.length * 144},gres/gpu=${hosts.length * GPUS_PER_TRAY}`,
@@ -356,13 +345,11 @@ export async function startHttp(sim: Simulator, ports: Partial<HttpPorts> = {}):
   });
 
   const faces = [dcgm, prom, redfish, slurm];
-  const onLink = async (l: Link) => { for (const f of faces) { await f.onLink(l); } };
-  sim.on('link', onLink);
   if (sim.link().powered) { for (const f of faces) { await f.listen(); } }
   console.log(`[${sim.app.id}] HTTP: dcgm-exporter :${dcgm.port}, Prometheus :${prom.port}, Redfish :${redfish.port}, slurmrestd :${slurm.port}`);
   return {
     get ports() { return { dcgm: dcgm.port, prom: prom.port, redfish: redfish.port, slurm: slurm.port }; },
-    close: async () => { sim.off('link', onLink); for (const f of faces) { await f.close(); } }
+    close: async () => { for (const f of faces) { await f.close(); } }
   };
 }
 export { REASON };

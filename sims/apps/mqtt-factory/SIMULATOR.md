@@ -67,11 +67,11 @@ Protocol settings → Publish interval.
   first message after the metric returns to good, so a host sees the recovery (`qualityProperty`
   `always`: on every birth and data metric). Birth metrics carry `engUnit`, `engLow`, `engHigh` properties.
 - NCMD `Node Control/Rebirth` = true → NBIRTH + DBIRTHs, same `bdSeq`. DCMD → writes (read-only
-  metrics are refused and logged; Sparkplug has no error reply).
+  metrics, and values a numeric tag cannot hold, are refused and logged; Sparkplug has no error reply).
 - Inbound commands are strict. Rejected (counted as `rejectedCommands` on the client, logged at most
   once per 5 s with the number suppressed): NCMD/DCMD arriving with the retain flag (a retained Rebirth
   would rebirth on every connect), payloads over 1 MB, undecodable payloads, a `seq` on the command,
-  no metrics, a metric with no value or more than one (`is_null` counts), a `datatype` or value field
+  no metrics, a metric that is null, has no value or has more than one, an array whose bytes do not fit its datatype, a `datatype` or value field
   that does not match the metric's birth datatype, unknown metrics, devices or node metrics. An empty
   payload (a retained command being cleared) is ignored silently.
 - Tag added / changed / removed → DDEATH + DBIRTH for that device. Factory renamed → every session
@@ -88,7 +88,7 @@ Protocol settings → Publish interval.
   (`unsEnvelope`: `envelope`, `bare`, `umh` = `{timestamp_ms, value}`, `object` = one JSON per device;
   `unsTimestamp`: `ms` or `iso`; per device with `settings.devices[<d>].envelope`).
 - `<path>/_status`: retained `online` / `offline` (the Will). Writes: publish a JSON value or
-  `{"value":…}` to `<path>/<metric>/cmd`; the new value is republished. Retained `/cmd` messages and
+  `{"value":…}` to `<path>/<metric>/cmd`; the new value is republished (a value the tag cannot hold is refused and logged). Retained `/cmd` messages and
   payloads over 1 MB are ignored.
 - `unsMeta` (off by default, so existing consumers' payloads do not change): the `envelope` payload
   also carries `"dataType"` (sim data type, e.g. `float32`, `int16[8]` for arrays) and
@@ -118,7 +118,7 @@ Scenario controls are tags with address `{ control }` (not published); write the
 from a scenario: `Sim_SeqGap` (skip n seq once), `Sim_IgnoreRebirth`, `Sim_HistoricalBurst` (n
 `is_historical` back-fill points per device), `Sim_ReconnectStorm` (n drops), `Sim_RetainedFlood` /
 `Sim_RetainedClear`, `Sim_SessionTakeover` (second session with the same client id; the old NDEATH
-carries the old bdSeq), `Sim_DeviceOffline` (device id → DDEATH + UNS offline). The preset has a
+carries the old bdSeq), `Sim_DeviceOffline` (device id → DDEATH + UNS offline, kept across reconnects until it is cleared). The preset has a
 scenario for each, plus edge crash, flapping network, stale data, malformed payloads and an overheating
 barrel.
 

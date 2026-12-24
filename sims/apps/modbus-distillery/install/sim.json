@@ -20,7 +20,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Distillery",
-    "packageVersion": "1.1.5",
+    "packageVersion": "1.1.6",
     "dashboardRoute": "/simsDistillery/plantSimDistilleryDashboard",
     "devices": [
       "simsDistilleryModbus"

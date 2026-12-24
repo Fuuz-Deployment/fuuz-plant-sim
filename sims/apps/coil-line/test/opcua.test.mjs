@@ -71,6 +71,25 @@ test('PLC/Cmd/MesWatchdog is writable as UInt32 and reads back; a String write i
   assert.equal((await read('PLC/Cmd/MesWatchdog')).value.value, 41);
   assert.equal(sim.get('RF01_PLC_Cmd_MesWatchdog').value, 41, 'the core tag holds the write');
   assert.equal((await writeStr('PLC/Cmd/MesWatchdog', 'x')).value, StatusCodes.BadTypeMismatch.value);
+  assert.equal(app.bridge.clientWrite('RF01_PLC_Cmd_MesWatchdog', NaN, 'UInt32').status, 'BadInvalidArgument');
+  assert.equal((await read('PLC/Cmd/MesWatchdog')).value.value, 41);
+  sim.updateTag('RF01_PLC_Cmd_MesWatchdog', { writable: false });
+  assert.equal((await writeU32('PLC/Cmd/MesWatchdog', 50)).value, StatusCodes.BadNotWritable.value);
+  sim.updateTag('RF01_PLC_Cmd_MesWatchdog', { writable: true });
+  assert.equal((await read('PLC/Cmd/MesWatchdog')).value.value, 41, 'the engine did not take the refused write');
+});
+
+test('start on an OPC UA or control port in use fails; shutdown does not wait for an idle control connection', async () => {
+  const again = o => main({ env: { STATE_FILE: path.join(tmp, 'second', 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, protocolPort: 0, controlPort: 0, log: () => {}, ...o });
+  await assert.rejects(again({ protocolPort: PORT }), /EADDRINUSE|in use|listen/i);
+  await assert.rejects(again({ controlPort: app.controlPort }), /EADDRINUSE/);
+  const x = await again({});
+  const idle = net.connect(x.controlPort, '127.0.0.1');
+  await new Promise(r => idle.once('connect', r));
+  idle.on('error', () => {});
+  const t0 = Date.now();
+  await x.shutdown();
+  assert.ok(Date.now() - t0 < 4000, `${Date.now() - t0} ms`);
 });
 
 test('node data types; heartbeat moves; values are the core tag values', async () => {
@@ -107,6 +126,12 @@ test('DownloadJob through PLC/Cmd/Request: ACK in LastResult, Job/Id and the UIn
   /* malformed JSON is refused at the write, a non-String write is a type mismatch */
   assert.equal((await writeStr('PLC/Cmd/Request', '{not json')).value, StatusCodes.BadInvalidArgument.value);
   assert.equal((await writeU32('PLC/Cmd/Request', 5)).value, StatusCodes.BadTypeMismatch.value);
+  /* a seq LastSeq (UInt32) cannot hold is refused and does not lock the mailbox; a repeat is accepted, ignored and logged */
+  for (const bad of [0, 1.5, 4294967296, 1e300]) { assert.equal((await writeStr('PLC/Cmd/Request', JSON.stringify({ seq: bad, type: 'Pause' }))).value, StatusCodes.BadInvalidArgument.value, String(bad)); }
+  assert.equal((await read('PLC/Cmd/LastSeq')).value.value, seq + 1);
+  assert.equal(JSON.parse((await read('PLC/Cmd/Request')).value.value).seq, seq + 1, 'a refused write leaves the mailbox');
+  assert.equal((await writeStr('PLC/Cmd/Request', JSON.stringify({ seq, type: 'Pause' }))).value, StatusCodes.Good.value);
+  assert.ok(sim.log.since(0).some(e => /PLC\/Cmd\/Request: ignored, repeat/.test(e.summary)));
   /* the write is in the core's protocol log and the commands history */
   assert.ok(sim.log.since(0).some(e => /Write .*RF01\/PLC\/Cmd\/Request: Good/.test(e.summary)));
   assert.ok((await get(API, '/commands?machine=RF01')).some(c => c.code === 'CMD-RF-T1'));
@@ -223,4 +248,18 @@ test('control port: a page on another site cannot change the plant; scripts and 
   const own = await call({ origin: new URL(API).origin.replace(/:\d+$/, ':8099') });
   assert.notEqual(own.status, 403, 'the same machine name on another port (the portal)');
   assert.equal((await fetch(API + '/health', { headers: { origin: 'https://example.com' } })).headers.get('access-control-allow-origin'), null);
+});
+
+test('OPC UA port taken while the power is off: tried again until it is free', async () => {
+  const server = app.server, port = PORT, squatter = net.createServer();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    assert.ok(await until(() => !server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.since(0).some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => server.running), 'listening again');
+  } finally { squatter.close(); }
 });

@@ -6,7 +6,8 @@
 #   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
 #     it natively), gateway.compose.yml and broker.compose.yml
 #   - SHA256SUMS over all of it
-# and commits the public repo's README, marketplace manifest and listing: the suite is the one marketplace listing, and
+# and prepares the public repo's README, marketplace manifest and listing, which go live with the release. The suite is
+# the one marketplace listing, and
 # each Fuuz package installs from its simulator's folder in this repo (sims/apps/<id>). The retired factory-sim-* and
 # factory-pkg-* repos are not used. The Fuuz gateway image
 # itself is Fuuz's own (:latest).
@@ -40,11 +41,12 @@
 #   - the simulators and all five apps are built, and the Windows and Linux ones start; only then is the gateway image
 #     pushed
 #   - the macOS apps start on a Mac: the release is made as a draft, and the run's summary has the commands to check the
-#     apps (binary/test/mac-check.sh) and publish it
+#     apps (binary/test/mac-check.sh) and publish it. The public repo's front page moves only then: its new README,
+#     manifest and listing wait on the branch release-v<version>, which the release's tag is made from
 #   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release, and it does
 #     not move the images' :latest and :x.y tags
-#   - the version is not published yet, unless the run sets `replace` (a manual run only): a published version's files
-#     and image tags are otherwise never overwritten
+#   - the version is not published yet: a published version's files and image tags are never overwritten. A run for a
+#     version that is still a draft replaces the draft's files
 # Third-party actions are pinned to a commit (the tag is in the comment); update them deliberately.
 name: sims release (simulators, fuuz-sim, gateway, broker, listings)
 
@@ -56,10 +58,6 @@ on:
       version:
         description: 'Version, e.g. 0.2.0 or 0.2.0-rc.1 (images get this tag, the release is v<version>)'
         required: true
-      replace:
-        description: 'Replace a version that is already published (its files and image tags are overwritten)'
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -103,14 +101,13 @@ jobs:
       - name: The version is not published yet
         env:
           GH_TOKEN: ${{ github.token }}
-          REPLACE: ${{ inputs.replace && 'true' || 'false' }}
           V: ${{ steps.version.outputs.version }}
         run: |
           # the release repo is public, so this workflow's own token can read it
           code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$RELEASE_REPO/releases/tags/v$V" || echo 000)"
           case "$code" in
             404) echo "v$V is new" ;;
-            200) if [ "$REPLACE" = true ]; then echo "::warning::v$V is already published and will be replaced (replace was set)"; else echo "::error::v$V is already published in $RELEASE_REPO. Pick the next version, or run by hand with 'replace' to overwrite it."; exit 1; fi ;;
+            200) echo "::error::v$V is already published in $RELEASE_REPO. Pick the next version."; exit 1 ;;
             *) echo "::error::could not check $RELEASE_REPO for v$V (HTTP $code)"; exit 1 ;;
           esac
       # a fix for an older line (1.0.4 after 1.1.0) is published without moving "latest" or the front page back
@@ -353,22 +350,30 @@ jobs:
             exit 1
           fi
       # the public repo's front page and its Fuuz Marketplace manifest: the marketplace reads both from the default
-      # branch and at each release tag, so they are committed there before the release (and its tag) is created
+      # branch and at each release tag. So they are committed to a branch of their own: publishing the draft makes the
+      # tag from it, and the last command of the run's summary then moves the default branch to that commit.
       # marketplace/ (listing.json + images/) is the whole listing page; "Check repo" on marketplace.fuuz.com/submit
       # and "Reload from repo" read it (validate: curl -X POST --data-binary @listing.json
       # https://marketplace.fuuz.com/api/template/validate)
-      - name: Update the public repo's README, marketplace manifest and listing
+      - name: Prepare the public repo's README, marketplace manifest and listing (branch release-v<version>)
+        id: front
         if: needs.plan.outputs.latest == 'true'      # the front page describes the last full release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
         run: |
+          branch="release-v${{ needs.plan.outputs.version }}"
+          base="$(gh api "repos/$RELEASE_REPO" --jq .default_branch)"
+          head="$(gh api "repos/$RELEASE_REPO/git/ref/heads/$base" --jq .object.sha)"
+          # an earlier run for this draft left its branch: start again from the default branch
+          if gh api "repos/$RELEASE_REPO/git/ref/heads/$branch" >/dev/null 2>&1; then gh api -X DELETE "repos/$RELEASE_REPO/git/refs/heads/$branch"; fi
+          gh api -X POST "repos/$RELEASE_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$head" --jq '"branch " + .ref'
           put() {   # put <file in this repo> <path in the public repo>
             u="$(jq -rn --arg p "$2" '$p | split("/") | map(@uri) | join("/")')"
-            sha="$(gh api "repos/$RELEASE_REPO/contents/$u" --jq .sha 2>/dev/null || true)"
+            sha="$(gh api "repos/$RELEASE_REPO/contents/$u?ref=$branch" --jq .sha 2>/dev/null || true)"
             if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$1")" ]; then echo "same    $2"; return; fi
             # the body goes through a file: a base64 image is too long for a command-line argument
-            jq -n --arg m "$2 for v${{ needs.plan.outputs.version }}" --rawfile c <(base64 -w0 "$1") --arg s "$sha" \
-              '{message: $m, content: $c} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
+            jq -n --arg m "$2 for v${{ needs.plan.outputs.version }}" --rawfile c <(base64 -w0 "$1") --arg s "$sha" --arg b "$branch" \
+              '{message: $m, content: $c, branch: $b} + (if $s != "" then {sha: $s} else {} end)' > "$RUNNER_TEMP/put.json"
             gh api -X PUT "repos/$RELEASE_REPO/contents/$u" --input "$RUNNER_TEMP/put.json" --jq '"updated " + .content.path'
           }
           # the .fuuz the manifest names (package.path): the marketplace's checks find only committed packages. It is
@@ -377,35 +382,48 @@ jobs:
           from="$(jq -r '.package.from // empty' sims/install/marketplace/fuuz.marketplace.json)"
           if [ -n "$pkg" ]; then
             put "sims/apps/$from/$pkg" "$pkg"
-            gh api "repos/$RELEASE_REPO/contents/" --jq '.[] | select(.type == "file" and (.name | endswith(".fuuz"))) | [.name, .sha] | @tsv' |
+            gh api "repos/$RELEASE_REPO/contents/?ref=$branch" --jq '.[] | select(.type == "file" and (.name | endswith(".fuuz"))) | [.name, .sha] | @tsv' |
               while IFS=$'\t' read -r name sha; do
                 [ "$name" = "$pkg" ] && continue
-                gh api -X DELETE "repos/$RELEASE_REPO/contents/$(jq -rn --arg p "$name" '$p|@uri')" -f message="Remove $name" -f sha="$sha" --jq '"removed " + "'"$name"'"'
+                gh api -X DELETE "repos/$RELEASE_REPO/contents/$(jq -rn --arg p "$name" '$p|@uri')" -f message="Remove $name" -f sha="$sha" -f branch="$branch" --jq '"removed " + "'"$name"'"'
               done
           fi
           for f in README.md fuuz.marketplace.json; do put "sims/install/dist/$f" "$f"; done
+          for f in LICENSE NOTICE; do put "$f" "$f"; done
           put sims/install/marketplace/listing.json marketplace/listing.json
           for f in sims/install/marketplace/images/*; do put "$f" "marketplace/images/$(basename "$f")"; done
-      - name: Publish the release
+          sha="$(gh api "repos/$RELEASE_REPO/git/ref/heads/$branch" --jq .object.sha)"
+          { echo "base=$base"; echo "branch=$branch"; echo "sha=$sha"; } >> "$GITHUB_OUTPUT"
+      - name: Make the draft release
         env:
           GH_TOKEN: ${{ secrets.SIMS_RELEASE_TOKEN }}
           V: ${{ needs.plan.outputs.version }}
           PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           LATEST: ${{ needs.plan.outputs.latest }}
+          FRONT_BASE: ${{ steps.front.outputs.base }}
+          FRONT_BRANCH: ${{ steps.front.outputs.branch }}
+          FRONT_SHA: ${{ steps.front.outputs.sha }}
         run: |
           tag="v$V"
+          target=(); if [ -n "$FRONT_SHA" ]; then target=(--target "$FRONT_SHA"); fi
           flags=(); if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=("--latest=$LATEST"); fi
           notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
-          if gh release view "$tag" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
-            gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
-          else
-            gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" --draft "${flags[@]}"
-          fi
-          if [ "$(gh release view "$tag" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft)" = true ]; then {
+          case "$(gh release view "$tag" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)" in
+            true)
+              gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
+              gh release edit "$tag" --repo "$RELEASE_REPO" --notes "$notes" "${target[@]}" ;;
+            false) echo "::error::$tag was published while this ran: its files are not replaced. Pick the next version."; exit 1 ;;
+            *) gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" --draft "${flags[@]}" "${target[@]}" ;;
+          esac
+          {
             echo "**$tag is a draft: nobody can download it yet.** On an Apple silicon Mac with Rosetta 2:"
             echo '```bash'
             echo "gh release download $tag --repo $RELEASE_REPO --pattern 'fuuz-sim-darwin-*' --dir kojo-$V"
             echo "bash binary/test/mac-check.sh kojo-$V $V"
             if [ "$PRERELEASE" = true ]; then echo "gh release edit $tag --repo $RELEASE_REPO --draft=false --prerelease"; else echo "gh release edit $tag --repo $RELEASE_REPO --draft=false --latest=$LATEST"; fi
+            if [ -n "$FRONT_SHA" ]; then
+              echo "# after publishing: the public front page, manifest and listing"
+              echo "gh api -X PATCH repos/$RELEASE_REPO/git/refs/heads/$FRONT_BASE -f sha=$FRONT_SHA --jq .object.sha && gh api -X DELETE repos/$RELEASE_REPO/git/refs/heads/$FRONT_BRANCH"
+            fi
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"; fi
+          } >> "$GITHUB_STEP_SUMMARY"

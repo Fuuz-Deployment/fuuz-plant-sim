@@ -57,6 +57,10 @@ test('settings: absent keys are their default; numeric strings pass; each bad va
     'blockedTray must look like r02-ct07', 'xidGpu must look like r03-ct11:2', 'unmapped must be zero or exception'
   ]);
   assert.deepEqual(settingsErrors({ trainingRacks: 2.5 }), ['trainingRacks must be 0..4']);
+  assert.deepEqual(settingsErrors({ gpuShutdownC: 1e6 }), ['gpuShutdownC must be 30..150']);
+  assert.deepEqual(settingsErrors({ gpuSlowdownC: 100, gpuShutdownC: 95 }), ['gpuShutdownC must be above gpuSlowdownC']);
+  assert.deepEqual(settingsErrors({ outdoorMeanC: 500 }), ['outdoorMeanC must be -60..60']);
+  assert.equal(settingsErrors({ checkpointS: Infinity }).length, 1);
   /* an explicit null / undefined replaces the default and is judged as such */
   assert.deepEqual(settingsErrors({ trainingRacks: null }), []);
   assert.deepEqual(settingsErrors({ trainingRacks: undefined, leakAutoIsolate: undefined }), ['trainingRacks must be 0..4', 'leakAutoIsolate must be true or false']);
@@ -93,6 +97,8 @@ test('Modbus requests: FC 3/4 quantity, FC 16 quantity / byte count', () => {
 test('Prometheus /api/v1/query: query required and non-empty, time optional (first value of each)', () => {
   assert.deepEqual(decodePromQuery(new URLSearchParams('query=up&time=1700000000')), { ok: true, value: { query: 'up', time: '1700000000' } });
   assert.deepEqual(decodePromQuery(new URLSearchParams('query=a&query=b')), { ok: true, value: { query: 'a', time: null } });
+  assert.equal(decodePromQuery(new URLSearchParams('query=a&time=2026-01-15T08:00:00Z')).ok, true);
+  assert.deepEqual(decodePromQuery(new URLSearchParams('query=a&time=soon')), { ok: false, error: 'invalid parameter "time": cannot parse "soon" to a valid timestamp' });
   const empty = { ok: false, error: 'invalid parameter "query": empty query' };
   assert.deepEqual(decodePromQuery(new URLSearchParams('')), empty);
   assert.deepEqual(decodePromQuery(new URLSearchParams('query=')), empty);

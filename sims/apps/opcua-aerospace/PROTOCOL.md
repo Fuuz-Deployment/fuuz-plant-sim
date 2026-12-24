@@ -132,8 +132,8 @@ indications, and accepts sometimes show 1 below the acceptance limit. Attenuatio
 
 * Sampling program 186 / 142 features, FAI (all features) 412 / 318, at 4.5 s per feature **[A]**.
 * AS9102: the first serial of each work order is a first article. `TRACE_FAIRequired` stays true until it
-  passes the CMM. If the FAI part is scrapped, the next part is not automatically re-flagged (a known
-  simplification).
+  passes the CMM. If the FAI part is scrapped, the next part of that work order to reach the CMM becomes the
+  first article.
 * KC-07 trim edge position: tolerance ± 0.76 mm (± 0.030 in) **[A]**, process N(0.04 mm + shift, 0.12 mm)
   **[A]**, so Cpk ≈ 1.9 when healthy. The shift is the CNC fixture offset plus router wear (≤ 0.12 mm).
   Cpk is over the last 30 parts, with an alarm below 1.33 (a common minimum for key characteristics,

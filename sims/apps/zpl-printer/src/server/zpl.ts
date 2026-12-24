@@ -16,57 +16,68 @@ import { tokenize } from '../render.ts';
 
 export type ZplItem = { kind: 'format'; zpl: string } | { kind: 'tilde'; cmd: string; arg: string; raw: string };
 
-const MAX_PENDING = 2 * 1024 * 1024;
+/* the printer's receive buffer (~HI reports 8192KB): room for a full label graphic at 600 dpi; a longer item is dropped */
+const MAX_PENDING = 8 * 1024 * 1024;
 /* host commands that take a fixed-length argument right after the two letters */
 const FIXED_ARG: Record<string, number> = { HQ: 2 };
+const FORMAT_END = /\^XZ/i, TILDE_END = /[\^~\r\n]/;
 
 export class ZplStream {
-  buf = '';
   dropped = 0;
+  /* the unfinished item, in pieces: a long graphic is joined once, when its end has come, not again for every chunk */
+  parts: string[] = [];
+  size = 0;
+  tail = '';                     /* its last two characters: ^XZ may be split across chunks */
+  stop: RegExp | null = null;    /* what ends it, while it waits for that */
 
-  get pending(): boolean { return /\^XA/i.test(this.buf.slice(0, 3)); }
+  get buf(): string { return this.parts.join(''); }
+  get pending(): boolean { return /^\^XA/i.test(this.parts[0] ?? ''); }
 
   push(text: string): ZplItem[] {
-    this.buf += text;
+    this.parts.push(text);
+    this.size += text.length;
+    const probe = this.tail + text;
+    if (this.stop && this.size <= MAX_PENDING && !this.stop.test(probe)) { this.tail = probe.slice(-2); return []; }
+    this.stop = null;
     const out: ZplItem[] = [];
     let b = this.buf;
+    /* b starts at an unfinished item: keep it for the next chunk */
+    const wait = (stop: RegExp) => { if (b.length > MAX_PENDING) { b = ''; this.dropped++; } else { this.stop = stop; } };
     for (;;) {
-      const xa = b.search(/\^XA/i);
-      const tl = b.indexOf('~');
-      if (xa < 0 && tl < 0) {
+      const at = b.search(/\^XA|~/i);
+      if (at < 0) {
         /* keep a trailing "^" or "^X" that may become ^XA with the next chunk */
         const caret = b.lastIndexOf('^');
         b = caret >= 0 && caret >= b.length - 2 ? b.slice(caret) : '';
         break;
       }
-      if (tl >= 0 && (xa < 0 || tl < xa)) {
-        const cmd = b.slice(tl + 1, tl + 3).toUpperCase();
-        if (cmd.length < 2) { b = b.slice(tl); break; }
+      b = b.slice(at);
+      if (b[0] === '~') {
+        const cmd = b.slice(1, 3).toUpperCase();
+        if (cmd.length < 2) { break; }
         let end: number;
         const fixed = FIXED_ARG[cmd];
         if (fixed !== undefined) {
-          end = tl + 3 + fixed;
-          if (b.length < end) { b = b.slice(tl); break; }
+          end = 3 + fixed;
+          if (b.length < end) { break; }
         } else {
-          end = tl + 3;
-          while (end < b.length && !/[\^~\r\n]/.test(b[end]!)) { end++; }
-          if (end === b.length && !/^(HS|HI|HM|JA|PS|PP|JR)$/.test(cmd)) { b = b.slice(tl); break; }
+          const n = b.slice(3).search(TILDE_END);
+          end = n < 0 ? b.length : 3 + n;
+          if (end === b.length && !/^(HS|HI|HM|JA|PS|PP|JR)$/.test(cmd)) { wait(TILDE_END); break; }
         }
-        out.push({ kind: 'tilde', cmd, arg: b.slice(tl + 3, end).toUpperCase(), raw: b.slice(tl, end) });
+        out.push({ kind: 'tilde', cmd, arg: b.slice(3, end).toUpperCase(), raw: b.slice(0, end) });
         b = b.slice(end);
         continue;
       }
-      const xz = b.slice(xa + 3).search(/\^XZ/i);
-      if (xz < 0) {
-        b = b.slice(xa);
-        if (b.length > MAX_PENDING) { b = ''; this.dropped++; }
-        break;
-      }
-      const end = xa + 3 + xz + 3;
-      out.push({ kind: 'format', zpl: b.slice(xa, end) });
+      const xz = b.slice(3).search(FORMAT_END);
+      if (xz < 0) { wait(FORMAT_END); break; }
+      const end = 3 + xz + 3;
+      out.push({ kind: 'format', zpl: b.slice(0, end) });
       b = b.slice(end);
     }
-    this.buf = b;
+    this.parts = [b];
+    this.size = b.length;
+    this.tail = b.slice(3).slice(-2);
     return out;
   }
 }

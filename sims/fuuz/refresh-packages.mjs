@@ -1,0 +1,133 @@
+#!/usr/bin/env node
+/*
+ * refresh-packages.mjs: write a change to the packages' shared records, or to the historian's flows, into the .fuuz
+ * files, offline.
+ *
+ *   node fuuz/refresh-packages.mjs [--dry-run] [--bump patch|minor|<x.y.z>] [--note <text>] [<app id> ...]      (no app id: every app)
+ *
+ * In each apps/<id>/<package>@<version>.fuuz it brings these up to date, and nothing else:
+ *   - the shared access records (role with its menu, policy, policy group and their joins) from dashboards/access.mjs;
+ *   - the <package id>Subscriptions flow from subscriptions-via-flow.mjs, for the subscriptions the package lists;
+ *   - the historian flows' "call" transform from apps/historian/fuuz/flows.mjs (a changed flow gets a new version).
+ * A package that changes gets a new version (patch by default) everywhere it is written: file name, definition,
+ * manifest, install/sim.json, packages.json, and the config an app builds its own package from. --note goes in front of
+ * the version notes. A package that is up to date is left alone, so a second run does nothing.
+ * --dry-run prints what would change, record by record, and writes nothing.
+ */
+import fs from 'node:fs';
+import zlib from 'node:zlib';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { appPackages } from '../install/fuuz-packages.mjs';
+import { records } from './dashboards/access.mjs';
+import { untar, tar, subscriptionFlow, bumpVersion } from './subscriptions-via-flow.mjs';
+import { WORK, transformOf } from '../apps/historian/fuuz/flows.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+/* where an app that builds its own package keeps the package's version and notes */
+const OWN = { historian: 'historian/config.json', 'zpl-printer': 'labels/config.json' };
+export const configsOf = (id, dir) => [path.join(dir, 'fuuz', 'config.json'), path.join(dir, 'fuuz', 'machines.json'), ...(OWN[id] ? [path.join(HERE, OWN[id])] : [])].filter(f => fs.existsSync(f));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/* the subscriptions a package's flow creates */
+export function subscriptionsOf(flow) {
+  const t = flow.version.flow.nodes.find(n => n.id === 'want').data.transform;
+  return JSON.parse(t.slice(t.indexOf('[$filter(') + 9, t.lastIndexOf(', function($s)')));
+}
+
+/* package-data.json with the shared records and the subscription flow up to date (a copy) */
+export function refresh(data, definition) {
+  const out = structuredClone(data);
+  const r = records();
+  const shared = { Role: r.role, AccessControlPolicy: r.policy, AccessControlPolicyGroup: r.group, AccessControlPolicyGroupAccessControlPolicy: r.groupPolicy, RoleAccessControlPolicyGroup: r.roleGroup };
+  for (const { modelName, payload } of out.data) {
+    const row = shared[modelName] && payload.find(x => x.id === shared[modelName].id);
+    if (row) { Object.assign(row, shared[modelName]); }
+  }
+  const flowId = definition.packageDefinitionVersion.packageDefinitionId + 'Subscriptions';
+  const i = out.dataFlows.findIndex(f => f.header.id === flowId);
+  if (i >= 0) {
+    const old = out.dataFlows[i];
+    out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions: subscriptionsOf(old) });
+  }
+  for (const { header, version: v } of out.dataFlows.filter(f => WORK[f.header.id])) {
+    const call = v.flow.nodes.find(n => n.id === 'call').data;
+    if (call.transform === transformOf(header.id)) { continue; }
+    call.transform = transformOf(header.id);
+    v.description = v.description.replace(v.number, bumpVersion(v.number, 'patch'));
+    v.number = v.flow.version = bumpVersion(v.number, 'patch');
+    v.id = v.flow.id = `${header.id}_v${v.number.replace(/\./g, '_')}`;
+  }
+  return out;
+}
+
+export function setVersion(definition, manifest, version) {
+  const v = definition.packageDefinitionVersion, from = v.id;
+  v.id = `${v.packageDefinitionId}_pdv_${version.replace(/\./g, '_')}`;
+  v.version = manifest.version = version;
+  for (const s of definition.packageDefinitionSelections) {
+    if (s.id.startsWith(from + '_')) { s.id = v.id + s.id.slice(from.length); }
+    s.packageDefinitionVersionId = v.id;
+  }
+}
+
+/* what differs between two JSON values, one line each; list items are matched by id, not by place */
+export function diff(a, b, at = '') {
+  if (same(a, b)) { return []; }
+  const short = x => { const s = JSON.stringify(x) ?? 'nothing'; return s.length > 160 ? s.slice(0, 157) + '...' : s; };
+  const keyed = l => new Map(l.map((x, i) => [String(typeof x === 'object' && x ? x.modelName || x.header?.id || x.id || x.link || i : x), x]));
+  const lists = Array.isArray(a) && Array.isArray(b);
+  if (!lists && !(a && b && typeof a === 'object' && typeof b === 'object')) { return [`${at}: ${short(a)} -> ${short(b)}`]; }
+  const [x, y] = lists ? [keyed(a), keyed(b)] : [new Map(Object.entries(a)), new Map(Object.entries(b))];
+  const out = [];
+  for (const [k, v] of x) { if (y.has(k)) { out.push(...diff(v, y.get(k), `${at}/${k}`)); } else { out.push(`${at}: - ${lists ? short(v) : k}`); } }
+  for (const [k, v] of y) { if (!x.has(k)) { out.push(`${at}: + ${lists ? short(v) : k + ' ' + short(v)}`); } }
+  return out.length ? out : [`${at}: order`];
+}
+
+function edit(file, pairs) {
+  let s = fs.readFileSync(file, 'utf8');
+  for (const [re, to] of pairs) {
+    if (!re.test(s)) { throw new Error(`${file}: no ${re}`); }
+    s = s.replace(re, to);
+  }
+  fs.writeFileSync(file, s);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  const argv = process.argv.slice(2);
+  const opt = f => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null);
+  const dry = argv.includes('--dry-run'), bump = opt('--bump') || 'patch', note = opt('--note');
+  const ids = argv.filter((a, i) => !a.startsWith('--') && !['--bump', '--note'].includes(argv[i - 1]));
+  const all = appPackages();
+  const unknown = ids.filter(id => !all.some(p => p.id === id));
+  if (unknown.length) { console.error(`no Fuuz package in apps/${unknown.join(', apps/')}`); process.exit(2); }
+  for (const p of all.filter(x => !ids.length || ids.includes(x.id))) {
+    const entries = untar(zlib.gunzipSync(fs.readFileSync(p.file)));
+    const [definition, manifest, data] = ['definition.json', 'manifest.json', 'package-data.json'].map(n => JSON.parse(entries.find(e => e.name === n).data.toString('utf8')));
+    const next = refresh(data, definition);
+    const changes = diff(data, next);
+    if (!changes.length) { console.log(`${p.id}: ${p.name} is up to date`); continue; }
+    const version = bumpVersion(p.version, bump);
+    const before = structuredClone({ definition, manifest });
+    setVersion(definition, manifest, version);
+    console.log(`${p.id}: ${p.package} ${p.version} -> ${version}`);
+    if (dry) { for (const c of [...changes, ...diff(before, { definition, manifest })]) { console.log('  ' + c); } continue; }
+
+    for (const [n, obj] of [['definition.json', definition], ['manifest.json', manifest], ['package-data.json', next]]) { entries.find(e => e.name === n).data = Buffer.from(JSON.stringify(obj, null, 2), 'utf8'); }
+    const app = path.dirname(p.file), file = path.join(app, `${p.package}@${version}.fuuz`);
+    fs.writeFileSync(file, zlib.gzipSync(tar(entries)));
+    if (file !== p.file) { fs.rmSync(p.file); }
+    const line = note ? JSON.stringify(`${version}: ${note} `).slice(1, -1) : '';
+    const versions = [[/("version": ")[^"]*/, (m, k) => k + version], ...(line ? [[/("versionNotes": ")/, (m, k) => k + line]] : [])];
+    edit(path.join(app, 'install', 'sim.json'), [[/("packageVersion": ")[^"]*/, (m, k) => k + version]]);
+    for (const f of configsOf(p.id, app)) { edit(f, versions); }
+    const list = path.join(HERE, 'packages.json'), cfg = JSON.parse(fs.readFileSync(list, 'utf8'));
+    const entry = cfg.packages.find(x => x.id === definition.packageDefinitionVersion.packageDefinitionId);
+    if (entry) {
+      entry.version = version;
+      if (note) { entry.versionNotes = `${version}: ${note} ${entry.versionNotes || ''}`.trim(); }
+      fs.writeFileSync(list, JSON.stringify(cfg, null, 2) + '\n');
+    }
+  }
+}

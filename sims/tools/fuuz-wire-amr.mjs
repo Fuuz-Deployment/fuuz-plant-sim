@@ -25,7 +25,8 @@ export const amrDevices = sub => [
         ['visualization', 'uagv/v2/+/+/visualization', VDA('visualization'), 'VDA 5050 visualization: position and velocity of every robot, 1 Hz'],
         ['connection', 'uagv/v2/+/+/connection', VDA('connection'), 'VDA 5050 connection: ONLINE / OFFLINE / CONNECTIONBROKEN (Last Will), retained'],
         ['factsheet', 'uagv/v2/+/+/factsheet', VDA('factsheet'), 'VDA 5050 factsheet of every robot (type, limits, supported actions), retained'],
-        ['fleet', 'acme/columbus-dc/fleet/#', ['acme/columbus-dc/fleet/#'], 'Fleet manager: kpi and missions (retained, every 5 s), events, status']
+        ['fleet', 'acme/columbus-dc/fleet/#', ['acme/columbus-dc/fleet/#'], 'Fleet manager: kpi and missions (retained, every 5 s), events, status'],
+        ['steps', 'acme/columbus-dc/fleet/missions/steps', ['acme/columbus-dc/fleet/missions/steps'], 'Fleet manager: each step of a requested mission, for the flow simsAmrMissionAck to acknowledge']
       ].map(([key, name, topics, d]) => ({ t: { id: key }, row: sub(this.id, key, name, 'mqttTopics', json(topics), d) }));
     }
   }

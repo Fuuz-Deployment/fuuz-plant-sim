@@ -647,6 +647,7 @@ class Cmm extends Unit {
   override tryStart(): boolean {
     const p = this.rt.take('cmm'); if (!p) { return false; }
     this.part = p; this.result = 0; this.oot = 0;
+    if (!p.woRef.faiSerial) { p.fai = true; p.woRef.faiSerial = p.serial; }     /* the first article was scrapped: this part takes its place */
     this.total = p.fai ? p.def.faiFeatures : p.def.features;
     this.enter(CMM_PHASE.Load); return true;
   }
@@ -819,8 +820,8 @@ export class PlantRuntime extends EventEmitter {
       }
     };
     this.onAlarm = e => {
-      if (e.op !== 'raised' || e.alarm.kind !== 'catalog') { return; }
-      for (const u of this.units) { if (u instanceof Autoclave && e.alarm.id === u.bagLeakAlarm) { u.bagLeak = true; } }
+      if (e.alarm.kind !== 'catalog' || (e.op !== 'raised' && e.op !== 'cleared')) { return; }
+      for (const u of this.units) { if (u instanceof Autoclave && e.alarm.id === u.bagLeakAlarm) { u.bagLeak = e.op === 'raised'; } }
     };
     this.onReload = e => { if (e.op === 'reload') { this.reset(); } };
     sim.on('values', this.onValues);

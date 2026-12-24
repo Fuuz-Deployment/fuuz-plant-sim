@@ -263,6 +263,7 @@ test('hubApi: tenants added, switched and given to simulators; keys stored but n
     assert.equal(keyStore(home, 'mes').get(), 'sekrit-789');
     assert.equal((await call('GET', '/api/hub/tenants', { headers: { host: 'evil.example:4880' } })).status, 403, 'nothing to read either');
     assert.equal((await call('POST', '/api/hub/tenants', { body: { name: 'x'.repeat(2e5) }, headers: local })).status, 413);
+    for (const body of ['null', [], 5]) { assert.equal((await call('POST', '/api/hub/settings', { body: body === 'null' ? { toJSON: () => null } : body, headers: local })).status, 400, 'a body that is not an object'); }
     /* a saved key is not sent to another address */
     await call('POST', '/api/hub/tenants', { body: { name: 'Moved', host: 'moved.fuuz.app', apiKey: 'sekrit-000' }, headers: local });
     const same = await call('POST', '/api/hub/tenants', { body: { id: 'moved', name: 'Moved', host: 'moved.fuuz.app', apiUrl: 'https://api.moved.fuuz.app/' }, headers: local });

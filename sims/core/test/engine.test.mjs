@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Simulator } from '../src/engine.ts';
 import { coerceScalar } from '../src/types.ts';
+import { Alarms } from '../src/alarms.ts';
+import { validateGenerator } from '../src/generators.ts';
+import { StateModel } from '../src/model.ts';
+import { compile } from '../src/expr.ts';
+import { Rng } from '../src/rng.ts';
 import { csvToTags, tagsToCsv, validateConfig, normalizeConfig } from '../src/config.ts';
 import { fakeClock, preset, APP } from './lib.mjs';
 
@@ -356,4 +361,196 @@ test('scenario steps can change app settings; validateAddress sees the other tag
   assert.equal(sim.cfg.settings.putGet, false);
   sim.advance(5100);
   assert.equal(sim.cfg.settings.putGet, true);
+});
+
+test('a tag used by a scenario or a random fault cannot be removed: 409 names what uses it', () => {
+  const c = preset(); c.scenarios = [{ id: 'jam', steps: [{ atS: 0, action: 'write', tag: 'Q1', value: 1 }] }];
+  c.tags.push({ id: 'Q1', dataType: 'float32' }, { id: 'Q2', dataType: 'float32' }); c.randomFaults = [{ target: 'Q2', type: 'stuck', mtbfS: 1e9 }];
+  const sim = make(c);
+  assert.throws(() => sim.removeTag('Q1'), e => e.status === 409 && /scenario jam/.test(e.message));
+  assert.throws(() => sim.removeTag('Q2'), e => e.status === 409 && /random fault stuck/.test(e.message));
+  sim.setScenarios([]); sim.setRandomFaults([]);
+  sim.removeTag('Q1'); sim.removeTag('Q2');
+  assert.deepEqual(sim.validate(sim.cfg), []);
+});
+
+test('nested state generators are validated; a refused tag leaves the configuration as it was', () => {
+  const bad = { type: 'state', values: { Running: { type: 'expr', expr: '1 +' } } };
+  assert.ok(validateGenerator(bad, new Set())[0].startsWith('values.Running: '));
+  const sim = make(), before = sim.exportConfig();
+  assert.throws(() => sim.addTag({ id: 'N', dataType: 'float32', generator: bad }), { status: 400 });
+  assert.throws(() => sim.updateTag('Speed', { generator: bad }), { status: 400 });
+  assert.deepEqual(sim.exportConfig(), before);
+});
+
+test('names every object has (constructor, toString) are not types, states or functions', () => {
+  const sim = make();
+  assert.throws(() => sim.addTag({ id: 'N', dataType: 'constructor' }), { status: 400 });
+  assert.throws(() => sim.addTag({ id: 'N', dataType: 'bool', generator: { type: 'toString' } }), { status: 400 });
+  assert.throws(() => sim.injectFault({ target: 'device', type: 'constructor' }), { status: 400 });
+  assert.throws(() => sim.injectFault({ target: 'Speed', type: 'constructor' }), { status: 400 });
+  assert.throws(() => sim.setState('constructor'));
+  assert.throws(() => compile('constructor(1)'), /constructor/);
+});
+
+test('an import while the device is powered off opens the link again, and a refused import changes nothing', () => {
+  const sim = make(), links = [];
+  sim.on('link', l => links.push(l.powered));
+  sim.injectFault({ target: 'device', type: 'powerOff' });
+  sim.importConfig(preset());
+  assert.deepEqual(links, [false, true]);
+  const s2 = make(preset(), { modelFactory: (m, rng) => { if (m.refuse) { throw new Error('no'); } return new StateModel(m, rng); } });
+  const before = s2.exportConfig(), c = preset(); c.model = { ...c.model, refuse: true };
+  assert.throws(() => s2.importConfig(c), /no/);
+  assert.deepEqual(s2.exportConfig(), before);
+  s2.advance(1000);
+});
+
+test('tags keep updating after the clock is set back', () => {
+  let now = 1e12; const sim = new Simulator(preset(), { app: APP, clock: () => now });
+  sim.tick(); now -= 3600e3; sim.tick();
+  let n = 0; sim.on('values', b => { n += b.length; });
+  for (let i = 0; i < 40; i++) { now += 50; sim.tick(); }
+  assert.ok(n > 5, 'values after the step back: ' + n);
+});
+
+test('array tags: faults keep their state per element, and decimals round every element', () => {
+  const sim = make();
+  sim.addTag({ id: 'A', dataType: 'float64', arrayLength: 3, decimals: 1, generator: { type: 'manual', value: [1.26, 2.26, 3.26] } });
+  sim.advance(2100);
+  assert.deepEqual(sim.get('A').value, [1.3, 2.3, 3.3]);
+  const f = sim.injectFault({ target: 'A', type: 'stuck' });
+  sim.advance(2100);
+  assert.deepEqual(sim.get('A').value, [1.3, 2.3, 3.3]);
+  sim.clearFault(f.id);
+  sim.injectFault({ target: 'A', type: 'drift', params: { ratePerS: 1 } });
+  sim.advance(5000);
+  const [a, b, c] = sim.get('A').value;
+  assert.ok(a > 4 && a < 7 && Math.abs(b - a - 1) < 0.11 && Math.abs(c - b - 1) < 0.11, `one drift each: ${a}, ${b}, ${c}`);
+});
+
+test('a write during a tag fault shows the faulted value; the true value is back when the fault ends', () => {
+  const sim = make();
+  sim.addTag({ id: 'M', dataType: 'float64', writable: true, generator: { type: 'manual', value: 10 } });
+  sim.advance(1100);
+  const f = sim.injectFault({ target: 'M', type: 'offset', params: { value: 5 } }), q = sim.injectFault({ target: 'M', type: 'quality' });
+  const seen = []; sim.on('values', b => { for (const v of b) { if (v.id === 'M') { seen.push(v); } } });
+  for (let i = 0; i < 40; i++) { sim.write('M', 20, 'model'); sim.advance(50); assert.deepEqual([sim.get('M').value, sim.get('M').quality], [25, 'bad']); }
+  assert.ok(seen.length >= 40 && seen.every(v => v.value === 25 && v.quality === 'bad'));
+  sim.updateTag('M', { description: 'edited' });
+  sim.clearFault(f.id); sim.clearFault(q.id); sim.advance(1100);
+  assert.deepEqual([sim.get('M').value, sim.get('M').quality], [20, 'good']);
+  sim.injectFault({ target: 'M', type: 'stuck' });
+  sim.write('M', 30, 'client');
+  assert.equal(sim.get('M').value, 20);
+});
+
+test('a client can write only finite numbers to a numeric tag; the simulator itself may write NaN', () => {
+  const sim = make();
+  sim.addTag({ id: 'F', dataType: 'float32', writable: true, generator: { type: 'manual', value: 1 } });
+  sim.addTag({ id: 'I', dataType: 'int16', arrayLength: 2, writable: true, generator: { type: 'manual', value: [1, 2] } });
+  for (const source of ['client', 'ui']) {
+    for (const v of [NaN, Infinity, 1e300, 'abc', '', ' ', { a: 1 }, null, undefined, [], [NaN]]) { assert.throws(() => sim.write('F', v, source), { status: 400 }, String(v)); }
+    for (const v of [[1, null], [1, 'x'], [NaN, 1]]) { assert.throws(() => sim.write('I', v, source), { status: 400 }); }
+  }
+  assert.equal(sim.get('F').value, 1);
+  assert.deepEqual(sim.get('I').value, [1, 2]);
+  for (const [v, want] of [[2.5, 2.5], ['3.5', 3.5], [4n, 4], [true, 1]]) { sim.write('F', v, 'client'); assert.equal(sim.get('F').value, want); }
+  sim.write('I', ['5', 6n], 'client');
+  assert.deepEqual(sim.get('I').value, [5, 6]);
+  sim.write('F', NaN, 'model');
+  assert.ok(Number.isNaN(sim.get('F').value));
+});
+
+test('alarms that go with their state, tag or catalog entry are reported as they go', () => {
+  const c = preset(); c.alarms = [{ id: 'S1', text: 'one' }, { id: 'S2', text: 'two' }];
+  c.model = { initial: 'A', states: { A: { alarm: 'S1' }, B: { alarm: 'S2' } } };
+  c.scenarios = []; c.postings = [];
+  const sim = make(c), ops = [], states = [];
+  sim.on('alarm', e => ops.push(e.op + ' ' + e.alarm.id)); sim.on('state', e => states.push(e.prev + '>' + e.state));
+  sim.on('structure', e => { if (e.op === 'reload') { assert.ok(sim.snapshot().alarms.active.some(a => a.id === 'S1'), 'in the snapshot of the reload'); } });
+  sim.importConfig(c);
+  sim.setModel({ initial: 'B', states: { A: { alarm: 'S1' }, B: { alarm: 'S2' } } });
+  assert.deepEqual(states, ['A>B']);
+  assert.deepEqual(ops, ['cleared S1', 'raised S2']);
+  sim.setAlarmCatalog([...c.alarms, { id: 'X' }]); sim.raiseAlarm('X');
+  ops.length = 0; sim.setAlarmCatalog(c.alarms);
+  assert.deepEqual(ops, ['cleared X', 'removed X']);
+  sim.addTag({ id: 'L', dataType: 'float64', generator: { type: 'manual', value: 99 }, alarms: [{ type: 'hi', limit: 50 }] });
+  sim.advance(1100); ops.length = 0;
+  sim.updateTag('L', { description: 'edited' });
+  assert.deepEqual(ops, [], 'an edit elsewhere keeps the alarm');
+  sim.removeTag('L');
+  assert.deepEqual(ops.map(x => x.split(' ')[0]), ['cleared', 'removed']);
+});
+
+test('dropping a tag forgets its pending delayed alarms', () => {
+  const al = new Alarms(), t = { id: 'T', dataType: 'float64', alarms: [{ type: 'hi', limit: 5, delayS: 10 }] };
+  al.evaluate(t, 9, 0, 0, {});
+  al.dropTag('T', 1);
+  assert.deepEqual(al.evaluate(t, 9, 11, 11, {}), []);
+});
+
+test('a finished scenario: stop clears the faults it left, a rerun replaces them', () => {
+  const c = preset(); c.scenarios = [{ id: 'x', steps: [{ atS: 0, action: 'fault', fault: { target: 'device', type: 'latency', params: { ms: 5 } } }] }];
+  const sim = make(c);
+  sim.runScenario('x'); sim.advance(200);
+  assert.equal(sim.faults.list().length, 1);
+  sim.runScenario('x'); sim.advance(200);
+  assert.equal(sim.faults.list().length, 1);
+  sim.stopScenario('x');
+  assert.equal(sim.faults.list().length, 0);
+  assert.throws(() => sim.stopScenario('x'), { status: 404 });
+});
+
+test('scenario fault steps are checked like any fault', () => {
+  const sim = make();
+  assert.throws(() => sim.setScenarios([{ id: 'x', steps: [{ atS: 0, action: 'fault', fault: { target: 'device', type: 'nope' } }] }]), { status: 400 });
+});
+
+test('states keep their share of time at any time factor; a dwell of 0 does not hang', () => {
+  const m = new StateModel({ initial: 'A', states: { A: { dwellS: 1, next: { B: 1 } }, B: { dwellS: 3, next: { A: 1 } } } }, new Rng('s', 'm'));
+  let a = 0;
+  for (let i = 0; i < 1000; i++) { m.tick(2.5); if (m.state === 'A') { a++; } }
+  assert.ok(a > 200 && a < 300, 'A holds a quarter of the time: ' + a / 1000);
+  new StateModel({ initial: 'A', states: { A: { dwellS: 0, next: { B: 1 } }, B: { dwellS: 0, next: { A: 1 } } } }, new Rng('s', 'm')).tick(1);
+});
+
+test('a failing tick is logged once until it works again', () => {
+  const sim = make(); let fail = true; sim.tick = () => { if (fail) { throw new Error('boom'); } };
+  for (let i = 0; i < 5; i++) { sim._safeTick(); }
+  fail = false; sim._safeTick(); fail = true; sim._safeTick();
+  assert.equal(sim.log.since(0).filter(e => /boom/.test(e.summary)).length, 2);
+});
+
+test('configuration: wrong entries are errors, not exceptions; numbers must be finite', () => {
+  const errs = patch => validateConfig(normalizeConfig({ ...preset(), ...patch })).map(e => e.path);
+  assert.ok(errs({ groups: [null] }).includes('groups[0]'));
+  assert.ok(errs({ alarms: [null] }).includes('alarms[0]'));
+  assert.ok(errs({ scenarios: [null] }).includes('scenarios[0]'));
+  assert.ok(errs({ postings: [null] }).includes('postings[0]'));
+  assert.ok(errs({ model: { initial: 'A', states: { A: null } } }).includes('model.states.A'));
+  assert.throws(() => normalizeConfig({ ...preset(), tags: [null] }), { status: 400 });
+  const sim = make();
+  for (const p of [{ updateMs: Infinity }, { timeFactor: Infinity }]) { assert.throws(() => sim.setDevice(p), { status: 400 }); }
+  for (const p of [{ updateMs: Infinity }, { decimals: 1.5 }, { decimals: -1 }, { decimals: 400 }]) { assert.throws(() => sim.updateTag('Speed', p), { status: 400 }); }
+});
+
+test('datetime values stay within what a Date can hold', () => {
+  assert.doesNotThrow(() => new Date(coerceScalar('datetime', 1e300)).toISOString());
+  assert.doesNotThrow(() => new Date(coerceScalar('datetime', -1e18)).toISOString());
+});
+
+test('CSV keeps maxLength and noise, and a file without min and max columns sets no range', () => {
+  const tags = [{ id: 'S', dataType: 'string', maxLength: 12 }, { id: 'N', dataType: 'float32', noise: { sigma: 0.5 } }];
+  const back = csvToTags(tagsToCsv(tags));
+  assert.equal(back[0].maxLength, 12);
+  assert.deepEqual(back[1].noise, { sigma: 0.5 });
+  assert.equal(csvToTags('id,dataType\nX,float32\n')[0].range, undefined);
+});
+
+test('client request rate counts every request, also in blocks', () => {
+  const reg = make().clients, c = reg.add({ remote: 'x' });
+  for (let i = 0; i < 50; i++) { c.request(100); }
+  assert.equal(reg.list()[0].ratePerS, 500);
 });

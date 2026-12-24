@@ -24,8 +24,9 @@ A fresh `POST /plant` starts sim time at the wall clock (rounded up to the step 
 - **Pause**: sim time stops. No samples, so values and source timestamps stay where they were; server timestamps
   keep moving. A monitored item with the default trigger (StatusValue) gets no notifications while paused.
 - **Host lag**: the engine catches up in bounded steps; samples keep their grid timestamps even when they are
-  published late. More than 60 sim-s × timeFactor behind (a suspended host), the clock re-anchors to the engine:
-  sim time resumes from where the engine is, and the skipped wall time is never simulated.
+  published late. More than 60 sim-s × timeFactor behind (the computer slept), sim time jumps to the wall clock, as
+  after a restart: `max(wall now, engine time)`, so it never goes back. The skipped time is never simulated: machines
+  carry on from the state they were in, and history has a gap.
 - **Sensor effects** (profile.md § Sensor faults and effects):
 
 | Effect | Value | Quality | sourceTimestamp |

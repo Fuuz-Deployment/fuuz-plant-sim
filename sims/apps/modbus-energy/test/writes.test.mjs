@@ -1,7 +1,8 @@
 /* Writes are all or none; units[].partialWrite; rejected writes are logged rate-limited. modbus-serial is the client. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startApp, toF32, f32, sleep } from './lib.mjs';
+import net from 'node:net';
+import { startApp, raw, toF32, f32, sleep } from './lib.mjs';
 
 let app, c;
 const HR = (id, extra = {}) => ({ id, name: id, unit: '', generator: { type: 'manual', value: 0 }, ...extra });
@@ -66,4 +67,28 @@ test('rejected writes: the first per register is logged, the rest are summarized
   assert.match(lines[0], /write rejected: unit 1 FC6 holding register 3 exception 04/);
   assert.match(rejects.flush(), /3 more rejected writes in the last 10 s: unit 1 FC6 holding register 3 exception 04 ×3/);
   assert.equal(rejects.counts()['unit 1 FC6 holding register 3 exception 04'], 4);
+});
+
+test('FC23 with a read range that is not mapped → 02, and nothing is written', async () => {
+  await c.writeRegister(2, 77);
+  const pdu = Buffer.from([23, 0, 199, 0, 1, 0, 2, 0, 1, 2, 0x06, 0x72]);
+  const r = await raw(app.server.port, 1, pdu);
+  assert.deepEqual([...r], [0x97, 2]);
+  assert.equal(val('DriveRef2'), 77);
+});
+
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (!await fn()) { if (Date.now() - t0 > ms) { throw new Error('timed out'); } await sleep(50); } };
+
+test('power on while another program holds the port: logged and tried again, then it listens', async () => {
+  const app = await startApp('abb-acs880-fena21');
+  const { port } = app.server;
+  const squatter = net.createServer();
+  try {
+    const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, '127.0.0.1', () => r(true)); }));
+    app.sim.clearFault(f.id);
+    await until(() => app.sim.log.entries.some(e => /cannot listen on .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(() => new Promise(r => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.once('error', () => r(false)); }));
+  } finally { squatter.close(); await app.stop(); }
 });

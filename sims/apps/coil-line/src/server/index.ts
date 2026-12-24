@@ -67,6 +67,7 @@ export class PlantSimServer {
   queue: Promise<unknown>;
   suspended: boolean;
   restartTimer: NodeJS.Timeout | undefined;
+  retryTimer: NodeJS.Timeout | undefined;
   startedIdentity: string | undefined;
   simHandlers: { link: (l: Link) => void; device: (e: DeviceEvent) => void; structure: (e: StructureEvent) => void };
   bridgeHandlers: { plant: (e: { engine: Engine; rebuild: boolean }) => void };
@@ -86,6 +87,7 @@ export class PlantSimServer {
     this.queue = Promise.resolve();
     this.suspended = false;
     this.restartTimer = undefined;
+    this.retryTimer = undefined;
     this.simHandlers = {
       link: (l: Link) => { void this.serial(() => this.applyLink(l)); },
       /* only a real change of name / identity (a config reload emits changed ['*'] every time) */
@@ -107,13 +109,19 @@ export class PlantSimServer {
   get endpointUrl(): string | null { return this.server ? this.server.getEndpointUrl() : null; }
   get running(): boolean { return !!this.server; }
 
-  async start(): Promise<unknown> { return this.serial(() => this._start()); }
+  /* the first start: its error is the caller's, so a taken port ends the program; later ones are logged (serial) */
+  start(): Promise<void> {
+    const run = this.queue.then(() => this._start());
+    this.queue = run.catch(() => {});
+    return run;
+  }
   async stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
     for (const [ev, fn] of Object.entries(this.simHandlers)) { this.sim.off(ev, fn); }
     for (const [ev, fn] of Object.entries(this.bridgeHandlers)) { this.bridge.off(ev, fn); }
     await this.stop();
+    clearTimeout(this.retryTimer);
   }
 
   restartSoon(why: string): void {
@@ -122,7 +130,7 @@ export class PlantSimServer {
       if (!this.server) { return; }
       this.sim.log.add({ dir: 'info', summary: `OPC UA server restarting (${why})` });
       await this._stop();
-      if (this.sim.link().powered) { await this._start(); }
+      await this._reopen();
     }), 300);
   }
 
@@ -133,6 +141,15 @@ export class PlantSimServer {
       this.sim.log.add({ dir: 'info', summary: `OPC UA address space built: ${n} nodes under ${engine.plant.enterprise.code}/${engine.plant.site.code}` });
     } else {
       this.space.sync();
+    }
+  }
+
+  /* open the endpoint again after power on or a restart; a port taken meanwhile is tried again until it is free */
+  async _reopen(): Promise<void> {
+    try { await this._start(); } catch (e) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.serial(() => this._reopen()), 2000);
+      throw e;
     }
   }
 
@@ -170,7 +187,7 @@ export class PlantSimServer {
     });
     const n = this.space.build(this.bridge.engine);
     this.hookServer(server);
-    await server.start();
+    try { await server.start(); } catch (e) { await server.shutdown(0); throw e; }
     this.server = server;
     this.suspended = false;
     const l = this.sim.link();
@@ -241,7 +258,7 @@ export class PlantSimServer {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
-    if (!this.server) { await this._start(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
+    if (!this.server) { await this._reopen(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
     /* (the server always has its one endpoint) */
     const ep = this.server.endpoints[0] as OPCUAServerEndPoint;
     const wantSuspended = !l.up || !l.accept;
@@ -274,6 +291,6 @@ function describe(name: string, r: RequestLike): string {
 
 export async function startServer(sim: Sim, bridge: PlantBridge, opts: ServerOptions): Promise<PlantSimServer> {
   const s = new PlantSimServer(sim, bridge, opts);
-  await s.start();
+  try { await s.start(); } catch (e) { await s.close(); throw e; }
   return s;
 }

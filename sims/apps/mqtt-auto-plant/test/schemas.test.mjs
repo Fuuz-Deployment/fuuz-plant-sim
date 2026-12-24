@@ -51,6 +51,11 @@ test('settings.plant: the defaults pass; numbers or numeric strings; each bad va
   assert.deepEqual(plantErrors({ pbsCap: '' }), ['plant.pbsCap must be > 0']);
   assert.deepEqual(plantErrors({ shiftHours: 2 }), ['plant.shiftHours must be 4..12']);
   assert.deepEqual(plantErrors({ capChangeS: true }), ['plant.capChangeS must be > 0']);
+  assert.deepEqual(plantErrors({ bodyCycleS: Infinity }), ['plant.bodyCycleS must be > 0']);
+  assert.deepEqual(plantErrors({ pbsCap: 1e9 }), ['plant.pbsCap must be <= 10000']);
+  assert.deepEqual(plantErrors({ tipDressWelds: 0 }), ['plant.tipDressWelds must be >= 1']);
+  assert.deepEqual(plantErrors({ eolRepairS: { min: 60, max: 120 } }), []);
+  for (const r of [5, { min: 9, max: 1 }, { min: -1, max: 1 }, { min: 'x', max: 1 }]) { assert.deepEqual(plantErrors({ eolRepairS: r }), ['plant.eolRepairS must be { min, max } in seconds, 0 <= min <= max']); }
   /* the MQTT settings keep the mqtt-factory checks, before the plant's */
   assert.deepEqual(validateSettings({ mqttVersion: 3, plant: { gaMtbfS: -1 } }), ['mqttVersion must be 4 (3.1.1) or 5', 'plant.gaMtbfS must be > 0']);
 });

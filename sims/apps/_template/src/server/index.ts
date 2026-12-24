@@ -15,11 +15,13 @@
  *   5. read values with sim.get(id), write with sim.write(id, v, 'client') (403 = read-only)
  *   6. react to 'structure' (tags added / removed) and 'device' (rename, identity) events
  *   7. log decoded requests and replies when sim.log.on
+ *   8. bound what a client can make you buffer (MAX_LINE)
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
 import type { ClientHandle, DeviceEvent, HttpError, Link, Sim, StructureEvent } from '@fuuz-sims/sdk';
 
+const MAX_LINE = 65536;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 export interface TemplateServer { readonly port: number; close(): Promise<void> }
@@ -75,6 +77,7 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
           }
         });
       }
+      if (buf.length > MAX_LINE) { client.error('line too long'); sock.destroy(); }
     });
     const done = () => { if (sockets.delete(sock)) { client.close(); } };
     sock.on('close', done);
@@ -82,9 +85,9 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
   };
 
   const listen = () => new Promise<void>((res, rej) => {
-    server = net.createServer(onConnection);
-    server.once('error', rej);
-    server.listen(port, host, () => { port = (server!.address() as AddressInfo).port; res(); });
+    const s = server = net.createServer(onConnection);
+    s.once('error', e => { if (server === s) { server = null; } rej(e); });   /* not listening: the next power on tries again */
+    s.listen(port, host, () => { port = (s.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
     for (const s of sockets.keys()) { s.destroy(); }
@@ -96,7 +99,10 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
   /* power and link changes: close the port when powered off, drop sockets when the link is down */
   const onLink = async (l: Link) => {
     if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
-    if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
+    if (!server) {
+      try { await listen(); } catch (e) { sim.log.add({ dir: 'error', summary: `power on: port ${port} not opened: ${(e as Error).message}` }); return; }
+      sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port });
+    }
     if (!l.up) { for (const s of sockets.keys()) { s.destroy(); } }
   };
   sim.on('link', onLink);

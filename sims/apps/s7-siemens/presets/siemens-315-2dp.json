@@ -324,9 +324,8 @@
       "name": "\"Line\".GoodCount",
       "dataType": "int32",
       "generator": {
-        "type": "counter",
-        "ratePerS": 2,
-        "when": "state == 'Running'"
+        "type": "manual",
+        "value": 0
       },
       "address": {
         "area": "DB",
@@ -343,9 +342,8 @@
       "name": "\"Line\".RejectCount",
       "dataType": "int32",
       "generator": {
-        "type": "counter",
-        "ratePerS": 0.04,
-        "when": "state == 'Running'"
+        "type": "manual",
+        "value": 0
       },
       "address": {
         "area": "DB",
@@ -455,7 +453,7 @@
       }
     },
     {
-      "description": "",
+      "description": "Running time; starts again at 0 when a TIME is full (24.8 days)",
       "unit": "ms",
       "writable": false,
       "id": "RunTime",
@@ -464,6 +462,7 @@
       "generator": {
         "type": "counter",
         "ratePerS": 1000,
+        "rollover": 2147483648,
         "when": "state == 'Running'"
       },
       "address": {
@@ -2594,10 +2593,8 @@
       "name": "C1 case count",
       "dataType": "int16",
       "generator": {
-        "type": "counter",
-        "ratePerS": 0.2,
-        "rollover": 1000,
-        "when": "state == 'Running'"
+        "type": "manual",
+        "value": 0
       },
       "address": {
         "area": "C",
@@ -2613,10 +2610,8 @@
       "name": "C2 pallet count",
       "dataType": "int16",
       "generator": {
-        "type": "counter",
-        "ratePerS": 0.005,
-        "rollover": 1000,
-        "when": "state == 'Running'"
+        "type": "manual",
+        "value": 0
       },
       "address": {
         "area": "C",

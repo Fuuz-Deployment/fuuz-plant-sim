@@ -8,7 +8,8 @@
  */
 import type { DataItem, DeviceModelDoc, ModelNode } from './devices.ts';
 
-export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' } as Record<string, string>)[c] ?? c);
+/* escaped, without the characters XML 1.0 does not allow (most control characters, lone surrogates) */
+export const esc = (s: unknown): string => String(s ?? '').replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' } as Record<string, string>)[c] ?? c);
 
 const attrs = (obj: Readonly<Record<string, unknown>>): string => Object.entries(obj).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
 

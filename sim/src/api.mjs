@@ -34,7 +34,10 @@ async function readBody(req) {
   let n = 0;
   for await (const c of req) { n += c.length; if (n > 1e6) { throw Object.assign(new Error('body too large'), { status: 400 }); } chunks.push(c); }
   if (!n) { return {}; }
-  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(new Error('bad JSON'), { status: 400 }); }
+  let body;
+  try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { throw Object.assign(new Error('bad JSON'), { status: 400 }); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) { throw Object.assign(new Error('the body must be a JSON object'), { status: 400 }); }
+  return body;
 }
 
 export function createApi(sim) {

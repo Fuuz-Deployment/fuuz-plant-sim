@@ -182,6 +182,17 @@ test('writes: UNS <topic>/cmd and Sparkplug DCMD change writable tags; read-only
   assert.notEqual(sim.get('GA_LINE_JPH').value, 1, 'read-only');
 });
 
+test('a value a numeric tag cannot take is refused and changes nothing; an empty group or prefix means the one of this plant', async () => {
+  const id = 'GA_LINE_TaktTime', before = sim.get(id).value, seq0 = sim.log.seq;
+  for (const p of ['abc', '{"value":{}}', 'null']) { await host.publishAsync('acme/spartanburg/assembly/ga-line/TaktTime/cmd', p); }
+  const refused = () => sim.log.entries.filter(e => e.seq > seq0 && /TaktTime refused/.test(e.summary)).length;
+  await waitFor(() => refused() === 3, 3000);
+  assert.equal(sim.get(id).value, before);
+  const empty = Object.create(ctx.server, { sim: { value: { cfg: { ...sim.cfg, settings: { ...sim.cfg.settings, groupId: '', unsPrefix: '' } } } } });
+  assert.equal(empty.settings().groupId, 'ACME-Spartanburg');
+  assert.equal(empty.settings().unsPrefix, 'acme/spartanburg');
+});
+
 test('comm loss: Wills fire (NDEATH, UNS _status offline as JSON), sessions return with bdSeq + 1', async () => {
   const from = msgs.length;
   await api('POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 2 });

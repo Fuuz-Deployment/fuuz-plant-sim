@@ -112,3 +112,57 @@ test('power off closes the port', async () => {
   const fx = await api('GET', '/api/faults');
   for (const f of (fx.active || fx)) { if (f.type === 'powerOff') { await api('DELETE', '/api/faults/' + f.id); } }
 });
+
+const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (!await fn()) { if (Date.now() - t0 > ms) { throw new Error('timed out'); } await new Promise(r => setTimeout(r, 50)); } };
+
+test('a length header that does not match the message → 0004 invalid data', async () => {
+  await until(async () => { const c = client(); const ok = await c.ready; c.close(); return ok; });
+  const c = client();
+  await c.ready;
+  c.send(1);
+  await c.next('0002');
+  c.raw('9999' + frame(43).slice(4));
+  assert.equal((await c.next('0004')).data, '004301');
+  c.send(43);
+  assert.equal((await c.next('0005')).data, '0043', 'the connection goes on');
+  c.close();
+});
+
+test('time acceleration loses no rundowns: at 60x and 2 s a cycle about 30 a second', async () => {
+  await api('PUT', '/api/device', { timeFactor: 60 });
+  ctx.sim.write('CycleTimeS', 2, 'client');
+  const id = () => ctx.sim.get('TighteningId').value;
+  await until(() => ctx.sim.deviceView().state === 'Running');
+  await new Promise(r => setTimeout(r, 500));
+  const n0 = id(), t0 = ctx.sim.simT;
+  await new Promise(r => setTimeout(r, 2000));
+  const expected = (ctx.sim.simT - t0) / 2;
+  await api('PUT', '/api/device', { timeFactor: 1 });
+  assert.ok(id() - n0 > expected * 0.7, `${id() - n0} rundowns, about ${expected} expected`);
+});
+
+test('the tightening id goes on after a restart', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'op-id-'));
+  const start = () => main({ env: { STATE_FILE: path.join(dir, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0 });
+  try {
+    for (const last of [2, 4]) {
+      const x = await start();
+      x.server.tighten(); x.server.tighten();
+      const id = x.sim.get('TighteningId').value;
+      await x.server.close(); await x.shutdown();
+      assert.equal(id, last);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('power on while another program holds the port: logged and tried again, then it listens', async () => {
+  const f = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+  const squatter = net.createServer();
+  try {
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, '0.0.0.0', () => r(true)); }));
+    ctx.sim.clearFault(f.id);
+    await until(() => ctx.sim.log.entries.some(e => /cannot listen on .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(async () => { const c = client(); const ok = await c.ready; c.close(); return ok; });
+  } finally { squatter.close(); }
+});

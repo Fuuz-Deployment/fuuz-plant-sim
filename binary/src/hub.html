@@ -832,7 +832,8 @@ const RENDER = {
       '<dt>Ports</dt><dd>home page ' + esc(a.ports?.console) + ' · control API ' + esc(a.ports?.api) + ' · OPC UA ' + esc(a.ports?.opcua) + '</dd>' +
       '<dt>MCP</dt><dd>' + (D.mcp ? esc(D.mcp.protocolVersions.join(', ')) + ' · ' + esc(D.mcp.extensions.join(', ')) : '') + '</dd>' +
       '<dt>Shortcuts</dt><dd><code>fuuz-sim install-shortcuts</code> · <code>fuuz-sim uninstall-shortcuts</code></dd>' +
-      '<dt>Open a page</dt><dd><code>fuuz-sim open --page fuuz/packages</code> (any route after <code>#/</code>)</dd></dl>');
+      '<dt>Open a page</dt><dd><code>fuuz-sim open --page fuuz/packages</code> (any route after <code>#/</code>)</dd>' +
+      '<dt>Licences</dt><dd><a href="/license.txt" target="_blank" rel="noopener">Apache License 2.0</a> · <a href="/third-party-notices.txt" target="_blank" rel="noopener">Third-party notices</a>: the open-source software in this program</dd></dl>');
   }
 };
 

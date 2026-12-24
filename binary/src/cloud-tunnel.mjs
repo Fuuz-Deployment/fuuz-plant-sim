@@ -95,12 +95,21 @@ export class CloudflaredProvider {
     child.stdout.on('data', onData); child.stderr.on('data', onData);
     const upTimer = setTimeout(() => { if (this.child === child && this.state !== 'running') { this.state = 'running'; } }, 2000);
     upTimer.unref?.();
-    child.on('error', e => { this.error = e.code === 'ENOENT' ? 'cloudflared is not at ' + bin : e.message; });
-    child.on('exit', (code, signal) => {
+    /* it is over: 'exit', or only 'error' when it could not be started (no such file, no right to run it) */
+    const ended = note => {
       clearTimeout(upTimer);
-      if (typeof out === 'number') { try { fs.writeSync(out, '--- cloudflared exited ' + (signal || code) + '\n'); fs.closeSync(out); } catch { /* closed */ } }
-      if (this.child !== child) { return; }
+      if (typeof out === 'number') { try { fs.writeSync(out, '--- cloudflared ' + note + '\n'); fs.closeSync(out); } catch { /* closed */ } }
+      if (this.child !== child) { return false; }
       this.child = null; this.connected = false;
+      return true;
+    };
+    child.on('error', e => {
+      if (child.pid !== undefined) { this.error = e.message; return; }
+      const why = e.code === 'ENOENT' ? 'cloudflared is not at ' + bin : 'cloudflared could not be started: ' + e.message;
+      if (ended('not started: ' + e.message)) { this.state = this.wanted ? 'failed' : 'stopped'; this.error = why; this.log('[cloud] ' + why); }
+    });
+    child.on('exit', (code, signal) => {
+      if (!ended('exited ' + (signal || code))) { return; }
       if (!this.wanted) { this.state = 'stopped'; return; }
       /* it ended on its own: again, after a pause that grows, and resets after a long run */
       if (Date.now() - at > this.upAfterMs) { this.restarts = 0; }
@@ -112,7 +121,7 @@ export class CloudflaredProvider {
       this.timer = setTimeout(() => { this.timer = null; if (this.wanted && !this.child) { if (this.needs().length) { this.state = 'unconfigured'; return; } this.spawnOnce(); } }, wait);
       this.timer.unref?.();
     });
-    this.log('[cloud] cloudflared started (pid ' + child.pid + ')');
+    if (child.pid !== undefined) { this.log('[cloud] cloudflared started (pid ' + child.pid + ')'); }
   }
 
   async stop() {
@@ -120,6 +129,7 @@ export class CloudflaredProvider {
     clearTimeout(this.timer); this.timer = null;
     const child = this.child;
     if (!child) { this.state = 'stopped'; return this.status(); }
+    if (child.pid === undefined) { this.child = null; this.state = 'stopped'; return this.status(); } /* it never started */
     const gone = new Promise(r => child.once('exit', r));
     if (WIN) { spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } else { try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch { /* gone */ } } }
     const t = setTimeout(() => { try { WIN ? child.kill() : process.kill(-child.pid, 'SIGKILL'); } catch { /* gone */ } }, 5000);

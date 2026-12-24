@@ -53,7 +53,7 @@ it, so a refused write changes nothing (the mailbox keeps its last accepted requ
 | not-writable | BadNotWritable | any other node (node-opcua answers this itself for read-only nodes) |
 | type-mismatch | BadTypeMismatch | wrong scalar type (a Double into the mailbox, a String into the watchdog), an array |
 | out-of-range | BadOutOfRange | NaN / ±Infinity, a watchdog value that is not a UInt32 integer, a request over 65 535 characters |
-| invalid-argument | BadInvalidArgument | a mailbox String that is not a JSON object with a numeric `seq` |
+| invalid-argument | BadInvalidArgument | a mailbox String that is not a JSON object with a whole number `seq` from 1 to 4294967295 |
 | unknown | BadNodeIdUnknown | the node has no mailbox / watchdog in the active plant |
 
 A well-formed request is always accepted (Good): the command's own result (Acknowledged / Failed, a

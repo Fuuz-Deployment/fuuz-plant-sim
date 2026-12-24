@@ -241,6 +241,8 @@ export class BuildingModel implements DeviceModel {
     if (this.on('CMD_AlarmAck', false)) { this.sim.ackAllAlarms(); this._w('CMD_AlarmAck', false, true); }
     for (const n of AHUS) {
       if (this.on(`AHU${n}_FilterReset`, false)) { this.ahu[n].loading = 1; this._w(`AHU${n}_FilterReset`, false, true); }
+      /* a tripped freeze stat is reset by switching the unit off once its mixed air has warmed up again */
+      if (!this.on(`AHU${n}_Enable`) && this.ahu[n].mat > 40) { this._clear(n === 1 ? ALARM.FRZ1 : ALARM.FRZ2); }
     }
     const ovMin = num(this.settings().overrideMin, 120);
     /* override buttons: a rising edge starts the timer; on expiry the controller writes the coil back to 0 */
@@ -334,8 +336,10 @@ export class BuildingModel implements DeviceModel {
     const dow = d.getUTCDay(), minute = d.getUTCHours() * 60 + d.getUTCMinutes();
     const start = this.sp('SP_OccStartMin', 420, 0, 1439), end = this.sp('SP_OccEndMin', 1080, 1, 1440);
     const days = Math.round(this.sp('SP_OccDays', 62, 0, 127));
-    const occDay = !!(days & (1 << dow));
-    const occNow = occDay && minute >= start && minute < end;
+    const occOn = (day: number) => !!(days & (1 << day));
+    const occDay = occOn(dow);
+    /* a start after the end is a night schedule: the hours after midnight belong to the day before */
+    const occNow = start <= end ? occDay && minute >= start && minute < end : (occDay && minute >= start) || (occOn((dow + 6) % 7) && minute < end);
     let mode = occNow ? 1 : 0;
     /* optimal start: earlier the further the zones are from the occupied band (15 min per °F, 15..120 min) */
     if (!occNow && occDay && s.optimalStart !== false && minute < start) {
@@ -367,7 +371,9 @@ export class BuildingModel implements DeviceModel {
     if (!b.occupied && !overridden) { return 0; }
     if (!b.occupied && overridden) { return 0.15; }
     const m = b.minute as number, s = b.start as number, e = b.end as number;
-    let f = clamp((m - s + 10) / 90, 0, 1) * clamp((e - m) / 90, 0, 1);
+    /* minutes into and left of the occupied period, which may cross midnight */
+    const into = s > e && m < s ? m - s + 1440 : m - s, left = s > e && m >= s ? e - m + 1440 : e - m;
+    let f = clamp((into + 10) / 90, 0, 1) * clamp(left / 90, 0, 1);
     const h = m / 60;
     const lunch = h >= 11.75 && h < 13;
     if (z.kind === 'break') { f = lunch ? 1 : f * 0.15 + (h >= 9.75 && h < 10.25 ? 0.5 : 0) + (h >= 14.75 && h < 15.25 ? 0.5 : 0); }

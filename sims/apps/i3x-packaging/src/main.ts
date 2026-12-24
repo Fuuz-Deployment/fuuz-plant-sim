@@ -46,7 +46,7 @@ export const meta: ApiMeta = {
   endpoints: (sim: Sim) => {
     const s = sim.cfg.settings || {};
     const p = ENV.advertisePort || s['port'] || 8000;
-    const base = `http://${ENV.advertiseHost}:${p}${s['basePath'] || '/v1'}`;
+    const base = `http://${ENV.advertiseHost}:${p}${String(s['basePath'] || '/v1').replace(/\/+$/, '')}`;
     return [
       { label: 'Info', url: `${base}/info` },
       { label: 'Root objects', url: `${base}/objects?root=true` },

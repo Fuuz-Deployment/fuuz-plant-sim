@@ -47,6 +47,13 @@ export interface ConnOptions {
 }
 export interface PublishOptions { qos?: 0 | 1 | 2; retain?: boolean }
 
+/* a URL mqtt.js can open: an MQTT scheme, a host, and no port or one from 1 to 65535 */
+export const BROKER_URL_RULE = 'brokerUrl must start with mqtt://, mqtts://, ws:// or wss://, then a host and an optional port (1 to 65535)';
+export function isBrokerUrl(url: string): boolean {
+  if (!/^(mqtts?|wss?|tcp):\/\/\S+$/i.test(url)) { return false; }
+  try { const u = new URL(url); return u.hostname !== '' && u.port !== '0'; } catch { return false; }   /* a port over 65535 does not parse */
+}
+
 /* clients dropped the hard way (no DISCONNECT) */
 const dropped = new WeakSet<MqttClient>();
 
@@ -63,6 +70,7 @@ export class Conn {
   attempts = 0;
   failures = 0;       /* consecutive failed attempts (backoff exponent) */
   lastDelay = 0;
+  dropDelay: number | undefined = undefined;   /* the reconnect delay drop() asked for (reconnect storm) */
 
   constructor(factory: ConnHost, opts: ConnOptions) {
     this.f = factory;
@@ -80,6 +88,7 @@ export class Conn {
 
   open(): void {
     clearTimeout(this.timer);
+    this.dropDelay = undefined;
     if (this.closing || this.superseded) { return; }
     if (!this.canConnect()) { this.scheduleReconnect(undefined, false); return; }
     const s = this.f.settings();
@@ -100,7 +109,9 @@ export class Conn {
     if (will) { options.will = will; }
     if (options.protocolVersion === 5) { options.properties = { sessionExpiryInterval: 0 }; }
     this.attempts++;
-    const client = mqtt.connect(this.brokerUrl(), options);
+    let client: MqttClient;
+    try { client = mqtt.connect(this.brokerUrl(), options); }
+    catch (e) { this.log('error', `${this.kind} ${clientId}: cannot connect to ${this.brokerUrl()}: ${(e as Error).message}`); this.scheduleReconnect(); return; }
     client.setMaxListeners(0);
     this.client = client;
     client.on('connect', () => {
@@ -131,7 +142,7 @@ export class Conn {
       this.handle?.close(); this.handle = null;
       if (was) { this.log('info', `${this.kind} ${clientId} disconnected`); }
       this.opts.onClose?.(this);
-      if (!this.closing && !this.superseded) { this.scheduleReconnect(); }
+      if (!this.closing && !this.superseded) { this.scheduleReconnect(this.dropDelay); }
     });
   }
 
@@ -198,11 +209,14 @@ export class Conn {
     this.drop('session failed: ' + why);
   }
 
-  /* Lose the connection the hard way: no DISCONNECT, so the broker publishes the Will. */
-  drop(why = 'dropped'): void {
+  /* Lose the connection the hard way: no DISCONNECT, so the broker publishes the Will.
+     reconnectMs: try again after exactly that long instead of the backoff (also when the socket is already gone). */
+  drop(why = 'dropped', reconnectMs?: number): void {
     const c = this.client;
     if (!c) { return; }
     dropped.add(c);
+    this.dropDelay = reconnectMs;
+    if (reconnectMs !== undefined) { this.scheduleReconnect(reconnectMs); }
     this.log('info', `${this.kind} ${this.opts.clientId()}: ${why} (no DISCONNECT, Will fires)`);
     try { c.stream?.destroy(); } catch { /* already gone */ }
     try { c.end(true); } catch { /* already gone */ }

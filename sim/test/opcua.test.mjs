@@ -28,10 +28,11 @@ let srv, client, session, sub;
 const facts = new Map();       /* fact id → fact, from the Facts/Ring subscription */
 let snapshots = 0;
 
+const logged = [];
 before(async () => {
   const stateFile = path.join(HERE, '..', '.tmp', 'opcua-test-state.json');
   fs.rmSync(stateFile, { force: true });
-  srv = await startServer({ plantRoot: FIXTURES, stateFile, opcuaPort: OPC_PORT, controlPort: API_PORT, qdbHttp: null, defaults: { type: 'example', size: 'M', seed: 5, timeFactor: 60 }, logger: () => {} });
+  srv = await startServer({ plantRoot: FIXTURES, stateFile, opcuaPort: OPC_PORT, controlPort: API_PORT, qdbHttp: null, defaults: { type: 'example', size: 'M', seed: 5, timeFactor: 60 }, logger: line => logged.push(String(line)) });
   /* no random failures or sensor faults during the protocol test */
   await post('/params', { faultRate: 0 });
   client = OPCUAClient.create({ applicationName: 'plant-sim-test', securityMode: MessageSecurityMode.None, securityPolicy: SecurityPolicy.None, endpointMustExist: false, connectionStrategy: { maxRetry: 3, initialDelay: 200 } });
@@ -143,6 +144,10 @@ test('subscribe to PLC/Facts/Ring and drive RF01 through the command mailbox', a
   assert.equal(w.value, StatusCodes.Good.value);
   assert.equal((await read(id('PLC/Cmd/LastSeq'))).value.value, s + 2, 'LastSeq unchanged');
   assert.equal((await read(id('Status/JobId'))).value.value, 'TEST-WO-2101', 'job still loaded');
+  assert.ok(logged.some(x => /PLC\/Cmd\/Request: ignored, repeat \(seq /.test(x)), 'the ignored repeat is in the log');
+  /* 0 never runs (LastSeq starts there): refused like any other bad seq */
+  w = await write(id('PLC/Cmd/Request'), cmd(0, 'CompleteJob', { workOrderNumber: 'TEST-WO-2101' }));
+  assert.equal(w.value, StatusCodes.BadInvalidArgument.value);
 
   /* refused: a coil is already mounted */
   await write(id('PLC/Cmd/Request'), cmd(s + 3, 'CoilOn', { lotNumber: 'TEST-LOT-2', weightKg: 3000, thicknessMm: 0.48, widthMm: 1220 }));

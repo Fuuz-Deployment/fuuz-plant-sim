@@ -536,7 +536,10 @@ async function readBody(req) {
   const chunks = [];
   let n = 0;
   for await (const c of req) { n += c.length; if (n > 1e5) { throw bad('the request is too large', 413); } chunks.push(Buffer.from(c)); }
-  try { return n ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw bad('the request is not JSON'); }
+  let body;
+  try { body = n ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw bad('the request is not JSON'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) { throw bad('the request must be a JSON object'); }
+  return body;
 }
 
 /* local.mjs lets only this computer in; changes here must also come from the dashboard's own page, not another local one */

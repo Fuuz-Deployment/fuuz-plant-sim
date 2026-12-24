@@ -1,8 +1,8 @@
 # Fuuz package: plant historian over the InfluxDB 3 HTTP API
 
 System flows that read history from the plant historian (factory-sim-historian, InfluxDB 3 Core) and write values
-into it, with one **HTTP Client** device on the gateway. They are the flows of **Plant Sim Historian 0.2.0**
-(`sims/apps/historian/Plant Sim Historian@0.2.0.fuuz`). Up to 0.1.0 the
+into it, with one **HTTP Client** device on the gateway. They are the flows of **Plant Sim Historian**
+(`sims/apps/historian/Plant Sim Historian@<version>.fuuz`). Up to 0.1.0 the
 historian was QuestDB and the device logged on with Basic auth; 0.2.0 has neither.
 
 | File | |
@@ -27,7 +27,7 @@ Every flow is `request -> try { call } catch { fail } -> response` and answers `
 0.1.0. Reads go to `GET /api/v3/query_sql` (SQL on database `historian`, the tag catalog in `historian_catalog`),
 writes to `POST /api/v3/write_lp` (line protocol). An InfluxDB error is `{ ok: false, status, error: { message, … } }`;
 the historian not reachable goes down the catch path as `{ ok: false, error }`. Times are ISO 8601, epoch
-milliseconds, or relative to now: `"-8h"`, `"-30m"`, `"-7d"`.
+milliseconds, or relative to now: `"-8h"`, `"-30m"`, `"-7d"` (the historian keeps a day unless `HISTORY_TTL_HOURS` says otherwise).
 
 | Flow | Input | Answer |
 |---|---|---|
@@ -43,7 +43,7 @@ Each flow's own description (in `flows.mjs`) gives the details.
 ### Examples
 
 ```json
-{ "tag": "FV2.Temperature", "site": "BARDSTOWN", "from": "-7d", "interval": "1h" }
+{ "tag": "FV2.Temperature", "site": "BARDSTOWN", "from": "-24h", "interval": "1h" }
 { "site": "DETROIT", "asset": ["HTST01", "HOM01"] }
 { "kind": "alarm", "state": "ACTIVE", "from": "-24h" }
 { "query": "SELECT tag, avg(value), max(value) FROM tag_history WHERE site = 'SPARTANBURG' AND time >= '2026-11-30T00:00:00Z' AND time < '2026-12-01T00:00:00Z' GROUP BY tag" }

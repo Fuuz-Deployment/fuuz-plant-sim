@@ -90,6 +90,8 @@ in Prometheus. Scrape targets: the 72 exporters (`job="dcgm-exporter"`, `instanc
 the common prometheus-slurm-exporter [U: exact set varies by exporter]).
 **PromQL subset [DESIGN]:** selectors with `= != =~ !~` (including `{__name__=~"a|b"}`), `sum / avg / min / max /
 count [by|without (…)]`, `topk / bottomk`. Range vectors, functions and binary operators answer `bad_data`.
+`time=` takes Unix seconds or RFC 3339 and only stamps the answer (values are always current); anything else is `bad_data`.
+An expression that runs over 250 ms (a catastrophic regular expression) answers 503 `timeout`.
 
 ### 4.3 Redfish, port 80 [C:S6 for the CDU model; DESIGN for the aggregator]
 HTTP without auth (real BMCs: HTTPS + sessions; noted as a gap). One aggregator for the pod:

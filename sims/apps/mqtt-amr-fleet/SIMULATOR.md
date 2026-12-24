@@ -47,7 +47,7 @@ charger faults, and the KPIs. The core's time acceleration applies to all of it.
 ## Fuuz subscriptions
 
 Fuuz device `simsAmrFleetMqtt`: driver **mqttClient**, broker `mqtt://mqtt-broker:1883` (the gateway and the broker
-run in Docker side by side), anonymous. Five `mqttTopics` subscriptions, all `payloadEncoding: 'json'`, `continuousValues: false`:
+run in Docker side by side), anonymous. Six `mqttTopics` subscriptions, all `payloadEncoding: 'json'`, `continuousValues: false`:
 
 | Subscription | Topics | Content | Rate |
 |---|---|---|---|
@@ -56,6 +56,7 @@ run in Docker side by side), anonymous. Five `mqttTopics` subscriptions, all `pa
 | `connection` | `…/+/connection` | `connectionState` ONLINE / OFFLINE / CONNECTIONBROKEN (Will), retained | on change |
 | `factsheet` | `…/+/factsheet` | type, physical parameters, protocol features, geometry, load specification; retained | on connect |
 | `fleet` | `acme/columbus-dc/fleet/#` | `kpi` (retained), `missions` (retained), `events`, `status` (retained, Will offline) | 5 s and on change |
+| `steps` | `acme/columbus-dc/fleet/missions/steps` | each step of a requested mission, once: `missionId`, `requestId`, `seq`, `phase`, `robot`, `sentAt`; starts the flow `simsAmrMissionAck` | per step |
 
 The other simulator on this broker (mqtt-factory) also uses `uagv/v2/…` (manufacturer `ACME-AGV`), so subscribe by
 manufacturer, not `uagv/#`.
@@ -83,10 +84,15 @@ DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT`. 
 
 ## Commands (master control → robot)
 
-- `uagv/v2/<manufacturer>/<serial>/order`: drive to the order's last node and run its `pick` / `drop` /
-  `startCharging` action (refused with `validationError` for unknown nodes, `orderError` while busy).
-- `…/instantActions`: `startPause`, `stopPause`, `cancelOrder` (the mission goes back to the queue), `initPosition`
-  (re-localize), `startCharging`, `stateRequest`, `factsheetRequest`.
+- `uagv/v2/<manufacturer>/<serial>/order`: the robot drives the released nodes (the base) in order and runs each
+  node's `pick`, `drop` and `startCharging` actions. At the end of the base it waits; an update with the same `orderId`
+  and a higher `orderUpdateId`, starting at the last released node, releases more. Up to 64 nodes.
+  A refused order is reported in `state.errors` for 60 s: `validationError` (unknown node, sequence ids that do not go
+  up, edges that do not fit), `orderUpdateError` (an older update, the wrong start node, an order no longer active) or
+  `orderError` (the robot is busy or has an active error, or the action is not supported there).
+- `…/instantActions`: `startPause`, `stopPause`, `cancelOrder`, `initPosition` (re-localize), `startCharging`,
+  `stateRequest`, `factsheetRequest`. `cancelOrder` is RUNNING until the robot stands still at the next node. A fleet
+  mission then goes to another robot; one that is loaded, or was requested for this robot, ends as `CANCELLED`.
 
 ## Fleet REST API (port 8053 under the fuuz-sim app, default 8090)
 
@@ -94,7 +100,11 @@ DROPPING, TO_CHARGER, CHARGING, PARKING, PAUSED, OBSTACLE, ESTOP, LOST, FAULT`. 
 `/mission-options` (pick lists: types, stations, robots, priorities, loads);
 `POST /api/v1/missions {"type", "from", "to", "robot", "priority", "load", "requestId"}` (201 or 400 with the reason);
 `POST /api/v1/mission-requests` (the same, always 200 `{accepted, missionId, mission}` / `{accepted: false, reason}`);
-`DELETE /api/v1/missions/<id>` (queued only). Over MQTT: `acme/columbus-dc/fleet/missions/request` → `…/missions/reply`.
+`DELETE /api/v1/missions/<id>` (queued only);
+`POST /api/v1/mission-acks {"missionId", "seq", "startedAt", "answeredAt", "ok", "error"}` (Fuuz acknowledges a step; always 200
+`{ok, roundTripMs}` / `{ok: false, reason}`) and `GET /api/v1/mission-transactions` (the last 20 requested missions with
+the times of every step). It has no sign-in and listens on the network, because the gateway runs in Docker: use it on a
+trusted network. Over MQTT: `acme/columbus-dc/fleet/missions/request` → `…/missions/reply`.
 Types, validation and the mission lifecycle: [PROTOCOL.md § 2.1](PROTOCOL.md).
 
 ## Mission requests from the Fuuz dashboard
@@ -105,6 +115,22 @@ priorities and loads; its Flow Button runs an inline web flow that sends the req
 the mission (queued → assigned → driving to source → loading → driving to destination → unloading → done, with the
 time of each step). Until the mission finishes, its robot and path are highlighted on the map and its rows are marked
 "Yours".
+
+## Response time, step by step
+
+Each time a requested mission enters a phase, the simulator publishes the step on `…/missions/steps`. That starts the
+Integration flow `simsAmrMissionAck`, which posts its result to `POST /api/v1/mission-acks` through the same HTTP Client
+device, so the simulator needs no Fuuz address or key. The simulator's **Live View** shows it under **Fuuz response time**:
+
+| Column | Meaning |
+|---|---|
+| To broker | until the MQTT broker confirmed the step (QoS 1) |
+| In the flow | from the flow's start to its answer, on Fuuz's clock |
+| Gateway and network | the round trip without the time in the flow |
+| Round trip | from the step to its acknowledgment, on the simulator's clock |
+
+**Request answered in** is the simulator's own time to check the request. **No answer** after 30 s means that the flow is not
+installed, not deployed, or that the gateway is offline.
 
 ## Scenarios and controls
 
@@ -117,8 +143,8 @@ loss fires every robot's Will.
 
 ## Tests
 
-`npm test -w @plant-sim/mqtt-amr-fleet`: the fleet on a fake clock (graph, missions, motion limits, no gridlock over
+`npm test -w @fuuz-sims/mqtt-amr-fleet`: the fleet on a fake clock (graph, missions, motion limits, no gridlock over
 6 simulated hours at normal and peak demand with random faults, battery and charging, e-stop, localization loss,
 drive fault, aisle closure, VDA 5050 state body) and end to end on an in-process aedes broker with an independent
 MQTT client (connection / factsheet retained, state and visualization, fleet topics, an order and instant actions,
-e-stop, comm loss Wills, REST).
+e-stop, comm loss Wills, REST, mission steps and their acknowledgments).

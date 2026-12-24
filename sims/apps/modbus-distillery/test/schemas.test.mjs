@@ -32,7 +32,7 @@ test('settings: every preset and the defaults pass', () => {
 test('settings: each bad value is named, in the old order and words', () => {
   assert.deepEqual(settingsErrors({
     wordOrder: 'middle', unitIdPolicy: 'maybe', unitId: 256, unmapped: 'never', partialWrite: 'sometimes', maxConnections: 0, idleTimeoutS: -1,
-    angelsSharePctYr: 16, dumpBarrelsPerDay: 1.5, bottlingMtbfMin: 0, doublerChargeL: 100, doublerWaterL: -1, fermenterCapacityL: 0,
+    angelsSharePctYr: 16, dumpBarrelsPerDay: 1.5, bottlingMtbfMin: 0, doublerChargeL: 100, doublerWaterL: -1,
     beerWellCapacityL: 100, barrelGal: 70, initialBarrels: -1, utcOffsetH: 15
   }), [
     'wordOrder must be lowFirst or highFirst',
@@ -47,12 +47,12 @@ test('settings: each bad value is named, in the old order and words', () => {
     'bottlingMtbfMin must be > 0',
     'doublerChargeL must be 500..20000',
     'doublerWaterL must be >= 0',
-    'fermenterCapacityL must be > 0 and beerWellCapacityL >= 20000',
+    'beerWellCapacityL must be >= 20000',
     'barrelGal must be 5..65',
     'initialBarrels must be an integer >= 0',
     'utcOffsetH must be -12..14'
   ]);
-  assert.deepEqual(settingsErrors({ beerWellCapacityL: 100 }), ['fermenterCapacityL must be > 0 and beerWellCapacityL >= 20000']);
+  assert.deepEqual(settingsErrors({ beerWellCapacityL: 100 }), ['beerWellCapacityL must be >= 20000']);
   assert.deepEqual(settingsErrors({ unitId: 'one' }), ['unitId must be 0..255']);
   assert.deepEqual(settingsErrors({ doublerChargeL: null }), ['doublerChargeL must be 500..20000']);
 });

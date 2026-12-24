@@ -20,21 +20,24 @@ export default function Scenarios({ state, refresh, notify, onError }) {
   const [edit, setEdit] = useState(null);   /* { index, text } */
   const running = new Map(state.scenarios.running.map(r => [r.id, r]));
 
-  const start = id => run(async () => { await api('POST', `/api/scenarios/${id}/run`, {}); notify('Started ' + id); });
-  const stop = id => run(async () => { await api('POST', `/api/scenarios/${id}/stop`, {}); notify('Stopped ' + id + ' (its faults are cleared)'); });
+  const start = id => run(async () => { await api('POST', `/api/scenarios/${encodeURIComponent(id)}/run`, {}); notify('Started ' + id); });
+  const stop = id => run(async () => { await api('POST', `/api/scenarios/${encodeURIComponent(id)}/stop`, {}); notify('Stopped ' + id + ' (its faults are cleared)'); });
   const remove = i => run(async () => { if (!await confirm({ title: `Delete scenario ${state.scenarios.defined[i]?.name || ''}?`.replace(' ?', '?'), danger: true, confirmLabel: 'Delete' })) { return; } await api('PUT', '/api/scenarios', state.scenarios.defined.filter((_, j) => j !== i)); await refresh(); });
 
   return (
     <Box>
-      <PageHead title="Scenarios" question="One click to replay a failure story. Steps run on simulated time; stopping a run clears the faults it started."
+      <PageHead title="Scenarios" question="One click to replay a failure story. Steps run on simulated time; stopping a scenario clears the faults it started."
         actions={<Btn kind="primary" onClick={() => setEdit({ index: -1, text: JSON.stringify(EXAMPLE, null, 2) })}>New scenario</Btn>} />
       {state.scenarios.defined.length ? (
         <CardGrid min={360}>
           {state.scenarios.defined.map((s, i) => {
             const r = running.get(s.id);
+            /* a finished scenario can leave faults on (no durationS) */
+            const left = !r && state.faults.active.some(f => f.source === 'scenario:' + s.id);
             return (
               <Card key={s.id} title={s.name || s.id} hint={s.id} right={<>
                 {r && <Pill tone="info" size="sm" pulse dot>Running</Pill>}
+                {left && <Btn small disabled={busy} onClick={() => stop(s.id)}>Clear its faults</Btn>}
                 {r
                   ? <Btn small disabled={busy} onClick={() => stop(s.id)}>Stop</Btn>
                   : <Btn small kind="primary" disabled={busy} onClick={() => start(s.id)}>Run</Btn>}

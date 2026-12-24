@@ -41,6 +41,19 @@ export const MVT: Readonly<Record<string, Movement>> = {
 };
 /* the reversal movement type of each */
 export const REVERSAL: Readonly<Record<string, string>> = { 101: '102', 102: '101', 201: '202', 202: '201', 261: '262', 262: '261', 311: '312', 312: '311', 501: '502', 502: '501', 551: '552', 552: '551', 561: '562', 562: '561', 601: '602', 602: '601' };
+
+/* the items of a material document that a reversal document already took back */
+export const reversedItems = (luw: Luw, mblnr: string, mjahr: string): Set<string> => new Set(luw.select('MSEG', r => r.SMBLN === mblnr && r.SJAHR === mjahr).map(r => r.SMBLP));
+/* the item that takes a posted one back; null for the receiving leg of a transfer, which goes with the issuing one */
+export function reversalItem(l: TableRow<'MSEG'>): GmItem | null {
+  if (MVT[l.BWART]?.transfer && l.SHKZG === 'S') { return null; }
+  /* a 312 took stock from its receiving location back to its issuing one: the 311 that undoes it runs from there */
+  const [from, to] = l.BWART === '312' ? [l.UMLGO, l.LGORT] : [l.LGORT, l.UMLGO];
+  return {
+    MATERIAL: l.MATNR, PLANT: l.WERKS, STGE_LOC: from, MOVE_STLOC: to, BATCH: l.CHARG, MOVE_TYPE: REVERSAL[l.BWART], ENTRY_QNT: l.MENGE, ENTRY_UOM: l.MEINS,
+    ORDERID: l.AUFNR, RESERV_NO: l.RSNUM, RES_ITEM: l.RSPOS, MVT_IND: l.KZBEW, COSTCENTER: l.KOSTL, REF_DOC: l.MBLNR, REF_DOC_YR: l.MJAHR, REF_DOC_IT: l.ZEILE
+  };
+}
 const VGART: Readonly<Record<string, string>> = { 101: 'WF', 102: 'WF', 261: 'WA', 262: 'WA', 201: 'WA', 202: 'WA', 551: 'WA', 552: 'WA', 311: 'WA', 312: 'WA', 501: 'WE', 502: 'WE', 561: 'WI', 562: 'WI', 601: 'WL', 602: 'WL' };
 
 export const material = (luw: Luw, m: unknown): TableRow<'MARA'> | null => luw.get('MARA', { MATNR: toMatnr(m) });
@@ -52,6 +65,11 @@ export const stock = (luw: Luw, m: unknown, werks: unknown, lgort: unknown): Tab
 
 /* the material's lock: goods movements and order changes take it on the plant data */
 const lockMaterial = (sys: Locker, conn: { user: string }, m: string, werks: string): string | null => sys.lock(conn, 'EMMARCE', `${m}${werks}`);
+/* the order's lock: null, or the message when someone else holds it */
+export const lockOrder = (sys: Locker, conn: { user: string }, a: string): Msg | null => {
+  const holder = sys.lock(conn, 'ESORDER', a);
+  return holder ? msg('E', 'CO', '469', 'Order &1 is already being processed by &2', alphaOut(a), holder) : null;
+};
 
 /*
  * Post one material document.
@@ -132,6 +150,8 @@ export function postGoodsMovement(ctx: PostCtx, head: GmHead, code: string, item
       to = tl;
     }
     /* enqueue */
+    const busy = order && lockOrder(sys, conn, order.aufk.AUFNR);
+    if (busy) { return err(row, busy, 'ORDERID'); }
     const holder = lockMaterial(sys, conn, m, werks);
     if (holder) { return err(row, msg('E', 'M3', '897', 'The plant data of the material &1 is locked by the user &2', alphaOut(m), holder), 'MATERIAL'); }
     /* stock */

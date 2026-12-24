@@ -3,7 +3,7 @@
 A factory of 10 devices publishing Sparkplug B, UNS JSON and VDA 5050.
 
 This is the **MQTT factory (Sparkplug B, UNS)** simulator (`mqtt-factory`) of the [Factory Simulation Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite). It runs on
-your own computer under the fuuz-sim app, speaks its native protocol on ports 7051, and has its own web page at http://localhost:7051
+your own computer under the fuuz-sim app, publishes to the shared MQTT broker (localhost:1883), and has its own web page at http://localhost:7051
 to watch it run and inject faults. Its Fuuz package connects it to your tenant (below).
 
 ## Install the simulator

@@ -64,7 +64,8 @@ function prepare(def: FunctionSpec): FunctionDef {
     }
     return { ...p, optional, struct: undefined, field: { name: p.name, ...scalar(p.type), text: p.text || p.name } };
   });
-  return { ...def, params, byName: Object.fromEntries(params.map(p => [p.name, p])) };
+  /* no prototype: the names a caller asks for include "constructor" */
+  return { ...def, params, byName: Object.assign(Object.create(null) as Record<string, PreparedParam>, Object.fromEntries(params.map(p => [p.name, p]))) };
 }
 const REGISTRY: Readonly<Partial<Record<string, FunctionDef>>> = Object.fromEntries(FUNCTIONS.map(d => [d.name, prepare(d)]));
 
@@ -219,8 +220,9 @@ export class EccSystem extends EventEmitter<EccEvents> {
         throw abapMessage(msg(type, 'ZSIM', '001', 'Simulated MESSAGE type &1 in &2: the session was ended', type, fname));
       }
       const out = def.fn(ctx) || {};
-      /* BAPIs that end with their own COMMIT WORK (the production order BAPIs): everything in the LUW is posted */
-      if (def.commits && conn.luw.dirty) { this.commit(conn, false); }
+      /* BAPIs that end with their own COMMIT WORK (the production order BAPIs): everything in the LUW is posted, and
+         the locks go even when there was nothing to post */
+      if (def.commits) { if (conn.luw.dirty) { this.commit(conn, false); } else { this.releaseLocks(conn); } }
       const res = this._exports(def, out, options);
       this.emit('call', { conn, name: fname, ok: true, result: res });
       return res;

@@ -84,7 +84,8 @@ or a `mosquitto_sub -t 'acme/spartanburg/#' -v` against the broker.
   retained, QoS 0, one message per metric every publish interval; tags with `address.onChange` also
   when they change. `<device>/_status` retained `{"value":"online"}`, Will `{"value":"offline"}`.
   Writes: publish a JSON value (or `{"value":…}`) to `<topic>/cmd` for writable metrics: GA
-  `TaktTime`, press `SpeedOverride`, BIW `WeldCurrentSetpoint`.
+  `TaktTime`, press `SpeedOverride`, BIW `WeldCurrentSetpoint`. A setpoint outside its range takes the limit; a value
+  that is not a number is refused and logged.
 - **Sparkplug B 3.0** (`spBv1.0/ACME-Spartanburg/…`), the mqtt-factory edge layer: one session per edge
   node, Will = NDEATH with a `bdSeq` kept in its own store (`bdseq.json` next to the config file), NBIRTH (`seq` 0, Rebirth, node properties,
   `Alarms/Active`, `Alarms/Summary`), DBIRTH per device with names, datatypes, aliases, `engUnit` /
@@ -125,7 +126,8 @@ not reconnect MQTT): `startTime` (ISO; empty = now), `utcOffsetH` (−5), `first
 `shiftHours` (8), `breaks`, `bodyCycleS` (56), `paintCycleS` (57), `eolCycleS` (52), `bodyStoreCap`
 (40), `pbsCap` (60), `initialBodyStore`, `initialPbs`, `andonMtbfS` (420), `pressMtbfS` (3000),
 `robotMtbfS` (5400, per cell × 3), `paintMtbfS`, `gaMtbfS`, `pressScrapRate`, `paintDefectBase`,
-`weldDefectKa`, `tipDressWelds`, `capLifeDresses`, `capChangeS`, `eolRepairS`.
+`weldDefectKa`, `tipDressWelds`, `capLifeDresses`, `capChangeS`, `eolRepairS` (`{ min, max }`, seconds). Buffers hold at most 10000 vehicles. An empty `groupId` or
+`unsPrefix` means the plant's own.
 
 ## Run from source
 

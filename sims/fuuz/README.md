@@ -18,34 +18,24 @@ the gateway's `plant-floor` network (the simulators publish to it at `mqtt://loc
 | `simsCheese`: Plant Sim Cheese Plant | [enip-cheese](../apps/enip-cheese) | `simsCheeseLogix` (ethernetIpPlc, 198.18.0.92) | 18 tags |
 | `simsDistillery`: Plant Sim Distillery | [modbus-distillery](../apps/modbus-distillery) | `simsDistilleryModbus` (modbusTCP) | 8 register blocks |
 | `simsAutoPlant`: Plant Sim Auto Assembly Plant | [mqtt-auto-plant](../apps/mqtt-auto-plant) | `simsAutoPlantMqtt` (mqttClient, broker `mqtt-broker`) | 2 topics (UNS, Sparkplug B) |
-| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`) | 5 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager) |
+| `simsAmr`: Plant Sim AMR Fleet | [mqtt-amr-fleet](../apps/mqtt-amr-fleet) | `simsAmrFleetMqtt` (mqttClient, broker `mqtt-broker`) + `simsAmrFleetRest` (HTTPClient, mission requests via flow `simsAmrMissionRequest`, acknowledgments via `simsAmrMissionAck`) | 6 topics (VDA 5050 state, visualization, connection, factsheet; fleet manager; mission steps) |
 | `simsBms`: Plant Sim Building Management | [bms-building](../apps/bms-building) | `simsBmsModbus` (modbusTCP, host.docker.internal:5611) | 11 register blocks (building, AHU-1, AHU-2, zones ×2, plant, lighting, meters, status, setpoints, commands) |
 | `simsTorque`: Plant Sim Torque Station (Open Protocol) | [openprotocol-torque](../apps/openprotocol-torque) | `simsTorqueSt10` (tcpSocket, host.docker.internal:4545) + Edge flows `simsTorqueOpenProtocol` (session) and `simsTorqueKeepAlive`, bound to the gateway; flow `simsTorqueCommand` | 1 (tightening results, MID 0061) |
 | `simsOmron`: Plant Sim Omron Flow Wrapper | [omron-nx](../apps/omron-nx) | `simsOmronNx102Modbus` and `simsOmronCp2eModbus` (modbusTCP, host.docker.internal:5545 / :5546) + `simsOmronNx102Opcua` (opcuaClient, anonymous) | 3 + 3 register blocks (status, set points, bits), 4 nodes (alarm text and code, mode, error status) |
-| `simsCoilLine`: Plant Sim Coil Line | [coil-line](../apps/coil-line) | `simsCoilLine` (opcuaClient, host.docker.internal:4850) | 24 nodes (RF01, RF02, CTL01, SL01) |
+| `simsCoilLine`: Plant Sim Coil Line | [coil-line](../apps/coil-line) | `simsCoilLine` (opcuaClient, host.docker.internal:4862) | 24 nodes (RF01, RF02, CTL01, SL01) |
 | `simsEcoat`: Plant Sim E-coat Line | [ecoat-line](../apps/ecoat-line) | `simsEcoatLine` (opcuaClient, host.docker.internal:4870) | 24 nodes (dip line, tanks, hoists, cure oven) |
 | `simsScale`: Plant Sim Weigh Scale | [weigh-scale](../apps/weigh-scale) | `simsScaleRest` (HTTPClient, host.docker.internal:7141) + Edge flow `simsScalePoll` into `simsScaleIngestServer` (HTTPServer :5744); write-back flow `simsScaleWrite` (settings, tare, zero; confirmed by read-back) | 1 (scale snapshot, `/scale/snapshot`) |
-| `simsEngine<Plant>`: Plant Sim Engine Aerospace Structures, Food and Beverage, Metal Fabrication, Injection Moulding, Steel Mini-mill, Steel Coil Processing | the plant-sim engine on this computer ([sim/](../../sim), or the fuuz-sim executable), running that plant type at size S | `simsEngine<Plant>` (opcuaClient, `host.docker.internal:4850`) | 16 to 28 nodes: per machine its state, good and scrap counts and first process value |
-
-The engine packages are one per shipped plant type because the engine serves one plant at a time: install the one
-for the plant you run (a subscription to a plant that isn't running would only report BadNodeIdUnknown). The engine
-runs on the host like every simulator, so the device uses `host.docker.internal`; the shared gateway compose maps
-that name on Linux, and Docker Desktop resolves it already. The nodes come from the repo's profiles
-([tools/fuuz-wire-engine.mjs](../tools/fuuz-wire-engine.mjs)); after a profile change, run
-`node tools/fuuz-wire-engine.mjs --write-packages` (`native/test/engine.test.mjs` fails until the entries match). Custom plants built with fuuz-sim are not covered
-by a package.
 
 Where the simulators and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the simulators on the
 same computer, `host.docker.internal` reaches them. On Linux, `host-gateway` is the Docker host, so run them there. A
 Docker engine installed inside WSL (no Docker Desktop) is a Linux host of its own: `host-gateway` is the WSL VM, not
 Windows, so either run the Linux build of fuuz-sim inside WSL, or point `host.docker.internal` at Windows
-(`172.x.x.1` of the WSL switch) and allow the simulators' ports (the engine's 4850) in Windows Firewall from that subnet. Machines start Idle for a
-random 0 to 10 minutes after a plant is applied, so a fresh dashboard can show no movement at first.
+(`172.x.x.1` of the WSL switch) and allow the simulators' ports (4862 for the coil line, say) in Windows Firewall from that subnet.
 
-`node tools/engine-e2e.mjs --exe <fuuz-sim> [--cycles 3]` installs, tests and uninstalls the engine several times: a
-fresh home each cycle, every plant applied, every node of its package read twice from a container set up like the
-shared gateway (`plant-floor`, its DNS, its `extra_hosts`, the packages' own endpoint), then the process stopped, its
-ports free and its home deleted. `--no-docker` reads from this computer instead; `--host-ip` overrides `host-gateway`.
+The plant-sim engine ([sim/](../../sim), port 4850) has no Fuuz package. `node tools/engine-e2e.mjs --exe <fuuz-sim>
+[--cycles 3]` checks that a gateway can read it: each cycle starts the executable in a fresh home, applies every plant
+type, reads representative nodes twice from a container set up like the shared gateway, then stops it and checks that its
+ports are free. `--no-docker` reads from this computer instead; `--host-ip` overrides `host-gateway`.
 
 The coil and e-coat packages are separate from the MES wiring of the same servers (`plantSimOpcua` / `ecoatSimOpcua`,
 subscriptions `ps.*`), which they don't touch. The ZPL printer has no package of its own: its Connect page installs
@@ -54,14 +44,10 @@ Plant Sim Labels ([labels/](labels/)), and learners create the printer device.
 The MTConnect CNCs have their own package with flows, because Fuuz has no MTConnect driver. See
 [apps/mtconnect-cnc/fuuz](../apps/mtconnect-cnc/fuuz/README.md). The AI data center pod also has its own package (`simsAidc`:
 its Modbus TCP EPMS gateway plus an edge flow polling Prometheus for the GPUs), see
-[apps/ai-datacenter/fuuz](../apps/ai-datacenter/fuuz/README.md). The plant historian has two: `simsHistorian`
-([apps/historian/fuuz](../apps/historian/fuuz/README.md), reading and writing history) and `simsEdgeAgg`
-([apps/historian/fuuz-edge](../apps/historian/fuuz-edge/README.md)). In `simsEdgeAgg`, an edge flow aggregates the
-historian's 10 Hz raw data every 5 minutes and stores only the aggregates in Fuuz, in the `SimsEdgeAggregate` data
-model the package ships.
+[apps/ai-datacenter/fuuz](../apps/ai-datacenter/fuuz/README.md). The plant historian's is `simsHistorian`
+([apps/historian/fuuz](../apps/historian/fuuz/README.md), reading and writing history).
 
-Each package holds the device, its link to `sims-gateway` and its subscriptions. These packages have no flows, so
-they need no module. The data appears on the subscriptions' topics; in Fuuz, watch it in **Event Explorer**, or
+Each package holds the device, its link to `sims-gateway` and a flow that creates its subscriptions. The data appears on the subscriptions' topics; in Fuuz, watch it in **Event Explorer**, or
 listen to it from any flow with a Device Subscription node.
 
 ## Prerequisites in the target tenant
@@ -109,6 +95,24 @@ To change what a package selects, edit `packages.json`. The subscription keys ar
 - The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
   the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
   (Access Control → Users) and switch to it.
+
+### Access
+
+The role opens the simulator dashboards and runs their flows, nothing else on the screen and flow side. Two of its
+grants are wider than the simulators: it can read **every** device, gateway and subscription record in the tenant
+(`graphql:system:internetOfThings:*`), a device's configuration included, and receive **every** device subscription's
+live values (`websocket:deviceSubscription:*`). Fuuz's policy reference gives no per-record resource for the first, and
+for the second a form (`websocket:deviceSubscription:{deviceId}:{subscriptionId}`) that the real topics don't follow, so
+the packages don't narrow them untested. In a tenant that also holds real devices, give the role only to people who may
+see those too.
+
+The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, or to the
+subscriptions flow, write it into the packages (each changed one gets a new version everywhere it is named):
+
+```
+node fuuz/refresh-packages.mjs --dry-run            # from sims/: what would change, record by record
+node fuuz/refresh-packages.mjs --note "<what changed>" [<app id> ...]
+```
 
 The four factory packages are 1.0.0, exported 2026-11-29 (`Plant Sim Aerospace Plant@1.0.0.fuuz`, `Plant Sim Cheese
 Plant@1.0.0.fuuz`, `Plant Sim Distillery@1.0.0.fuuz`, `Plant Sim Auto Assembly Plant@1.0.0.fuuz`), each linter clean.
@@ -175,7 +179,9 @@ package's module. The flow fires on a Create or Update of one of the package's D
 creates whichever of the package's subscriptions don't exist yet, with the same ids and fields, through
 `createDeviceSubscription` (which has no such check). The paired gateway updates a link's status each time it
 reports on the device, so the subscriptions appear within about a minute of installing with the gateway running,
-or as soon as the gateway is paired. The install itself creates the link too, but a flow installed in the same
+or as soon as the gateway is paired. Since flow version 1.1.0 it also puts the package's `configuration` back on a
+subscription that has another one, so an upgrade that reads another address reaches the subscriptions already there (an
+edit you make to one by hand is undone too; deactivate the flow to keep it). The install itself creates the link too, but a flow installed in the same
 package isn't listening yet at that moment (2-3 s later), so don't count on that event. Tested in
 mesCourseBundleTest on 2026-12-12: S7 1.1.3 installed `completed` next to Food Plant and ControlLogix and got all
 24 subscriptions on its link's next update; an upgrade from a version that shipped the subscriptions as records

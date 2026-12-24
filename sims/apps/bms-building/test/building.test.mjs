@@ -179,3 +179,53 @@ test('fire alarm shuts the air handlers down; equipment fault alarm; the acknowl
     assert.ok(app.sim.alarms.list().filter(a => a.active).every(a => a.acked), 'all acknowledged');
   } finally { await app.stop(); }
 });
+
+test('a tripped freeze stat is reset over Modbus: enable off once the mixed air is warm, then on', async () => {
+  const app = await startApp({ preset: 'acme-columbus-b1-january', opcua: false });
+  const c = await app.client();
+  const enable = app.sim.tag('AHU1_Enable').address.address;
+  try {
+    const a = app.sim.model.ahu[1];
+    app.sim.raiseAlarm('AHU1_FREEZE');
+    a.mat = 35;
+    await c.writeCoil(enable, false);
+    app.sim.model.tick(1);
+    assert.ok(activeIds(app).includes('AHU1_FREEZE'), 'still cold: stays tripped');
+    a.mat = 45;
+    app.sim.model.tick(1);
+    assert.ok(!activeIds(app).includes('AHU1_FREEZE'), 'reset');
+    await c.writeCoil(enable, true);
+    app.sim.raiseAlarm('AHU1_FREEZE');
+    app.sim.model.tick(1);
+    assert.ok(activeIds(app).includes('AHU1_FREEZE'), 'an enabled unit stays tripped');
+  } finally { await app.stop(); }
+});
+
+test('a schedule across midnight: occupied Monday 22:00 to Tuesday 06:00, not before', async () => {
+  const app = await startApp({ opcua: false });
+  try {
+    const m = app.sim.model, at = {};
+    app.sim.write('SP_OccStartMin', 1320, 'client'); app.sim.write('SP_OccEndMin', 360, 'client'); app.sim.write('SP_OccDays', 2, 'client');
+    app.sim.setSettings({ optimalStart: false });
+    for (const [k, iso] of Object.entries({ monEarly: '2026-07-13T05:00Z', monNoon: '2026-07-13T12:00Z', monNight: '2026-07-13T23:30Z', tueEarly: '2026-07-14T03:00Z', tueDay: '2026-07-14T07:00Z', tueNight: '2026-07-14T23:00Z' })) {
+      m.clock = () => new Date(iso);
+      m._schedule();
+      at[k] = m.bld.occupied;
+      if (k === 'tueEarly') { assert.ok(m._occFraction(m.zones[0]) > 0.5, 'people are in after midnight'); }
+    }
+    assert.deepEqual(at, { monEarly: false, monNoon: false, monNight: true, tueEarly: true, tueDay: false, tueNight: false });
+  } finally { await app.stop(); }
+});
+
+test('heat wave: the weather itself is 15 °F warmer', async () => {
+  const app = await startApp({ opcua: false });
+  try {
+    const m = app.sim.model;
+    m._weather(0);
+    const before = m.wx.oat;
+    app.sim.runScenario('heat-wave');
+    for (let i = 0; i < 40 && app.sim.cfg.settings.weatherOffsetF !== 15; i++) { await new Promise(r => setTimeout(r, 50)); }
+    m._weather(0);
+    assert.ok(Math.abs(m.wx.oat - before - 15) < 1, `${before} → ${m.wx.oat}`);
+  } finally { await app.stop(); }
+});

@@ -1,10 +1,10 @@
-# Plant Sim Weigh Scale (Fuuz package 1.0.0)
+# Plant Sim Weigh Scale (Fuuz package)
 
 The weigh-scale simulator in Fuuz, both ways: a live dashboard, and a settings screen that writes back to the scale
 through the gateway and confirms every write by reading the scale again.
 
 ```
-node package.mjs            # rebuilds ../Plant Sim Weigh Scale@1.0.0.fuuz from config.json and build.mjs, then lints it
+node package.mjs            # rebuilds ../Plant Sim Weigh Scale@<version>.fuuz from config.json and build.mjs, then lints it
 node package.mjs --check    # fails unless the committed .fuuz matches (npm run check:builders in sims/)
 node build.mjs              # dist/: package-data.json, definition.json, manifest.json, to read
 ```

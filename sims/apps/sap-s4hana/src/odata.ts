@@ -6,7 +6,7 @@
  *         $filter $select $expand (nested, a/b) $orderby $top $skip $inlinecount=allpages $format=json
  *   POST  create (deep insert through navigation properties), function imports (m:HttpMethod POST)
  *   PATCH / MERGE / PUT    update, If-Match required (428 without, 412 on a stale ETag)
- *   DELETE where a set allows it
+ *   DELETE where a set allows it; POST with X-HTTP-Method: MERGE | PATCH | PUT | DELETE tunnels the change
  *   $batch multipart/mixed with change sets (all or nothing), answered 202
  *
  * Answers are V2 JSON: { d: … } / { d: { results, __count } }, __metadata { id, uri, type, etag }, navigation
@@ -65,7 +65,7 @@ export class Engine {
   xml: Record<string, string>;
   props: Record<string, Map<string, PropDef>>;
 
-  /* world: { S } (the state, replaced on rollback); handlers: services.ts; metadataDir: service/*.xml */
+  /* world: { S } (the state, put back in place on rollback); handlers: services.ts; metadataDir: service/*.xml */
   constructor({ schema, handlers, world, metadataDir, clock = () => Date.now() }: { schema: ODataSchema; handlers: Record<string, ServiceHandlers>; world: { S: World }; metadataDir: string; clock?: () => number }) {
     this.schema = schema; this.handlers = handlers; this.world = world; this.clock = clock;
     this.xml = Object.fromEntries(Object.keys(schema.services).map(s => [s, fs.readFileSync(`${metadataDir}/${s}.xml`, 'utf8')]));
@@ -92,7 +92,8 @@ export class Engine {
   async dispatch(req: ODataRequest): Promise<ODataResponse> {
     const srv = this.srv(req.service);
     const segs = splitPath(req.path);
-    const method = req.method === 'HEAD' ? 'GET' : req.method;
+    const tunnelled = req.method === 'POST' ? String(req.headers['x-http-method'] || '').toUpperCase() : '';
+    const method = req.method === 'HEAD' ? 'GET' : ['MERGE', 'PATCH', 'PUT', 'DELETE'].includes(tunnelled) ? tunnelled : req.method;
     const first = segs[0];
     if (!first) {
       if (method !== 'GET') { throw new ODataError(405, '/IWBEP/CM_MGW_RT/021', 'Method not allowed on the service document'); }
@@ -105,7 +106,7 @@ export class Engine {
     }
     const fn = srv.functionImports.find(f => f.name === first.name);
     if (fn) { return this.functionImport(req, fn, method); }
-    const setDef = srv.sets[first.name];
+    const setDef = Object.hasOwn(srv.sets, first.name) ? srv.sets[first.name] : undefined;
     if (!setDef) { throw new ODataError(404, '/IWBEP/CM_MGW_RT/020', `Resource not found for segment '${first.name}'`); }
     const H = (this.handlers[req.service] as ServiceHandlers).sets[first.name] || ({} as SetHandler);
     const S = this.world.S;
@@ -198,10 +199,11 @@ export class Engine {
   mustWrite(req: ODataRequest): void {
     if (req.user.role !== 'full') { throw new ODataError(403, '/IWBEP/CM_MGW_RT/003', `User ${req.user.user} is not authorized to change data in service ${req.service}`); }
   }
-  /* run a change on the state; any error puts the state back as it was */
+  /* run a change on the state; any error puts the state back as it was. The World object stays the same one: only a
+     reset replaces it, which is how the plant's activity recognizes a reset */
   write<T>(fn: () => T): T {
     const snap = structuredClone(this.world.S);
-    try { return fn(); } catch (e) { this.world.S = snap; throw e; }
+    try { return fn(); } catch (e) { Object.assign(this.world.S, snap); throw e; }
   }
   checkEtag(req: ODataRequest, row: Row): void {
     const m = req.headers['if-match'];
@@ -342,7 +344,7 @@ export class Engine {
           answers.push({ r, id: sub.headers['content-id'] });
         }
         if (failed) {
-          this.world.S = snap;
+          Object.assign(this.world.S, snap);
           out.push(httpPart(failed));
         } else {
           const csB = `changeset_${crypto.randomUUID()}`;
@@ -367,15 +369,19 @@ export class Engine {
     if (inChangeset && method === 'GET') {
       return { status: 400, headers: { 'content-type': 'application/json' }, body: errorBody(new ODataError(400, '/IWBEP/CM_MGW_RT/021', 'GET is not allowed inside a change set'), req.service) };
     }
-    let target = m[2] as string;
-    const root = `${ODATA_ROOT}${req.service}/`;
-    if (/^https?:/.test(target)) { target = new URL(target).pathname + new URL(target).search; }
-    if (target.startsWith(root)) { target = target.slice(root.length); }
-    target = target.replace(/^\//, '');
+    let target = m[2] as string, path: string;
+    try {
+      const root = `${ODATA_ROOT}${req.service}/`;
+      if (/^https?:/.test(target)) { target = new URL(target).pathname + new URL(target).search; }
+      if (target.startsWith(root)) { target = target.slice(root.length); }
+      target = target.replace(/^\//, '');
+      path = '/' + decodeURIComponent(target.split('?', 1)[0] as string);
+    } catch {
+      return { status: 400, headers: { 'content-type': 'application/json' }, body: errorBody(new ODataError(400, '/IWBEP/CM_MGW_RT/004', `Malformed URL in $batch part: '${line0.slice(0, 80)}'`), req.service) };
+    }
     const qi = target.indexOf('?');
-    const path = '/' + (qi < 0 ? target : target.slice(0, qi));
     const query = new URLSearchParams(qi < 0 ? '' : target.slice(qi + 1));
-    return this.handle({ ...req, method, path: decodeURIComponent(path), query, headers: { ...req.headers, ...headers }, body: rest.join('\r\n\r\n').replace(/\r?\n$/, '') });
+    return this.handle({ ...req, method, path, query, headers: { ...req.headers, ...headers }, body: rest.join('\r\n\r\n').replace(/\r?\n$/, '') });
   }
 }
 
@@ -440,10 +446,11 @@ export function splitPath(p: string): Array<{ name: string; key: string | undefi
 
 const tree = (text: string | null): Tree | null => {
   if (!text) { return null; }
-  const t: Tree = {};
+  const node = (): Tree => Object.create(null) as Tree;   /* the names come from the URL: __proto__ must be a plain key */
+  const t = node();
   for (const path of text.split(',').map(s => s.trim()).filter(Boolean)) {
     let n = t;
-    for (const seg of path.split('/')) { n = n[seg] = n[seg] || {}; }
+    for (const seg of path.split('/')) { n = n[seg] ??= node(); }
   }
   return t;
 };

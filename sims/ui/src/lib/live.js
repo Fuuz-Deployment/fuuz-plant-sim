@@ -49,7 +49,7 @@ export async function api(method, path, body, type = 'application/json', retried
 const HISTORY = 60;
 const LOG_MAX = 1000;
 
-function reducer(s, a) {
+export function reducer(s, a) {
   switch (a.type) {
     case 'connected': return { ...s, connected: a.value };
     case 'hello': return { ...s, ...fromSnapshot(a.snapshot), meta: a.meta, log: s.log };
@@ -65,7 +65,7 @@ function reducer(s, a) {
       const t = a.data.tag;
       if (!t) { return s; }
       if (a.data.op === 'add') { return { ...s, tags: [...s.tags, t] }; }
-      if (a.data.op === 'update') { return { ...s, tags: s.tags.map(x => (x.id === t.id ? { ...x, ...t } : x)) }; }
+      if (a.data.op === 'update') { return { ...s, tags: s.tags.map(x => (x.id === t.id ? t : x)) }; }
       if (a.data.op === 'remove') { return { ...s, tags: s.tags.filter(x => x.id !== t.id) }; }
       return s;
     }
@@ -95,9 +95,11 @@ const INITIAL = { connected: false, meta: null, device: null, tags: [], groups: 
 export function useLive() {
   const [state, dispatch] = useReducer(reducer, INITIAL);
   const historyRef = useRef(new Map());
+  /* the snapshot is re-read after edits the WebSocket does not carry in full (groups, catalogs, scenarios) */
+  const refresh = async () => dispatch({ type: 'snapshot', snapshot: await api('GET', '/api/snapshot') });
 
   useEffect(() => {
-    let ws, stop = false, retry = null;
+    let ws, stop = false, retry = null, reread = null;
     const push = (id, value) => {
       const n = typeof value === 'number' ? value : (typeof value === 'boolean' ? (value ? 1 : 0) : NaN);
       if (!Number.isFinite(n)) { return; }
@@ -113,7 +115,8 @@ export function useLive() {
         const m = JSON.parse(ev.data);
         if (m.type === 'hello') { for (const t of m.snapshot.tags) { push(t.id, t.value); } dispatch({ type: 'hello', meta: m.meta, snapshot: m.snapshot }); return; }
         if (m.type === 'values') { for (const v of m.data) { push(v.id, v.value); } }
-        if (m.type === 'config') { return; }
+        /* another page or client may have edited what no event carries (groups, catalogs, scenarios) */
+        if (m.type === 'config') { clearTimeout(reread); reread = setTimeout(() => refresh().catch(() => { /* offline: the socket shows it */ }), 300); return; }
         dispatch(m);
       };
     };
@@ -123,10 +126,8 @@ export function useLive() {
       if (document.hidden) { return; }
       try { dispatch({ type: 'clients', clients: await api('GET', '/api/clients') }); } catch { /* offline: the socket shows it */ }
     }, 2000);
-    return () => { stop = true; clearTimeout(retry); clearInterval(poll); ws?.close(); };
+    return () => { stop = true; clearTimeout(retry); clearTimeout(reread); clearInterval(poll); ws?.close(); };
   }, []);
 
-  /* the snapshot is re-read after edits the WebSocket does not carry in full (groups, catalogs, scenarios) */
-  const refresh = async () => dispatch({ type: 'snapshot', snapshot: await api('GET', '/api/snapshot') });
   return { state, historyRef, refresh, clearLog: () => dispatch({ type: 'clearLog' }) };
 }

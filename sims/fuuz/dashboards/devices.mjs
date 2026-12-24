@@ -338,9 +338,6 @@ DEVICES.push(...EXTRA);
 import { LINES } from './lines.mjs';
 DEVICES.push(...LINES);
 
-/* the plant-sim engine, one layout per shipped plant type (engine.mjs) */
-import { ENGINE } from './engine.mjs';
-DEVICES.push(...ENGINE);
 
 /* the AMR fleet (amr.mjs) */
 import { AMR } from './amr.mjs';

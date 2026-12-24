@@ -39,7 +39,9 @@ test('MID 0018 / 0019 data', () => {
   assert.equal(decodePset('000').ok, false);
   assert.equal(decodePset('abc').ok, false);
   assert.deepEqual(decodeBatch('00312'), { ok: true, value: { pset: 3, size: 12 } });
-  assert.deepEqual(decodeBatch('000'), { ok: true, value: { pset: 0, size: 0 } });
+  assert.deepEqual(decodeBatch('00000'), { ok: true, value: { pset: 0, size: 0 } });
+  for (const bad of ['000', '', '1e2', '0x7', ' 12', '7']) { assert.equal(decodeBatch(bad).ok, false, `batch "${bad}"`); }
+  for (const bad of ['', '7', '1e2', '0x7', '-07', '0071']) { assert.equal(decodePset(bad).ok, false, `pset "${bad}"`); }
   assert.equal(decodeBatch('003-1').ok, false);
   assert.equal(decodeBatch('003xx').ok, false);
 });

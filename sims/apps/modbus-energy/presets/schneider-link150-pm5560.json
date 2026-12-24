@@ -3799,10 +3799,9 @@
           "action": "fault",
           "fault": {
             "target": "MainVll",
-            "type": "spike",
+            "type": "offset",
             "params": {
-              "probability": 1,
-              "magnitude": -58
+              "value": -58
             },
             "durationS": 20
           }

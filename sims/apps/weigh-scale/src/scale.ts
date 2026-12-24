@@ -116,9 +116,11 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
 
   const setLoadKg = (kg: number) => { const next = Math.max(0, kg); kick(next - load); load = next; };
 
+  /* what the scale fills to: the target of the running fill, else the setpoint */
+  const targetKg = () => (phase === 'idle' ? S().targetKg : fill.targetKg);
   const tol = () => {
     const s = S();
-    const k = s.tolMode === 'percent' ? s.targetKg / 100 : 1;
+    const k = s.tolMode === 'percent' ? targetKg() / 100 : 1;
     return { plus: s.tolPlus * k, minus: s.tolMinus * k };
   };
 
@@ -172,10 +174,10 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
   const netKg = () => roundTo(reading - zeroOffset - tare, d());
 
   const inTolerance = () => {
-    const s = S(), r = range();
-    if (!stable || r.over || r.under || !(s.targetKg > 0) || !zeroCaptured) { return false; }
+    const target = targetKg(), r = range();
+    if (!stable || r.over || r.under || !(target > 0) || !zeroCaptured) { return false; }
     const n = netKg(), b = tol();
-    return n >= roundTo(s.targetKg - b.minus, d()) - 1e-9 && n <= roundTo(s.targetKg + b.plus, d()) + 1e-9;
+    return n >= roundTo(target - b.minus, d()) - 1e-9 && n <= roundTo(target + b.plus, d()) + 1e-9;
   };
 
   const rearm = (why: string) => {
@@ -184,12 +186,12 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
   };
 
   const latch = () => {
-    const s = S();
-    if (!armed && s.targetKg > 0 && netKg() < 0.1 * s.targetKg && stable) { rearm('unload'); return; }
+    const target = targetKg();
+    if (!armed && target > 0 && netKg() < 0.1 * target && stable) { rearm('unload'); return; }
     if (armed && inTolerance()) {
       armed = false; produced = true; fillCount++;
       const b = tol();
-      lastProduce = event('produce', `in tolerance: net ${fmtKg(netKg())} (target ${fmtKg(s.targetKg)} -${fmtKg(b.minus)} / +${fmtKg(b.plus)}); fill #${fillCount}`, netKg());
+      lastProduce = event('produce', `in tolerance: net ${fmtKg(netKg())} (target ${fmtKg(target)} -${fmtKg(b.minus)} / +${fmtKg(b.plus)}); fill #${fillCount}`, netKg());
     }
   };
 
@@ -213,7 +215,7 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
         if (stable && since >= 0.2) {
           const ok = produced;
           fillOutcome = ok ? 'in tolerance' : 'out of tolerance';
-          if (!ok) { event('out-of-tolerance', `fill #${cycle} settled out of tolerance: net ${fmtKg(netKg())} (target ${fmtKg(s.targetKg)})`, netKg()); }
+          if (!ok) { event('out-of-tolerance', `fill #${cycle} settled out of tolerance: net ${fmtKg(netKg())} (target ${fmtKg(fill.targetKg)})`, netKg()); }
           phase = 'hold'; phaseAt = t;
         } else if (since > 15) { phase = 'hold'; phaseAt = t; fillOutcome = 'never settled'; event('fill-timeout', `fill #${cycle} never settled`, netKg()); }
         return;
@@ -318,7 +320,7 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
   };
 
   function status() {
-    const s = S(), r = range(), v = view(), b = tol(), feeding = phase === 'fast' || phase === 'fine' || phase === 'spill';
+    const s = S(), target = targetKg(), r = range(), v = view(), b = tol(), feeding = phase === 'fast' || phase === 'fine' || phase === 'spill';
     const it = inTolerance();
     const n = netKg();
     return {
@@ -327,11 +329,11 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
       gross: v.gross, net: v.net, tare: v.tare, tareActive: tare > 0, netMode: tare > 0,
       grossKg: grossKg(), netKg: n, tareKg: tare, loadKg: Number(load.toFixed(6)),
       capacityKg: s.capacityKg, incrementKg: s.incrementKg,
-      target: v.conv(s.targetKg), spill: v.conv(s.spillKg), fineFeed: v.conv(s.fineFeedKg),
+      target: v.conv(target), spill: v.conv(s.spillKg), fineFeed: v.conv(s.fineFeedKg),
       tolPlus: s.tolMode === 'percent' ? s.tolPlus : v.conv(s.tolPlus), tolMinus: s.tolMode === 'percent' ? s.tolMinus : v.conv(s.tolMinus), tolMode: s.tolMode,
-      targetKg: s.targetKg, spillKg: s.spillKg, fineFeedKg: s.fineFeedKg, tolPlusKg: b.plus, tolMinusKg: b.minus,
-      lowLimit: v.conv(s.targetKg - b.minus), highLimit: v.conv(s.targetKg + b.plus),
-      inTolerance: it, under: s.targetKg > 0 && n < roundTo(s.targetKg - b.minus, d()) - 1e-9, over: s.targetKg > 0 && n > roundTo(s.targetKg + b.plus, d()) + 1e-9,
+      targetKg: target, spillKg: s.spillKg, fineFeedKg: s.fineFeedKg, tolPlusKg: b.plus, tolMinusKg: b.minus,
+      lowLimit: v.conv(target - b.minus), highLimit: v.conv(target + b.plus),
+      inTolerance: it, under: target > 0 && n < roundTo(target - b.minus, d()) - 1e-9, over: target > 0 && n > roundTo(target + b.plus, d()) + 1e-9,
       latched: produced && (s.latchMode || it), produce: produced, armed, latchMode: s.latchMode, fillCount,
       feeding, fastFeed: phase === 'fast', phase, cycle, fillOutcome,
       motionBandD: s.motionBandD, motionPeriodS: s.motionPeriodS, settleTimeS: s.settleTimeS,

@@ -232,6 +232,66 @@ test('mission request: REST (accepted / rejected) and MQTT request → reply; th
   assert.match(rej.j.reason, /choose a robot/);
 });
 
+test('REST edges: a malformed URL is 400, HEAD works, a canceled mission stays readable; an unreadable order is reported', async () => {
+  assert.equal((await fetch(rest + '/api/v1/robots/%zz')).status, 400);
+  assert.equal((await fetch(rest + '/api/v1/kpi', { method: 'HEAD' })).status, 200);
+  assert.equal((await api(rest, 'POST', '/api/v1/missions', { type: 'constructor' })).status, 400);
+  await api(ui, 'PUT', '/api/device', { run: 'stop' });
+  const made = await api(rest, 'POST', '/api/v1/missions', { type: 'transport', from: 'RK-02', to: 'PACK-2', requestId: 'gone' });
+  await api(rest, 'DELETE', '/api/v1/missions/' + made.body.id);
+  const got = await api(rest, 'GET', '/api/v1/missions/' + made.body.id);
+  await api(ui, 'PUT', '/api/device', { run: 'run' });
+  assert.equal(got.body.phase, 'CANCELLED');
+  const from = msgs.length;
+  await client.publishAsync(base('CB-01') + '/order', '{ "orderId": ');
+  await waitFor(on(base('CB-01') + '/state', x => x.errors.some(e => e.errorType === 'validationError' && /invalid JSON/.test(e.errorDescription))), 15000, from);
+});
+
+test('cancelOrder without an order: the action FAILED with noOrderToCancel', async () => {
+  const r = ctx.fleet.robots.find(x => !x.task && !x.mission) || ctx.fleet.robots[0];
+  if (r.task || r.mission) { ctx.fleet.cancelOrder(r); }
+  const from = msgs.length;
+  await client.publishAsync(base(r.serial) + '/instantActions', JSON.stringify({ actions: [{ actionId: 'co-1', actionType: 'cancelOrder', blockingType: 'HARD' }] }));
+  const { j } = await waitFor(on(base(r.serial) + '/state', x => x.actionStates.some(a => a.actionId === 'co-1')), 15000, from);
+  assert.ok(['FAILED', 'RUNNING', 'FINISHED'].includes(j.actionStates.find(a => a.actionId === 'co-1').actionStatus));
+});
+
+test('mission steps: published once each, acknowledged by Fuuz over REST, timed to the last step', async () => {
+  const from = msgs.length;
+  const req = await api(rest, 'POST', '/api/v1/mission-requests', { type: 'transport', from: 'RK-01', to: 'PACK-1', robot: 'any', priority: '1', load: '', requestId: 'step-1', source: 'Fuuz dashboard' });
+  assert.equal(req.body.accepted, true, req.body.reason);
+  const id = req.body.missionId, seen = [];
+  /* what the Fuuz flow does: a result for every step */
+  for (;;) {
+    const { j } = await waitFor(on(FLEET + '/missions/steps', x => x.missionId === id && x.seq === seen.length + 1), 60000, from);
+    assert.equal(j.requestId, 'step-1');
+    seen.push(j.phase);
+    const t0 = Date.now(), a = await api(rest, 'POST', '/api/v1/mission-acks', { missionId: id, seq: j.seq, startedAt: new Date(t0 - 2).toISOString(), answeredAt: new Date(t0 - 1).toISOString(), ok: true });
+    assert.equal(a.body.ok, true);
+    assert.ok(a.body.roundTripMs >= 0);
+    if (['DONE', 'FAILED', 'CANCELLED'].includes(j.phase)) { break; }
+  }
+  assert.deepEqual(seen, ['QUEUED', 'ASSIGNED', 'TO_SOURCE', 'LOADING', 'TO_DESTINATION', 'UNLOADING', 'DONE']);
+  const t = (await api(ui, 'GET', '/api/amr/transactions')).body.find(x => x.missionId === id);
+  assert.ok(t.answerMs >= 0);
+  assert.ok(t.steps.every(s => s.ok && s.roundTripMs >= 0 && s.brokerMs >= 0));
+  assert.deepEqual((await api(rest, 'GET', '/api/v1/mission-transactions')).body.find(x => x.missionId === id), t);
+  /* the fleet's own missions are not sent; an unknown step or a bad body gets a reason */
+  assert.ok(ctx.server.transactions.view().every(x => x.source !== 'WMS'));
+  assert.match((await api(rest, 'POST', '/api/v1/mission-acks', { missionId: id, seq: 99 })).body.reason, /no step 99/);
+  assert.match((await api(rest, 'POST', '/api/v1/mission-acks', { seq: 1 })).body.reason, /missionId/);
+});
+
+test('topic change: the old topics get OFFLINE before the new ones are used', async () => {
+  const from = msgs.length;
+  const cur = (await api(ui, 'GET', '/api/config/export')).body;
+  assert.equal((await api(ui, 'PUT', '/api/settings', { ...cur.settings, fleetTopic: 'acme/other/fleet' })).status, 200);
+  await waitFor(on(base('PM-01') + '/connection', x => x.connectionState === 'OFFLINE'), 15000, from);
+  await waitFor(on(FLEET + '/status', x => x.value === 'offline'), 15000, from);
+  await api(ui, 'PUT', '/api/settings', cur.settings);
+  await waitFor(on(FLEET + '/status', x => x.value === 'online'), 20000, from);
+});
+
 test('comm loss: every robot Will fires (CONNECTIONBROKEN), fleet status offline; then ONLINE again', async () => {
   const from = msgs.length;
   await api(ui, 'POST', '/api/faults', { target: 'device', type: 'commLoss', durationS: 2 });

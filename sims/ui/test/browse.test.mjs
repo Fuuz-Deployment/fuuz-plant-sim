@@ -1,8 +1,9 @@
-/* Tag Browser paths and the gateway heartbeat: plain logic, run with `node --test test/*.test.mjs`. */
+/* Tag Browser paths, the gateway heartbeat, value text and the live state: plain logic, run with `node --test test/*.test.mjs`. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { browsePath, buildTree, sortedChildren } from '../src/lib/browse.js';
 import { gatewayLink } from '../src/lib/gateway.js';
+import { fmtValue, parseLoose, tagPatch } from '../src/lib/format.js';
 
 test('browse paths follow each protocol', () => {
   const p = (address, name = 'x') => browsePath({ id: 'x', name, address });
@@ -50,4 +51,23 @@ test('gateway heartbeat states', () => {
   assert.equal(l.tone, 'error');
   assert.match(l.detail, /^sims-gateway: last request 60 s ago, 0\.0 requests\/s\. Another gateway also polls this simulator: sandbox-gw-gateway-1$/);
   assert.equal(gatewayLink(two, null, now).tone, 'ok');
+});
+
+test('values as text keep their size: no lost zeros, no rounded whole part', () => {
+  for (const [v, want] of [[1e-7, '1e-7'], [2.5e-10, '2.5e-10'], [1234567.8, '1234568'], [100000.5, '100001'], [0.1 + 0.2, '0.3'], [120.5, '120.5'], [-3, '-3']]) { assert.equal(fmtValue(v), want); }
+  assert.equal(fmtValue(2, { decimals: 2 }), '2.00');
+});
+
+test('typed text becomes a number only when it is one', () => {
+  for (const [s, want] of [['1.', 1], ['.5', 0.5], ['-2e3', -2000], ['', undefined], ['1.2.3', '1.2.3'], ['.', '.'], ['true', true], ['[1,2', '[1,2']]) { assert.equal(parseLoose(s), want); }
+});
+
+test('a tag edit sends cleared fields as null', () => {
+  assert.deepEqual(tagPatch({ id: 'a', decimals: 2, range: { min: 0 }, unit: 'C' }, { id: 'a', decimals: undefined, unit: 'F' }), { decimals: null, range: null, id: 'a', unit: 'F' });
+});
+
+test('an updated tag replaces the old one, so a cleared field goes', async () => {
+  const { reducer } = await import('../src/lib/live.js');
+  const s = reducer({ tags: [{ id: 'a', decimals: 2 }, { id: 'b' }] }, { type: 'structure', data: { op: 'update', tag: { id: 'a', unit: 'C' } } });
+  assert.deepEqual(s.tags, [{ id: 'a', unit: 'C' }, { id: 'b' }]);
 });

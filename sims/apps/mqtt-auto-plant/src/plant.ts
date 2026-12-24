@@ -22,7 +22,7 @@
  *
  * Random equipment faults: exponential clocks with the MTBFs in settings.plant (simulated s).
  */
-import type { Rng, SettingsEvent, Simulator, StructureEvent, TagValue, ValueChange } from '@fuuz-sims/sdk';
+import type { Rng, SettingsEvent, Simulator, StructureEvent, Tag, TagValue, ValueChange } from '@fuuz-sims/sdk';
 import { tid, STATE, STATE_TEXT } from './layout.ts';
 import type { State } from './layout.ts';
 import { MODELS, TRIMS, COLORS, makeVin, pick } from './vin.ts';
@@ -265,6 +265,8 @@ export class PlantRuntime {
       stands: { align: {}, roll: {}, brake: {}, water: {} } };
     this.paintStopLeft = 0;
     this._last.clear();
+    /* the new plant starts with nothing down: the old one's faults, which it would have cleared, are gone */
+    for (const id of [...this.press.map(p => p.dev + '_FAULT'), ...this.cells.map(x => x.alarm), 'PAINT_CONVEYOR_FAULT', 'GA_CONVEYOR_FAULT', 'GA_ANDON_STOP', 'GA_STARVED']) { this.clearAlarm(id); }
     this.clock();
     this.seedShift();
     this.publish();
@@ -347,7 +349,7 @@ export class PlantRuntime {
   control(id: string, value: unknown): void {
     const t = this.sim.tag(id);
     const k = t?.address?.['plantControl'];
-    if (!k) { return; }
+    if (!k) { if (t?.writable) { this.limitSetpoint(t, value); } return; }
     const v = num(value, 0);
     const reset = () => setImmediate(() => { try { this.sim.write(id, typeof value === 'string' ? '' : 0, 'model'); } catch { /* gone */ } });
     switch (k) {
@@ -358,6 +360,12 @@ export class PlantRuntime {
       case 'PaintStopS': if (v > 0) { this.paintStopLeft = v; this.paint.faultLeft = Math.max(this.paint.faultLeft, v); this.raise('PAINT_CONVEYOR_FAULT', 'Paint conveyor stopped: drive chain fault'); reset(); } break;
       default: break;   /* AndonReason, AndonHoldS, EolLeakRate are read where they apply */
     }
+  }
+
+  /* a setpoint outside its range takes the limit, as a PLC does, so the tag reads what the line runs at */
+  limitSetpoint(t: Tag, value: unknown): void {
+    const v = num(value, NaN), ok = Math.min(Number(t.range?.max ?? Infinity), Math.max(Number(t.range?.min ?? -Infinity), v));
+    if (ok !== v && !Number.isNaN(v)) { setImmediate(() => { try { this.sim.write(t.id, ok, 'model'); } catch { /* gone */ } }); }
   }
 
   controlValue(k: string, d: unknown): unknown { const t = this.sim.tags().find(x => x.address?.['plantControl'] === k); return t ? (this.sim.get(t.id) as TagValue).value : d; }

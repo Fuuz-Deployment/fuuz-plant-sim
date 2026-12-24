@@ -20,7 +20,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Aerospace Plant",
-    "packageVersion": "1.1.5",
+    "packageVersion": "1.1.6",
     "dashboardRoute": "/simsAerospace/plantSimAerospacePlantDashboard",
     "devices": [
       "simsAerospaceOpcua"

@@ -298,7 +298,7 @@ A shell-script app can do neither, so the app has to stay and handle "reopen".
 ## The MCP server
 `fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification (modelcontextprotocol.io), over stdio:
 - **Protocol versions**: 2025-11-25 and older (`initialize`) and 2026-07-28 (`server/discover`, the version in each
-  request's `_meta`). An unsupported version gets -32602 with the supported ones.
+  request's `_meta`). An unsupported version gets -32022 with the supported ones.
 - **Skills**: the plant authoring skill, from the repo's `.claude/skills/` (the build copies it in), is served through
   the skills extension (`io.modelcontextprotocol/skills`), as resources (`skill://plant-sim-authoring/SKILL.md`) and
   as a prompt. The server's `instructions` tell the assistant to read it first.
@@ -455,9 +455,11 @@ RFC calls, OData `$batch`).
   1. Bundles the app with esbuild. Every `import.meta.*` is rewritten to the same path inside the
      runtime folder.
   2. Bundles the backfill worker.
-  3. Copies the data: the plants, hierarchy, schemas, DDL, console build, nodesets, and the
+  3. Copies the data: the plants, hierarchy, schemas and what their fields mean, DDL, console build, nodesets, and the
      `package.json` of packages that look themselves up.
-  4. Gzips everything into `runtime.pack`.
+  4. Writes `LICENSE.txt` (this project's own licence) and `THIRD_PARTY_NOTICES.txt` (`notices.mjs`): the licence of every bundled package, the console's and
+     Node's included. A package without a licence text stops the build. About links to both.
+  5. Gzips everything into `runtime.pack`.
 - `build.mjs exe --target <os-arch>`:
   1. Makes the SEA blob with this Node (22.x).
   2. Injects it (postject) into the official Node binary of the same version for the target. For

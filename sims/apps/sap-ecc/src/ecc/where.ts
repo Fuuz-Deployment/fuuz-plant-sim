@@ -7,6 +7,7 @@
  * OPTION_NOT_VALID). Values compare as the database would: character fields as text (so NUMC and
  * material numbers need their leading zeros), packed fields as numbers.
  */
+import { matches } from './abap.ts';
 import type { Field, Row } from './ddic.ts';
 
 type Op = 'EQ' | 'NE' | 'GT' | 'LT' | 'GE' | 'LE';
@@ -83,10 +84,8 @@ export function compileWhere(text: string, fields: readonly Field[]): Predicate 
       fn = r => c!(cmp(f, r[f.name], v));
     } else if (o.t === 'LIKE') {
       const pat = value(f, next());
-      /* LIKE on a packed / integer field: as before, the number has no replace() and the clause is refused */
-      if (typeof pat !== 'string') { throw new TypeError('pat.replace is not a function'); }
-      const rx = new RegExp('^' + pat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 's');
-      fn = r => rx.test(String(r[f.name]).replace(/\s+$/, ''));
+      if (typeof pat !== 'string') { throw new Error('LIKE needs a character field'); }
+      fn = r => matches(String(r[f.name]).replace(/\s+$/, ''), pat, '%', '_');
     } else if (o.t === 'IN') {
       expect('(');
       const vals = [value(f, next())];

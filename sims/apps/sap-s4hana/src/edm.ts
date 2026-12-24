@@ -119,6 +119,8 @@ export function fromJson(p: PropLike, v: unknown): unknown {
       const n = typeof v === 'number' ? v : (typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? Number(v) : NaN);
       if (!Number.isFinite(n)) { throw bad(p.name, v, p.type); }
       if (/Int|Byte/.test(p.type) && !Number.isInteger(n)) { throw bad(p.name, v, p.type); }
+      /* the quantity fields are DEC 13,3; a JSON number may carry binary noise beyond that (0.1 + 0.2) */
+      if (p.type === 'Edm.Decimal' && (Math.abs(n) >= 1e10 || Math.abs(n - r3(n)) > 1e-9)) { throw bad(p.name, v, p.type); }
       return n;
     }
     case 'Edm.Boolean': if (typeof v !== 'boolean') { throw bad(p.name, v, p.type); } return v;
@@ -127,24 +129,36 @@ export function fromJson(p: PropLike, v: unknown): unknown {
       if (ms === undefined) { throw bad(p.name, v, p.type); }
       return ms;
     }
-    case 'Edm.Time': if (typeof v !== 'string' || !/^PT(\d+H)?(\d+M)?(\d+(\.\d+)?S)?$/.test(v)) { throw bad(p.name, v, p.type); } return normTime(v);
+    case 'Edm.Time': {
+      const t = typeof v === 'string' ? normTime(v) : undefined;
+      if (t === undefined) { throw bad(p.name, v, p.type); }
+      return t;
+    }
     default: return v;
   }
 }
 
-/* "/Date(ms)/", "/Date(ms+0000)/", "2026-12-03", "2026-12-03T10:00:00" */
+/* "/Date(ms)/", "/Date(ms+0000)/", "2026-12-03", "2026-12-03T10:00:00", with Z or an offset; undefined when it is no
+   calendar date of the years 1 to 9999 */
 export function parseDate(v: unknown): number | undefined {
-  if (typeof v === 'number') { return v; }
+  const inRange = (ms: number): number | undefined => { const y = new Date(ms).getUTCFullYear(); return y >= 1 && y <= 9999 ? ms : undefined; };
+  if (typeof v === 'number') { return inRange(v); }
   if (typeof v !== 'string') { return undefined; }
   let m = /^\/Date\((-?\d+)([+-]\d{4})?\)\/$/.exec(v);
-  if (m) { return +(m[1] as string); }
+  if (m) { return inRange(+(m[1] as string)); }
   m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?)?(Z|[+-]\d{2}:\d{2})?$/.exec(v);
-  if (m) { return Date.UTC(+(m[1] as string), +(m[2] as string) - 1, +(m[3] as string), +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)); }
-  return undefined;
+  if (!m) { return undefined; }
+  const wall = `${m[1]}-${m[2]}-${m[3]}T${m[4] || '00'}:${m[5] || '00'}:${m[6] || '00'}`;
+  const ms = Date.parse(`${wall}Z`);
+  /* Date.parse moves 31 February into March: only a date that comes back unchanged exists */
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 19) !== wall) { return undefined; }
+  const zone = /^([+-])(\d{2}):(\d{2})$/.exec(m[7] || '');
+  return inRange(zone ? ms - Number(`${zone[1]}1`) * (Number(zone[2]) * 60 + Number(zone[3])) * 60000 : ms);
 }
-/* "PT7H" -> "PT07H00M00S"; t is a valid Edm.Time (fromJson and the $filter tokenizer check it first) */
-export const normTime = (t: string): string => {
-  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?$/.exec(t) as RegExpExecArray;
+/* "PT7H" -> "PT07H00M00S"; undefined when t is no Edm.Time */
+export const normTime = (t: string): string | undefined => {
+  const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)(?:\.\d+)?S)?$/.exec(t);
+  if (!m) { return undefined; }
   const p = (x: string | undefined) => String(+(x || 0)).padStart(2, '0');
   return `PT${p(m[1])}H${p(m[2])}M${p(m[3])}S`;
 };

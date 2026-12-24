@@ -7,7 +7,7 @@
  *   device   simsHistorian: HTTP Client (baseUrl = the historian's InfluxDB 3 HTTP API), no logon. Bound to the gateway.
  *   flows    System flows (request -> try { call } catch { fail } -> response), callable from screens, flows or the API.
  *            Each "call" transform talks to the InfluxDB 3 HTTP API through $executeDeviceFunction(HTTPRequest)
- *            (flows.mjs, a copy of factory-sim-historian's fuuz/flows.mjs: the flows of Plant Sim Historian 0.2.0):
+ *            (flows.mjs, a copy of factory-sim-historian's fuuz/flows.mjs: the flows of Plant Sim Historian):
  *              simsHistorianTags, simsHistorianHistory, simsHistorianLatest, simsHistorianEvents, simsHistorianQuery,
  *              simsHistorianWrite
  */

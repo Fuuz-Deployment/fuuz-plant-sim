@@ -3,7 +3,7 @@
 The e-coat line of the plant sim, **ACME Detroit, area Coating, line MOCK-LN-ECOAT**: a nine-tank
 pretreatment and electrocoat dip line for truck frames with two overhead hoists, and a four-zone cure oven,
 published as one OPC UA server. It is the original e-coat module (`ecoat/` in the plant-sim repo) ported
-onto `@plant-sim/sim-core`, so it has the config UI, control API, faults, alarms, scenarios, clients and
+onto `@fuuz-sims/sdk`, so it has the config UI, control API, faults, alarms, scenarios, clients and
 protocol log of every other simulator here, and it serves **the same address space** the MES app's device
 `ecoatSimOpcua` and its edge mapping rules read.
 
@@ -127,8 +127,8 @@ compiles both with esbuild and compares the JavaScript; if upstream changed it w
 
 ```
 PROCESS_CONFIG_SRC=<fuuz-isa95-mes>/fuuz/accelerators/isa95-pure-mes/screens/processConfiguration/src \
-  npm run vendor-planner -w @plant-sim/ecoat-line
-npm test -w @plant-sim/ecoat-line      # pins the cycle (14 carriers, 280 min); a changed plan shows up here
+  npm run vendor-planner -w @fuuz-sims/ecoat-line
+npm test -w @fuuz-sims/ecoat-line      # pins the cycle (14 carriers, 280 min); a changed plan shows up here
 ```
 
 ## Parity

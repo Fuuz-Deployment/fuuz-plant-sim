@@ -408,15 +408,8 @@ export function build() {
   scr.version = { id: vid(cfg.screen.id, design), number: '1.0.0', description: 'Weigh scale dashboard and write-back', screenId: cfg.screen.id, design };
   scr.routes = [route];
 
-  /* the shared role and policy, with this screen, its menu entry and the write flow added */
-  const r = records();
-  const pol = JSON.parse(JSON.stringify(r.policy));
-  const st = pol.policy.statements;
-  const add = (i, x) => { if (!st[i].resources.includes(x)) { st[i].resources.push(x); } };
-  add(0, 'screen:' + cfg.screen.id); add(1, 'orchestration:dataFlow:' + FLOW_WRITE);
-  const role = JSON.parse(JSON.stringify(r.role));
-  const kids = role.menu.items[0].children;
-  if (!kids.some(k => k.link === route.path)) { kids.push({ text: 'Weigh Scale', link: route.path, icon: cfg.screen.menuIcon }); }
+  /* the shared role and policy (dashboards/access.mjs lists this screen, its menu entry and the write flow) */
+  const r = records(), { role, policy: pol } = r;
 
   const gwFlows = [FLOW_POLL, INGEST_HEALTH_FLOW].map(id => ({ id: `${GW}.${id}`, deviceGatewayId: GW, dataFlowId: id, ...CF }));
   const rec = (modelName, payload, early) => ({ api: 'application', modelName, payload, metadata: early ? { insertEarly: true } : {} });

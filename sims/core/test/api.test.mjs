@@ -2,6 +2,8 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
@@ -163,4 +165,68 @@ test('a cross-site page cannot change the simulator, and gets no CORS grant', as
   assert.equal(pre.status, 403);
   const ok = await fetch(base + '/api/device', { headers: { origin: 'http://127.0.0.1:8099' } });
   assert.equal(ok.headers.get('access-control-allow-origin'), 'http://127.0.0.1:8099');
+});
+
+/* fetch cannot set Host */
+const statusAs = (host, p = '/api/device') => new Promise((res, rej) => { http.get({ port: ctx.port, host: '127.0.0.1', path: p, headers: { host } }, r => { r.resume(); res(r.statusCode); }).on('error', rej); });
+
+test('reads answer under this machine\'s names only (DNS rebinding), plus the hosts of SIM_ALLOWED_ORIGINS', async () => {
+  for (const h of ['localhost:1', '127.0.0.1', '[::1]:80', '192.168.1.20:7045', 'host.docker.internal:7141', 'fuuz-sims:7045', 'pc.local', 'nas.home.arpa', 'pc.tail1234.ts.net']) { assert.equal(await statusAs(h), 200, h); }
+  assert.equal(await statusAs('evil.example:7045'), 403);
+  const { hostAllowed } = await import('../src/api.ts');
+  assert.equal(hostAllowed(undefined), true);
+  assert.equal(hostAllowed('sims.acme.com:8080', ['https://sims.acme.com']), true);
+  assert.equal(hostAllowed('evil.example', ['https://sims.acme.com']), false);
+  assert.equal(hostAllowed('evil.example', ['*']), true);
+  const ws = new WebSocket(`ws://127.0.0.1:${ctx.port}/ws`, { headers: { host: 'evil.example' } });
+  await new Promise(r => ws.on('error', r));
+});
+
+test('a malformed WebSocket frame closes that client only', async () => {
+  const sock = net.connect(ctx.port, '127.0.0.1');
+  sock.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n');
+  await new Promise(r => sock.once('data', r));
+  sock.write(Buffer.from([0xff, 0xff, 0xff, 0xff]));
+  sock.resume();
+  await new Promise(r => { sock.on('close', r); sock.on('error', () => {}); });
+  assert.equal((await api('GET', '/api/health')).status, 200);
+});
+
+test('a datetime beyond what a Date holds does not stop the live feed', async () => {
+  await api('POST', '/api/tags', { id: 'When', dataType: 'datetime', writable: true, generator: { type: 'manual', value: 0 } });
+  const ws = new WebSocket(`ws://127.0.0.1:${ctx.port}/ws`), got = new Set();
+  ws.on('message', m => { const d = JSON.parse(m); if (d.type === 'values') { for (const v of d.data) { got.add(v.id); } } });
+  await new Promise(r => ws.on('open', r));
+  assert.equal((await api('POST', '/api/tags/When/write', { value: 1e18 })).status, 200);
+  for (let i = 0; i < 100 && !(got.has('When') && got.has('Speed')); i++) { await new Promise(r => setTimeout(r, 20)); }
+  ws.close();
+  assert.ok(got.has('When') && got.has('Speed'));
+});
+
+test('ids are decoded once, and a device name outside ASCII still exports', async () => {
+  ctx.sim.setAlarmCatalog([...ctx.sim.cfg.alarms, { id: '50%25', text: 'literal' }]);
+  assert.equal((await api('POST', `/api/alarms/${encodeURIComponent('50%25')}/raise`, {})).status, 200);
+  await api('PUT', '/api/device', { name: 'Mischer Süd ✓' });
+  assert.equal((await api('GET', '/api/config/export')).status, 200);
+});
+
+test('a saved config that cannot be used is kept beside the state file (newest 5), and the preset starts', async () => {
+  const dir = fs.mkdtempSync(path.join(tmp, 'rej-')), file = path.join(dir, 'config.json');
+  const boot = () => startSim({ app: { id: 't', title: 'T', protocol: 'x', version: '0' }, appDir, defaultPreset: 'example-device', handleSignals: false, env: { STATE_FILE: file, UI_PORT: '0', UI_HOST: '127.0.0.1', DEVICE_NAME: 'FROM-ENV' } });
+  for (let i = 0; i < 7; i++) {
+    const text = i % 2 ? `{ broken ${i}` : JSON.stringify({ device: { name: 'x', updateMs: 1 }, tags: [], i });
+    fs.writeFileSync(file, text);
+    const c = await boot();
+    assert.equal(c.sim.cfg.device.name, 'FROM-ENV');
+    await c.shutdown();
+    const kept = fs.readdirSync(dir).filter(f => f.startsWith('config.json.rejected-')).sort();
+    assert.equal(kept.length, Math.min(i + 1, 5));
+    assert.equal(fs.readFileSync(path.join(dir, kept.at(-1)), 'utf8'), text);
+  }
+});
+
+test('a port in use rejects startSim and leaves nothing running', async () => {
+  let sim;
+  await assert.rejects(startSim({ app: { id: 't', title: 'T', protocol: 'x', version: '0' }, appDir, defaultPreset: 'example-device', handleSignals: false, routes: (_r, s) => { sim = s; }, env: { STATE_FILE: path.join(tmp, 'busy.json'), UI_PORT: String(ctx.port), UI_HOST: '127.0.0.1' } }), { code: 'EADDRINUSE' });
+  assert.equal(sim.timer, null);
 });

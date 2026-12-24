@@ -76,4 +76,4 @@ node tools/sims-e2e.mjs --cycles 1 --built <dir>            # the same reads aga
 ```
 
 With a Docker engine inside WSL on Windows, `host.docker.internal` is the WSL switch's address
-(found on its own; `--host-ip` sets it). The coil line and the plant-sim engine both use port 4850: stop the engine first.
+(found on its own; `--host-ip` sets it).

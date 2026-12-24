@@ -6,6 +6,7 @@
  *   tag addresses     { robot, field }, { kpi } or { fleetControl } (validateAddress)
  *   VDA 5050          the JSON of <base>/order and <base>/instantActions from a master control
  *   mission requests  <fleetTopic>/missions/request and the REST POST bodies (the fleet then checks the values)
+ *   acknowledgments   the REST POST body of a mission step Fuuz handled
  *
  * Each rule carries the message the simulator reported before (tests and the UI read them). Only this file imports
  * effect: callers get string lists, a Decoded result, or a throw at start.
@@ -13,6 +14,7 @@
 import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as SchemaIssue from 'effect/SchemaIssue';
+import { BROKER_URL_RULE, isBrokerUrl } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import { CONTROLS, DEFAULT_FLEET } from '../fleet-config.ts';
 import { ROBOTS } from '../site.ts';
 
@@ -76,7 +78,7 @@ const segment = (k: string) => scalar(x => SEG.test(String(x)), `${k}: one topic
 /* decoded one after another, so the errors come in the order the simulator always listed them */
 const SETTINGS_CHECKS: Decode[] = [
   rule('mqttVersion', numeric(n => n === 4 || n === 5, 'mqttVersion must be 4 (3.1.1) or 5')),
-  rule('brokerUrl', scalar(x => !x || /^(mqtts?|wss?|tcp):\/\//.test(String(x)), 'brokerUrl must start with mqtt://, mqtts://, ws:// or wss://')),
+  rule('brokerUrl', scalar(x => !x || isBrokerUrl(String(x)), BROKER_URL_RULE)),
   rule('interfaceName', segment('interfaceName')),
   rule('majorVersion', segment('majorVersion')),
   rule('majorVersion', scalar(x => /^v\d+$/.test(String(x)), 'majorVersion must look like v2')),
@@ -153,21 +155,26 @@ export function json(text: string): Decoded<unknown> {
   return Result.isSuccess(r) ? { ok: true, value: r.success } : { ok: false, error: 'invalid JSON' };
 }
 
-/* VDA 5050 order: the fleet reads orderId, orderUpdateId and each node's nodeId and actions (actionType, actionId) */
+/* VDA 5050 order: the fleet reads orderId, orderUpdateId, each node's nodeId, sequenceId, released and actions (actionType,
+   actionId), and each edge's edgeId, sequenceId, startNodeId, endNodeId and actions */
 const OrderAction = Schema.Struct({ actionType: Schema.optionalKey(Schema.Unknown), actionId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number, Schema.Null]).annotate(msg('actionId must be a string'))) })
   .annotate(msg('order actions must be objects'));
-const OrderNode = Schema.Struct({ nodeId: Schema.optionalKey(Schema.Unknown), actions: Schema.optionalKey(Schema.Union([Schema.Array(OrderAction), Schema.Null]).annotate(msg('node actions must be a list'))) })
+const OrderNode = Schema.Struct({ nodeId: Schema.optionalKey(Schema.Unknown), sequenceId: Schema.optionalKey(Schema.Unknown), released: Schema.optionalKey(Schema.Unknown), actions: Schema.optionalKey(Schema.Union([Schema.Array(OrderAction), Schema.Null]).annotate(msg('node actions must be a list'))) })
   .annotate(msg('order nodes must be objects'));
+const OrderEdge = Schema.Struct({ edgeId: Schema.optionalKey(Schema.Unknown), sequenceId: Schema.optionalKey(Schema.Unknown), startNodeId: Schema.optionalKey(Schema.Unknown), endNodeId: Schema.optionalKey(Schema.Unknown),
+  actions: Schema.optionalKey(Schema.Union([Schema.Array(Schema.Unknown), Schema.Null]).annotate(msg('edge actions must be a list'))) })
+  .annotate(msg('order edges must be objects'));
 const Order = Schema.Struct({
   orderId: Schema.optionalKey(Schema.Union([Schema.String, Schema.Number, Schema.Null]).annotate(msg('orderId must be a string'))),
   orderUpdateId: Schema.optionalKey(Schema.Unknown),
-  nodes: Schema.optionalKey(Schema.Unknown)
+  nodes: Schema.optionalKey(Schema.Unknown),
+  edges: Schema.optionalKey(Schema.Union([Schema.Array(OrderEdge), Schema.Null]).annotate(msg('order edges must be a list of objects')))
 });
 const decodeOrderResult = Schema.decodeUnknownResult(Order, OPTS);
 const decodeNodesResult = Schema.decodeUnknownResult(Schema.Array(OrderNode), OPTS);
 export type VdaOrderAction = typeof OrderAction.Type;
 export type VdaOrderNode = typeof OrderNode.Type;
-export interface VdaOrder { orderId?: string | number | null; orderUpdateId?: unknown; nodes: readonly VdaOrderNode[] }
+export interface VdaOrder { orderId?: string | number | null; orderUpdateId?: unknown; nodes: readonly VdaOrderNode[]; edges?: ReadonlyArray<typeof OrderEdge.Type> | null }
 
 /* the decoded JSON of <base>/order; a payload that is not an object, or nodes that are not a list, is an order without
    orderId / nodes (rejected as before) */
@@ -205,4 +212,17 @@ export type MissionRequest = typeof MissionRequestSchema.Type;
 /* a mission request body; anything but an object (a list too) is an empty request, as before */
 export function missionRequest(u: unknown): Decoded<MissionRequest> {
   return decoded(decodeRequestResult(isRecord(u) ? u : {}));
+}
+
+/* the acknowledgment of a mission step { missionId, seq, startedAt, answeredAt, ok, error }: the last four from the Fuuz flow */
+const Text = Schema.optionalKey(Schema.Union([Schema.String, Schema.Null]).annotate(msg('startedAt, answeredAt and error must be text')));
+const MissionAckSchema = Schema.Struct({
+  missionId: Schema.String, seq: Schema.Number,
+  startedAt: Text, answeredAt: Text, error: Text, ok: Schema.optionalKey(Schema.Boolean.annotate(msg('ok must be true or false')))
+}).annotate(msg('an acknowledgment needs missionId and seq'));
+const decodeAckResult = Schema.decodeUnknownResult(MissionAckSchema, OPTS);
+export type MissionAck = typeof MissionAckSchema.Type;
+export function missionAck(u: unknown): Decoded<MissionAck> {
+  if (!isRecord(u) || typeof u['missionId'] !== 'string' || typeof u['seq'] !== 'number') { return { ok: false, error: 'an acknowledgment needs missionId (text) and seq (a number)' }; }
+  return decoded(decodeAckResult(u));
 }

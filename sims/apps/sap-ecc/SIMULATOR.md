@@ -111,6 +111,7 @@ relying on `sysnr`; from the Fuuz gateway use `ashost: 'host.docker.internal'`.
   `codeString: "RFC_ABAP_MESSAGE"`, a session handle is closed (`sessionClosed: true`, then 410) and a
   batch stops there whatever `stopOnError` says. Over SOAP it is a `Client` fault and the `sap-contextid`
   context is dropped.
+  A connection that has not logged on after 30 seconds is closed.
   A stopped application server refuses the connection; power off, comm loss and flap drop it.
 - **Messages over 28 000 bytes** are fragmented in both directions; open-rfc only sends requests that
   large with `cpic_streaming: 'enabled'` in its connection parameters.
@@ -148,7 +149,7 @@ POST /sap/bc/soap/rfc?sap-client=100        Authorization: Basic …        Cont
   `BAPI_TRANSACTION_COMMIT`) keeps its SAP session and sets the `sap-contextid` cookie. Send the cookie
   with the next request and the commit runs in the same LUW. A client that drops it gets a fresh,
   empty session: the commit does nothing and the abandoned session keeps its locks until it times out.
-  A call with nothing open ends its session. `?sap-sessioncmd=logoff` ends one explicitly.
+  A call that leaves nothing open (a read, the commit or rollback itself) ends its session. `?sap-sessioncmd=logoff` ends one explicitly.
 - `GET /sap/bc/soap/wsdl11?services=<FM>[,<FM>…]` returns a WSDL for SOAP tooling.
 
 ## JSON test endpoint
@@ -214,10 +215,11 @@ Consequences an integration meets:
 - `BAPI_TRANSACTION_COMMIT` with `WAIT = 'X'` reports an update termination in its RETURN; without
   `WAIT` the failure is silent and the data is gone (the *update failure rate* setting, preset
   `ecc-qas-unreliable` = 5%).
+- A year without a `MATBELEG` interval gets one, like the year before it, with its first posting.
 - Inside a LUW the caller sees its own changes; other sessions see only committed data.
 
 **Enqueue locks**: an open confirmation locks its order (`ESORDER`) and a goods movement locks the
-material's plant data (`EMMARCE`) until the LUW ends; the self-committing order BAPIs hold the order lock
+material's plant data (`EMMARCE`), and its order when it has one, until the LUW ends; the self-committing order BAPIs hold the order lock
 only while they run. Another connection then gets
 `CO 469 Order … is already being processed by RFC_FUUZ` or `M3 897 The plant data of the material …
 is locked by the user …`. The Live View can hold an order lock as a SAP GUI user (`PLANNER01` in CO02)
@@ -257,6 +259,9 @@ Behavior worth knowing, as on ECC:
 - Order status follows the data: `PCNF` / `CNF` from operation confirmations, `PDLV` / `DLV` from
   goods receipts (`ELIKZ` when the quantity is reached or `NO_MORE_GR = 'X'`), `GMPS` after any
   goods movement; `AFKO-IGMNG` is the yield confirmed at the last operation.
+- Quantities are not checked against a tolerance: a 101 beyond the order quantity and a 262 beyond what was
+  withdrawn post, as they do on a system whose customizing makes those messages warnings. A 102 beyond the
+  quantity received is refused.
 - Display users (`RFC_READ`, `role: display`) can read everything; write BAPIs answer with an
   authorization error in RETURN.
 

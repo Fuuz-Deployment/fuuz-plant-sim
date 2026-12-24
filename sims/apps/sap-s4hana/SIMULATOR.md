@@ -78,16 +78,20 @@ production order components, sales orders. Bin stock is visible through the simu
 ## What a client meets, as on a real S/4HANA
 
 - **Basic auth**: 401 with `WWW-Authenticate: Basic realm="SAP NetWeaver Application Server [S4H/100]"`. Optional
-  `APIKey` header (as on the SAP Business Accelerator Hub sandbox) when `SAP_S4_APIKEY` is set; off by default.
+  `APIKey` header (as on the SAP Business Accelerator Hub sandbox) when `S4_APIKEY` is set; off by default.
 - **`sap-client`**: any client other than 100 is a logon failure.
-- **CSRF**: `x-csrf-token: Fetch` on a GET returns the token and a session cookie; a change without it gets `403`
-  `CSRF token validation failed`. `RFC_READ` gets `403` on any change.
+- **CSRF**: `x-csrf-token: Fetch` on a GET returns the token and a session cookie; a change needs both, or gets
+  `403` `CSRF token validation failed`. `RFC_READ` gets `403` on any change.
 - **OData V2 JSON**: `d` / `d.results`, `__metadata` (with `etag`), `__count`, `/Date(ms)/`, decimals as strings.
   `$filter` (comparison, `and`/`or`/`not`, `substringof`, `startswith`, `endswith`, `tolower`, …), `$select`,
   `$expand` (nested), `$orderby`, `$top`, `$skip`, `$inlinecount`, `/$count`, `/$value`, navigation paths.
   Numeric keys compare without leading zeros (`'1000003'` = `'000001000003'`). JSON only.
 - **ETags**: `If-Match` on PATCH/MERGE/PUT; a stale one is `412`, `*` always passes, none is `428`.
-- **`$batch`** (multipart/mixed): change sets are all-or-nothing.
+- **Method tunnelling**: `POST` with `X-HTTP-Method: MERGE` (`PATCH`, `PUT`, `DELETE`) is that method.
+- **Values** are checked: a decimal with more than 3 decimal places or 10 digits before the point, or a date that does
+  not exist, is `400`.
+- **`$batch`** (multipart/mixed): change sets are all-or-nothing. A `$1` reference to the `Content-ID` of an earlier
+  request in the change set is not supported.
 - **Errors** in SAP's shape, `{ error: { code, message, innererror: { errordetails } } }`, with message class and
   number in `code` (`BS/013`, `M7/021`, …); warnings of a successful change in the `sap-message` header.
 
@@ -122,7 +126,7 @@ production order components, sales orders. Bin stock is visible through the simu
   delivery quantity; confirming them moves the picking status `A` → `B` → `C`. `PostGoodsIssue` needs every item
   picked, posts 601 from 0003 and empties the GI zone.
 - Bin physical inventory: `POST WhsePhysicalInventoryItem` freezes the book quantity and blocks the bin, counts
-  are posted as `WhsePhysicalInventoryCountItem` (a recount replaces), `PostDifferences` puts the counted quantity
+  are posted as `WhsePhysicalInventoryCountItem` (a recount replaces; without `Product` the document covers the whole bin), `PostDifferences` puts the counted quantity
   in the bin and posts the differences to inventory management (711 loss, 712 gain).
 
 ## Live activity

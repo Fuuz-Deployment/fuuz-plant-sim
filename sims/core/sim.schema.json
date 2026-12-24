@@ -20,13 +20,14 @@
     "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "The environment it starts with (its protocol ports, plant and seed)" },
     "fuuz": {
       "type": "object",
-      "required": ["package", "packageVersion"],
+      "dependentRequired": { "package": ["packageVersion"], "packageVersion": ["package"] },
       "additionalProperties": false,
       "description": "The Fuuz package that goes with it",
       "properties": {
         "package": { "type": "string" },
         "packageVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
         "dashboardRoute": { "type": "string", "pattern": "^/" },
+        "role": { "type": "string", "minLength": 1, "description": "The Fuuz role its users need (default Plant Simulators)" },
         "devices": { "type": "array", "items": { "type": "string" }, "description": "The gateway devices the package makes" }
       }
     }

@@ -49,6 +49,12 @@ const HOPPER_KG = 15000, MILL_KGH = 15000, SR_CAP = 30000, LW_CAP = 20000, DUMP_
 const num = (v: unknown, d = 0): number => (Number.isFinite(+(v as number)) && v !== '' && v !== null && v !== undefined && typeof v !== 'boolean' ? +(v as number) : d);
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : (v > hi ? hi : v));
 type Table = ReadonlyArray<readonly [number, number]>;
+/* a tank takes only what fits; the alcohol of the overflow is lost with it. Returns the part taken (0..1) */
+const addTo = (tank: { vol: number; lpa: number }, cap: number, vol: number, lpa: number): number => {
+  const part = vol > 0 ? clamp((cap - tank.vol) / vol, 0, 1) : 0;
+  tank.vol += vol * part; tank.lpa += lpa * part;
+  return part;
+};
 const lerpTable = (tbl: Table, x: number): number => {
   const first = tbl[0]!, last = tbl[tbl.length - 1]!;
   if (x <= first[0]) { return first[1]; }
@@ -251,10 +257,17 @@ export class DistilleryModel implements DeviceModel {
     if (this.alarm(ALARM.MILL_CHOKE)) { m.state = 2; m.rate = 0; return; }
     if (!this.producing) { m.state = 0; m.rate = 0; return; }
     if (m.state === 1 && m.hopper >= HOPPER_KG * 0.98) { m.state = 0; }
-    else if (m.state !== 1 && m.hopper < HOPPER_KG * 0.6) { m.state = 1; }
+    else if (m.state !== 1 && m.hopper < Math.max(HOPPER_KG * 0.6, this._mashBill().corn)) { m.state = 1; }
     m.rate = m.state === 1 ? MILL_KGH * (1 + this.noise(0.02)) : 0;
     const kg = m.rate * dt / 3600;
     m.hopper = Math.min(HOPPER_KG, m.hopper + kg); m.total += kg;
+  }
+
+  /* kg of each grain in one cook; the rye share is limited to what the corn leaves, malt is the rest */
+  _mashBill(): { grain: number; corn: number; rye: number; malt: number } {
+    const grain = this.sp('SP_CookGrainKg', 12000, 2000, 15000), pc = this.sp('SP_CornPct', 75, 51, 100);
+    const pr = Math.min(this.sp('SP_RyePct', 13, 0, 49), 100 - pc);
+    return { grain, corn: grain * pc / 100, rye: grain * pr / 100, malt: grain * (100 - pc - pr) / 100 };
   }
 
   _cook(dt: number): void {
@@ -270,12 +283,11 @@ export class DistilleryModel implements DeviceModel {
     if (c.state === 0) {
       c.temp += (35 - c.temp) * (1 - Math.exp(-dt / 7200));
       const free = this.fv.find(f => f.state === 0 && !f.reserved);
-      const grain = this.sp('SP_CookGrainKg', 12000, 2000, 15000);
-      if (this.producing && this.on('CMD_CookAuto') && !hold && free && this.steamOK && this.mill.hopper >= grain * this.sp('SP_CornPct', 75, 51, 100) / 100) {
+      const bill = this._mashBill();
+      if (this.producing && this.on('CMD_CookAuto') && !hold && free && this.steamOK && this.mill.hopper >= bill.corn) {
         free.reserved = true;
-        const pc = this.sp('SP_CornPct', 75, 51, 100), pr = this.sp('SP_RyePct', 13, 0, 49);
-        Object.assign(c, { state: 1, since: 0, dest: free.n, batch: c.batch + 1, vol: 0, grain, corn: grain * pc / 100, rye: grain * pr / 100, malt: grain * (100 - pc - pr) / 100, og: 1.0, ogTarget: 1.062 + this.rng.uniform(-0.0025, 0.0025), ph: 5.3 + this.noise(0.05), today: c.today + 1 });
-        c.vMax = grain * 4.2;
+        Object.assign(c, { state: 1, since: 0, dest: free.n, batch: c.batch + 1, vol: 0, ...bill, og: 1.0, ogTarget: 1.062 + this.rng.uniform(-0.0025, 0.0025), ph: 5.3 + this.noise(0.05), today: c.today + 1 });
+        c.vMax = bill.grain * 4.2;
         this.mill.hopper -= c.corn;
       }
       return;
@@ -310,8 +322,8 @@ export class DistilleryModel implements DeviceModel {
   _ferment(f: Fermenter, dt: number, H: number, coolSP: number, coolingOK: boolean): void {
     f.hours += dt / 3600;
     const L = (h: number) => 1 / (1 + Math.exp(-(h - 0.3 * H) / (0.08 * H)));
-    const a = clamp((L(f.hours) - L(0)) / (L(H) - L(0)), 0, 1);
-    const da = Math.max(0, a - f.a);
+    const a = Math.max(f.a, clamp((L(f.hours) - L(0)) / (L(H) - L(0)), 0, 1));     /* a longer SP_FermentHours never un-ferments */
+    const da = a - f.a;
     f.a = a;
     f.sg = f.og - (f.og - f.fg) * a;
     const abv = (f.og - f.sg) * 131.25;
@@ -341,7 +353,8 @@ export class DistilleryModel implements DeviceModel {
         break;
       case 4:
         this._ferment(f, dt, H, this.sp('SP_FVCoolTemp', 32, 25, 36), coolingOK);
-        if (this.bw.vol + f.vol <= s.beerWellCapacityL) { f.state = 5; f.since = 0; }      /* drop only when the whole batch fits */
+        /* drop when the whole batch fits; one larger than the well waits until the still has emptied it (it stops at 1000 L) */
+        if (this.bw.vol + Math.min(f.vol, s.beerWellCapacityL - 1000) <= s.beerWellCapacityL) { f.state = 5; f.since = 0; }
         break;
       case 5: {
         f.co2 = 0; f.valve = 0; f.cooling = false;
@@ -385,7 +398,7 @@ export class DistilleryModel implements DeviceModel {
     const lpa = beer * abv * 0.998;
     const lwL = lpa > 0 ? lpa / (b.proof / 200) : 0;
     b.lw = dt > 0 ? lwL / (dt / MIN) : 0;
-    this.lw.vol = Math.min(LW_CAP, this.lw.vol + lwL); this.lw.lpa += lpa;
+    addTo(this.lw, LW_CAP, lwL, lpa);
   }
 
   _doubler(dt: number): void {
@@ -408,7 +421,7 @@ export class DistilleryModel implements DeviceModel {
         break;
       case 1: {
         if (hold) { break; }
-        const want = s.doublerChargeL - (d.charged as number);
+        const want = Math.max(0, s.doublerChargeL - (d.charged as number));
         const lw = Math.min(want, 200 * dt / MIN, this.lw.vol);
         const lwAbv = this.lw.vol > 0 ? this.lw.lpa / this.lw.vol : 0;
         this.lw.vol -= lw; this.lw.lpa = Math.max(0, this.lw.lpa - lw * lwAbv);
@@ -433,10 +446,10 @@ export class DistilleryModel implements DeviceModel {
         d.d = clamp(d.d + (d.lpa0 > 0 ? alc / d.lpa0 : 1), 0, 1);
         d.temp = lerpTable(BOIL, potAbv()) + this.noise(0.05);
         if (d.state === 4) {
-          this.sr.vol = Math.min(SR_CAP, this.sr.vol + vol); this.sr.lpa += alc; d.heartsLpa += alc;
-          this.sr.pgToday += alc * PG_PER_LPA; this.sr.pgTotal += alc * PG_PER_LPA;
+          const got = alc * addTo(this.sr, SR_CAP, vol, alc);
+          d.heartsLpa += got; this.sr.pgToday += got * PG_PER_LPA; this.sr.pgTotal += got * PG_PER_LPA;
         } else {
-          this.lw.vol = Math.min(LW_CAP, this.lw.vol + vol); this.lw.lpa += alc;     /* heads and tails: feints back to the low wine tank */
+          addTo(this.lw, LW_CAP, vol, alc);     /* heads and tails: feints back to the low wine tank */
         }
         const abv = lerpTable(DBL_CURVE, d.d);
         if (d.state === 3 && abv <= cuts.heads) { d.state = 4; d.since = 0; }

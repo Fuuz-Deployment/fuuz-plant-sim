@@ -23,9 +23,10 @@ commands.
   "payload": { "workOrderNumber": "TEST-WO-2101", "sequence": 1, "lengthM": 3.6, "quantity": 120 } }
 ```
 
-- `seq` is strictly increasing per WorkUnit; the writer owns it. The sim processes a request when
-  `seq > PLC/Cmd/LastSeq` and **ignores a repeat** (same or lower seq). A gateway retry is
-  therefore harmless.
+- `seq` is a whole number from 1 to 4294967295 (`LastSeq` is a UInt32 that starts at 0), strictly increasing per
+  WorkUnit; the writer owns it. Any other `seq` is refused (BadInvalidArgument) and not processed. The sim processes a request when
+  `seq > PLC/Cmd/LastSeq` and **ignores a repeat** (same or lower seq) with a line in its
+  log. A gateway retry is therefore harmless.
 - The sim answers by setting `PLC/Cmd/LastSeq` = seq and `PLC/Cmd/LastResult` =
   `{"seq","code","status":"Acknowledged"|"Failed","message"}`, **and** by emitting a `CommandAck` or
   `CommandFailed` fact (below). The fact is the path that reaches the MES (router 328).
@@ -35,14 +36,14 @@ commands.
 | type | payload | Sim behaviour | Refused (`Failed`) when |
 |---|---|---|---|
 | `SelectTooling` | `{toolingCode}` | changeover state for changeoverMin, then the tooling is set and a `ToolingChanged` fact is emitted | a coil is mounted |
-| `CoilOn` | `{lotNumber, materialCode, weightKg, thicknessMm, widthMm, lengthM?}` | setup/thread with this coil as the unit of work | a coil is already mounted |
+| `CoilOn` | `{lotNumber, materialCode, weightKg, thicknessMm, widthMm, lengthM?}` | setup/thread with this coil as the unit of work | a coil is already mounted, a weight or size is not above 0, or `mults` is not 1 to 64 on a strip line |
 | `CoilOff` | `{}` | tails out, `uowEnd`, emits `CoilEnd` | a job is running |
 | `LoadJob` | `{workOrderNumber, productCode, productionExecutionCode?}` | job context set, `jobStart` | another job is loaded |
-| `LoadCutLine` | `{workOrderNumber, sequence, lengthM, quantity}` | runs pieces of lengthM until quantity, posting `Count` facts, then `CutLineDone` and waits (Starved) | no job / no coil / wrong job |
+| `LoadCutLine` | `{workOrderNumber, sequence, lengthM, quantity}` | runs pieces of lengthM until quantity, posting `Count` facts, then `CutLineDone` and waits (Starved) | no job / no coil / wrong job, `quantity` is not a whole number above 0, or `lengthM` is under 0.01 on a strip line |
 | `CompleteJob` | `{workOrderNumber}` | `jobEnd`, job context cleared | not the loaded job |
 | `Pause` | `{}` | decelerate to stop (Idle, reason Operator) | — |
 | `Resume` | `{}` | back to Running | not paused |
-| `LoadPackingRun` | `{pieces, pieceLengthM}` | interrupts: runs packing pieces, then waits for `RestoreJob` | — |
+| `LoadPackingRun` | `{pieces, pieceLengthM}` | interrupts: runs packing pieces, then waits for `RestoreJob` | `pieces` is not a whole number above 0, or `pieceLengthM` is under 0.01 on a strip line |
 | `RestoreJob` | `{workOrderNumber, sequence}` | resumes the interrupted cut line | nothing interrupted |
 
 ### Slit runs (v1.2, matching the coil module's §12)

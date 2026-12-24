@@ -94,9 +94,10 @@ export class Factory {
   readonly nodes = new Map<string, SparkplugNode>();
   readonly uns = new Map<string, UnsDevice>();
   readonly vda = new Map<string, VdaAgv>();
-  readonly changed: Record<Channel, Set<string>> = { spb: new Set(), uns: new Set() };
+  changed: Record<Channel, Set<string>> = { spb: new Set(), uns: new Set() };   /* tag ids changed since the last publish cycle began */
+  sending = this.changed;                                                        /* the ones the running cycle reports */
   readonly datasets = new Map<string, unknown[][]>();   /* device → rows */
-  flooded = 0;
+  flooded = 0; floodBase = '';   /* topics under <floodBase>/_flood on the broker */
   offlineDevice = '';
   timer: ReturnType<typeof setInterval> | undefined = undefined;
   vdaTimer: ReturnType<typeof setInterval> | undefined = undefined;
@@ -140,6 +141,7 @@ export class Factory {
 
   controlTag(name: string): Tag | null { return this.sim.tags().find(t => t.address?.control === name) || null; }
   controlValue(name: string): unknown { const t = this.controlTag(name); return t ? this.sim.get(t.id)!.value : undefined; }
+  offlineControl(v: unknown): string { return typeof v === 'string' ? v.trim() : ''; }
   /* read a one-shot control and reset it */
   takeControl(name: string): number {
     const t = this.controlTag(name);
@@ -161,13 +163,14 @@ export class Factory {
     return +(db?.[metric] ?? NaN) || 0;
   }
 
-  changedSince(_deviceId: string, ch: Channel = 'spb'): Set<string> { return this.changed[ch]; }
+  changedSince(_deviceId: string, ch: Channel = 'spb'): Set<string> { return this.sending[ch]; }
   datasetRows(deviceId: string): unknown[][] { return this.datasets.get(deviceId) || []; }
 
   /* ── sessions ── */
   conns(): Conn[] { return [...this.nodes.values(), ...this.uns.values(), ...this.vda.values()].map(x => x.conn); }
 
   build(): void {
+    this.offlineDevice = this.offlineControl(this.controlValue('Sim_DeviceOffline'));
     for (const d of this.devices()) { this._ensure(d); }
   }
 
@@ -200,8 +203,14 @@ export class Factory {
   schedule(): void {
     clearInterval(this.timer); clearInterval(this.vdaTimer);
     const iv = Math.max(100, +this.settings().publishIntervalMs || 10000);
-    this.timer = setInterval(() => this.serial(() => this.publish()), iv);
-    if (iv > 30000) { this.vdaTimer = setInterval(() => this.serial(async () => { for (const a of this.vda.values()) { await a.publishState(); } }), 30000); }
+    this.timer = this.every(iv, () => this.publish());
+    if (iv > 30000) { this.vdaTimer = this.every(30000, async () => { for (const a of this.vda.values()) { await a.publishState(); } }); }
+  }
+
+  /* run fn in the queue every ms, skipping a turn while the previous one has not finished (a slow link) */
+  every(ms: number, fn: () => Promise<void>): ReturnType<typeof setInterval> {
+    let pending = false;
+    return setInterval(() => { if (!pending) { pending = true; void this.serial(fn).then(() => { pending = false; }); } }, ms);
   }
 
   /* run async work one after another (publish cycles, rebuilds, controls) */
@@ -209,12 +218,12 @@ export class Factory {
 
   async publish(): Promise<void> {
     const iv = +this.settings().publishIntervalMs || 10000;
+    this.sending = this.changed; this.changed = { spb: new Set(), uns: new Set() };   /* a change during the cycle goes in the next one */
     await Promise.all([
       ...[...this.nodes.values()].map(n => n.data()),
-      ...[...this.uns.values()].filter(u => u.deviceId !== this.offlineDevice).map(u => u.publishAll()),
+      ...[...this.uns.values()].map(u => u.publishAll()),
       ...[...this.vda.values()].filter(a => a.due(iv)).map(a => a.publishState())
     ]);
-    this.changed.spb.clear(); this.changed.uns.clear();
   }
 
   async start(): Promise<void> {
@@ -299,7 +308,10 @@ export class Factory {
       if (now) {
         this._ensure(now);
         if (now.styles.includes('sparkplug')) { const n = this.nodes.get(now.edgeNode); if (n?.born && !n.offline.has(id)) { await n.dbirth(now); } }
-        if (now.styles.includes('uns')) { await this.uns.get(id)?.publishAll(); }
+        if (now.styles.includes('uns')) {
+          const u = this.uns.get(id);
+          if (u?.conn.connected) { await u.subscribeCommands().catch((e: Error) => u.conn.drop(e.message)); await u.publishAll(true); }
+        }
       } else {
         const u = this.uns.get(id); if (u) { this.uns.delete(id); await u.retire().catch(() => {}); await u.stop({ retired: true }); }
         const a = this.vda.get(id); if (a) { this.vda.delete(id); await a.stop(); }
@@ -319,26 +331,34 @@ export class Factory {
     u.conn.log('out', `PostProduction ${topic} #${e.message.seq} qty ${e.message.qty}`);
   }
 
+  async clearFlood(): Promise<void> {
+    const u = [...this.uns.values()][0];
+    if (!u || !this.flooded) { return; }
+    await u.clearFlood(this.floodBase, this.flooded);
+    this.sim.log.add({ dir: 'info', summary: `cleared ${this.flooded} retained flood topics` });
+    this.flooded = 0;
+  }
+
   async control(name: string, value: unknown): Promise<void> {
     switch (name) {
       case 'Sim_SeqGap': { const n = Math.min(this.takeControl(name), 255); if (n > 0) { for (const node of this.nodes.values()) { node.pendingGap = n; } } break; }
       case 'Sim_HistoricalBurst': { const n = this.takeControl(name); if (n > 0) { for (const node of this.nodes.values()) { await node.historicalBurst(Math.min(n, 1000)); } } break; }
       case 'Sim_ReconnectStorm': {
         const n = Math.min(this.takeControl(name), 50);
-        for (let i = 0; i < n; i++) { for (const c of this.conns()) { c.drop('reconnect storm ' + (i + 1) + '/' + n); c.scheduleReconnect(50); } await sleep(600); }
+        for (let i = 0; i < n; i++) { for (const c of this.conns()) { c.drop('reconnect storm ' + (i + 1) + '/' + n, 50); } await sleep(600); }
         break;
       }
-      case 'Sim_RetainedFlood': { const n = Math.min(this.takeControl(name), 100000); const u = [...this.uns.values()][0]; if (u && n > 0) { await u.flood(n); this.flooded = Math.max(this.flooded, n); this.sim.log.add({ dir: 'info', summary: `retained flood: ${n} topics under ${u.base()}/_flood` }); } break; }
-      case 'Sim_RetainedClear': { if (this.takeControl(name)) { const u = [...this.uns.values()][0]; if (u && this.flooded) { await u.clearFlood(this.flooded); this.sim.log.add({ dir: 'info', summary: `cleared ${this.flooded} retained flood topics` }); this.flooded = 0; } } break; }
+      case 'Sim_RetainedFlood': { const n = Math.min(this.takeControl(name), 100000); const u = [...this.uns.values()][0]; if (u && n > 0) { if (this.floodBase !== u.base()) { await this.clearFlood(); this.floodBase = u.base(); } await u.flood(this.floodBase, n); this.flooded = Math.max(this.flooded, n); this.sim.log.add({ dir: 'info', summary: `retained flood: ${n} topics under ${this.floodBase}/_flood` }); } break; }
+      case 'Sim_RetainedClear': { if (this.takeControl(name)) { await this.clearFlood(); } break; }
       case 'Sim_SessionTakeover': { if (this.takeControl(name)) { for (const n of this.nodes.values()) { n.takeover(); } this.sim.log.add({ dir: 'info', summary: 'session takeover: new sessions with the same client ids' }); } break; }
       case 'Sim_DeviceOffline': {
-        const id = typeof value === 'string' ? value.trim() : '';
+        const id = this.offlineControl(value);
         const prev = this.offlineDevice;
+        this.offlineDevice = id;
         if (prev && prev !== id) {
           for (const n of this.nodes.values()) { await n.setDeviceOffline(prev, false); }
-          const u = this.uns.get(prev); if (u?.conn.connected) { await u.conn.publish(u.base() + '/_status', u.status('online'), { qos: 1, retain: true }); await u.publishAll(); }
+          const u = this.uns.get(prev); if (u?.conn.connected) { await u.conn.publish(u.base() + '/_status', u.status('online'), { qos: 1, retain: true }); await u.publishAll(true); }
         }
-        this.offlineDevice = id;
         if (id) {
           for (const n of this.nodes.values()) { await n.setDeviceOffline(id, true); }
           const u = this.uns.get(id); if (u?.conn.connected) { await u.conn.publish(u.base() + '/_status', u.status('offline'), { qos: 1, retain: true }); }

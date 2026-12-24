@@ -22,7 +22,8 @@ import { seed } from './ecc/seed.ts';
 import { compileWhere } from './ecc/where.ts';
 import type { Predicate } from './ecc/where.ts';
 import { loadOrder, headerView, operationView, componentView, bomFor, routingFor, workCenter } from './ecc/pp.ts';
-import type { Order } from './ecc/pp.ts';
+import { orderStatus } from './ecc/status.ts';
+import type { StatusCode } from './ecc/status.ts';
 import { description } from './ecc/mm.ts';
 import { RfcError, alphaOut } from './ecc/abap.ts';
 import { usersOf } from './ecc/system.ts';
@@ -152,16 +153,17 @@ function firstMsg(r: Readonly<Record<string, unknown>> | undefined): string | nu
   return m ? `${m.TYPE}: ${m.MESSAGE}` : (r['ORDER_NUMBER'] ? `order ${r['ORDER_NUMBER']}` : r['MATERIALDOCUMENT'] ? `doc ${r['MATERIALDOCUMENT']}` : null);
 }
 
-/* KPI tags: written from the database every 2 s and after each commit */
+/* KPI tags: written from the database every 2 s and shortly after commits and lock changes (a burst of them once) */
 export function kpis(sim: Sim, sys: EccSystem, store: Store): () => void {
   const set = (id: string, v: unknown): void => { if (sim.tag(id)) { try { sim.write(id, v, 'sim'); } catch { /* tag type changed by the user */ } } };
   const update = () => {
     const luw = new Luw(store);
-    const orders = luw.select('AUFK', r => r.AUTYP === '10').map(a => loadOrder(luw, a.AUFNR)!);
-    const has = (o: Order, s: string): boolean => (o.status as readonly string[]).includes(s);
-    set('OrdersCreated', orders.filter(o => has(o, 'CRTD') && !has(o, 'DLFL')).length);
-    set('OrdersReleased', orders.filter(o => has(o, 'REL') && !has(o, 'TECO') && !has(o, 'DLFL')).length);
-    set('OrdersTeco', orders.filter(o => has(o, 'TECO')).length);
+    const orders = luw.select('AUFK', r => r.AUTYP === '10');
+    const status = orders.map(o => orderStatus(luw, o.OBJNR));
+    const count = (is: StatusCode, ...not: StatusCode[]): number => status.filter(s => s.includes(is) && !not.some(n => s.includes(n))).length;
+    set('OrdersCreated', count('CRTD', 'DLFL'));
+    set('OrdersReleased', count('REL', 'TECO', 'DLFL'));
+    set('OrdersTeco', count('TECO'));
     set('OpenConnections', sys.connections.size);
     set('OpenLuwRows', [...sys.connections.values()].reduce((a, c) => a + c.luw.dirty, 0));
     set('EnqueueLocks', sys.locks.size);
@@ -169,16 +171,17 @@ export function kpis(sim: Sim, sys: EccSystem, store: Store): () => void {
     set('RfcErrors', sys.stats.errors);
     set('Commits', sys.stats.commits);
     set('Rollbacks', sys.stats.rollbacks);
-    const last = luw.select('MKPF').reduce<{ MBLNR: string } | null>((a, h) => (!a || h.MBLNR > a.MBLNR ? h : a), null);
+    const last = luw.select('MKPF').reduce<{ MBLNR: string; MJAHR: string } | null>((a, h) => (!a || h.MJAHR + h.MBLNR > a.MJAHR + a.MBLNR ? h : a), null);
     set('LastMaterialDocument', last ? last.MBLNR : '');
-    set('LastOrderNumber', orders.length ? orders[orders.length - 1]!.aufnr : '');
+    set('LastOrderNumber', orders.length ? orders[orders.length - 1]!.AUFNR : '');
     set('FinishedGoodsStock', luw.select('MARD', r => r.LGORT === '0003').reduce((a, r) => a + r.LABST, 0));
   };
   update();
   const t = setInterval(update, 2000);
   t.unref?.();
-  const onUpd = () => update();
+  let soon: NodeJS.Timeout | null = null;
+  const onUpd = () => { soon ??= setTimeout(() => { soon = null; update(); }, 100); };
   sys.on('update', onUpd);
   sys.on('locks', onUpd);
-  return () => { clearInterval(t); sys.off('update', onUpd); sys.off('locks', onUpd); };
+  return () => { clearInterval(t); if (soon) { clearTimeout(soon); } sys.off('update', onUpd); sys.off('locks', onUpd); };
 }

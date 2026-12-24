@@ -86,9 +86,17 @@ export class Alarms {
     this._pending = new Map();  /* limit key -> sim time the condition first became true (delay) */
   }
 
-  setCatalog(defs: readonly CatalogAlarm[] | null | undefined): void {
+  /* alarms no longer in the catalog go: the changes, as every method here returns them */
+  setCatalog(defs: readonly CatalogAlarm[] | null | undefined, now: number): AlarmChange[] {
     this.catalog = new Map((defs || []).map(d => [d.id, d]));
-    for (const [k, r] of this.records) { if (r.kind === 'catalog' && !this.catalog.has(r.id)) { this.records.delete(k); } }
+    return this.list().filter(r => r.kind === 'catalog' && !this.catalog.has(r.id)).flatMap(r => this._drop(r, now));
+  }
+
+  /* remove a record; clients see an active alarm clear first */
+  _drop(r: Alarm, now: number): AlarmChange[] {
+    const out = this._set(r.key, {}, false, now);
+    if (this.records.delete(r.key)) { out.push({ op: 'removed', alarm: r }); }
+    return out;
   }
 
   _push(rec: Alarm, event: AlarmOp, now: number): void {
@@ -187,8 +195,11 @@ export class Alarms {
     return out;
   }
 
-  /* Drop records for a removed tag. */
-  dropTag(tagId: string): void { for (const k of [...this.records.keys()]) { if (k.startsWith('lim:' + tagId + ':')) { this.records.delete(k); } } }
+  /* Drop a tag's limit alarms (the tag was removed, or its alarms changed). */
+  dropTag(tagId: string, now: number): AlarmChange[] {
+    for (const k of this._pending.keys()) { if (k.startsWith('lim:' + tagId + ':')) { this._pending.delete(k); } }
+    return this.list().filter(r => r.kind === 'limit' && r.tagId === tagId).flatMap(r => this._drop(r, now));
+  }
 
   list(): Alarm[] { return [...this.records.values()]; }
 }

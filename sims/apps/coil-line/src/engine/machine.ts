@@ -20,7 +20,7 @@ import type { Effect } from './signals.ts';
 import { FailureRt } from './failures.ts';
 import { iso } from './util.ts';
 import { RoofingPlc } from './roofing.ts';
-import { decodeRequest } from '../schemas.ts';
+import { decodeRequest, isSeq, SEQ_ERROR } from '../schemas.ts';
 import { messageOf } from './types.ts';
 import type { Engine } from './engine.ts';
 import type { Rng } from './rng.ts';
@@ -350,7 +350,7 @@ export class Machine {
     const margin = resume && !resume.clean ? 1 : 0;
     this.eventsSeq = Math.max(seq0, resume ? (resume.events || 0) + margin * 1000 : 0);
     this.factsSeq = Math.max(seq0, resume ? (resume.facts || 0) + margin * 100 : 0);
-    this.cmdLastSeq = resume?.cmdLastSeq ?? 0;
+    this.cmdLastSeq = isSeq(resume?.cmdLastSeq) ? resume!.cmdLastSeq! : 0;   /* an older version could save one no command can pass */
     this.cmdLastResult = '';
     this.cmdRequest = '';
     this.eventRing = []; this.eventHist = []; this._eventsJson = '[]';
@@ -1300,12 +1300,12 @@ export class Machine {
   /* ───────────────────────────── PLC commands (contracts/plc-interface.md) ───────────────────────────── */
   /* The mailbox write: raw JSON string. Returns { processed, status, message } */
   writeRequest(raw: unknown, t: number, source = 'opcua'): WriteResult {
-    this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
     let parsed: unknown;
     try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + messageOf(e) }; }
     /* the mailbox envelope {seq, code, type, payload} (schemas.ts) */
     const req = decodeRequest(parsed);
-    if (!req) { return { processed: false, error: 'request needs a numeric seq' }; }
+    if (!req) { return { processed: false, error: SEQ_ERROR }; }
+    this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);   /* a refused write leaves the mailbox as it was */
     const { seq, type, payload, code } = req;
     if (seq <= this.cmdLastSeq) { return { processed: false, ignored: true, seq, message: 'repeat (seq ' + seq + ' <= LastSeq ' + this.cmdLastSeq + ')' }; }
     let res: CmdResult;

@@ -77,6 +77,13 @@ export default function App() {
   );
 }
 
+/* a page that fails to draw leaves the frame and the other pages working */
+class PageErrors extends React.Component {
+  state = { error: null };
+  static getDerivedStateFromError(error) { return { error }; }
+  render() { return this.state.error ? <Box sx={{ pt: 2 }}><Banner kind="error" title="This page could not be shown">{String(this.state.error.message || this.state.error)}</Banner></Box> : this.props.children; }
+}
+
 /* the top bar is Fuuz violet in both themes, as in the Kōjō hub, so its parts use the bar tokens directly */
 const BAR = { bg: BRAND.bar, text: BRAND.barInk, muted: BRAND.barMuted };
 const barBtn = {
@@ -260,7 +267,7 @@ function Shell({ mode, flip }) {
           <Box sx={{ maxWidth: 1680, mx: 'auto' }}>
             {!state.meta
               ? <Box sx={{ pt: 2 }}><Banner kind={state.connected ? 'info' : 'warn'}>{state.connected ? 'Loading…' : 'Connecting to the simulator…'}</Banner></Box>
-              : <Page {...live} notify={notify} onError={onError} go={go} />}
+              : <PageErrors key={page.id}><Page {...live} notify={notify} onError={onError} go={go} /></PageErrors>}
           </Box>
         </Box>
       </Box>

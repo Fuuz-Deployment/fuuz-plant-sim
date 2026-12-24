@@ -12,8 +12,10 @@
  *   { atS: 0,  action: 'run' | 'stop' }                               // controller run / stop
  *   { atS: 0,  action: 'settings', settings: { putGet: false } }        // merge into the app settings
  * ] }
- * atS is simulated seconds from the start of the run. Stopping a run clears the faults it started.
+ * atS is simulated seconds from the start of the run. Stopping a scenario clears the faults it started, also after its
+ * last step: a fault without durationS stays on when the run finishes. Running it again replaces them.
  */
+import { validateFault } from './faults.ts';
 import type { FaultSpec } from './faults.ts';
 
 export type StepAction = 'fault' | 'clearFaults' | 'alarm' | 'clearAlarm' | 'write' | 'state' | 'releaseState' | 'run' | 'stop' | 'settings';
@@ -35,6 +37,12 @@ export interface Scenario { id: string; name?: string; description?: string; ste
 export interface ScenarioRun { id: string; name: string; startSim: number; pending: ScenarioStep[]; faults: Set<string>; total: number }
 export interface ScenarioRunView { id: string; name: string; elapsedS: number; remaining: number; total: number }
 
+/* the tag a step works on, if any */
+export function stepTag(s: ScenarioStep): string | undefined {
+  const t = s.action === 'fault' ? s.fault?.target : s.action === 'write' ? s.tag : s.action === 'clearFaults' ? s.target : undefined;
+  return t && t !== 'device' ? t : undefined;
+}
+
 export function validateSteps(steps: unknown, { tagIds, alarmIds, states }: { tagIds: Set<string>; alarmIds: Set<unknown>; states: Set<string> }): string[] {
   const errs: string[] = [];
   if (!Array.isArray(steps)) { return ['steps must be an array']; }
@@ -43,7 +51,7 @@ export function validateSteps(steps: unknown, { tagIds, alarmIds, states }: { ta
     if (!STEP_ACTIONS.includes(s?.action as string)) { errs.push(p + 'unknown action ' + JSON.stringify(s?.action)); return; }
     const st = s as Partial<ScenarioStep>;
     if (!(+(st.atS as number) >= 0)) { errs.push(p + 'atS must be >= 0'); }
-    if (st.action === 'fault' && (!st.fault || (st.fault.target !== 'device' && !tagIds.has(st.fault.target as string)))) { errs.push(p + 'fault.target must be "device" or a tag id'); }
+    if (st.action === 'fault') { errs.push(...validateFault(st.fault, tagIds).map(e => p + e)); }
     if ((st.action === 'alarm' || st.action === 'clearAlarm') && !alarmIds.has(st.id)) { errs.push(p + 'unknown alarm ' + st.id); }
     if (st.action === 'write' && !tagIds.has(st.tag as string)) { errs.push(p + 'unknown tag ' + st.tag); }
     if (st.action === 'state' && !states.has(st.state as string)) { errs.push(p + 'unknown state ' + st.state); }

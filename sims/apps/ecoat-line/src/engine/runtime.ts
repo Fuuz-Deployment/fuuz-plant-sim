@@ -129,7 +129,7 @@ export class LineRuntime {
 
   /* SimSpeed written by a client / the UI / a scenario: becomes the device time factor */
   applySpeed(_id: string, value: unknown): void {
-    const want = Math.max(SIM_SPEED.min, Math.min(SIM_SPEED.max, Number(value) || 1));
+    const want = Math.max(SIM_SPEED.min, Math.min(SIM_SPEED.max, Number(value)));
     setImmediate(() => {
       try {
         if (+this.sim.cfg.device.timeFactor !== want) { this.sim.setDevice({ timeFactor: want }); } else { this.mirrorSpeed(); }

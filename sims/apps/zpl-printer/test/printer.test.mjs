@@ -8,6 +8,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { main } from '../src/main.ts';
 import { ZplStream, quantityOf } from '../src/server/zpl.ts';
+import { renderZpl } from '../src/render.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-'));
 let ctx, port, base;
@@ -69,6 +70,33 @@ test('stream parser: formats split across chunks, several per chunk, host comman
   assert.deepEqual(b.map(x => [x.cmd, x.arg]), [['HQ', 'ES']]);
   assert.equal(quantityOf('^XA^PQ4,0,1,Y^FDx^FS^XZ'), 4);
   assert.equal(quantityOf('^XA^FDx^FS^XZ'), 1);
+});
+
+test('stream parser: a large ~DG graphic in small chunks is one item, read once; an endless one is dropped', () => {
+  const dg = '~DGR:LOGO.GRF,3000000,300,' + 'F0'.repeat(3000000);   /* 6 MB of hex: a full 12 x 8 inch label at 600 dpi is about this */
+  const s = new ZplStream(), t0 = Date.now();
+  let out = [];
+  for (let i = 0; i < dg.length; i += 1460) { out = out.concat(s.push(dg.slice(i, i + 1460))); }
+  out = out.concat(s.push('^XA^FDx^FS^XZ'));
+  assert.deepEqual(out.map(x => x.kind), ['tilde', 'format']);
+  assert.equal(out[0].raw.length, dg.length);
+  assert.ok(Date.now() - t0 < 5000, `${Date.now() - t0} ms`);
+  for (const start of ['~DGR:X.GRF,1,1,', '^XA^FD']) {
+    const e = new ZplStream();
+    e.push(start);
+    for (let i = 0; i < 9; i++) { e.push('A'.repeat(1 << 20)); }
+    assert.equal(e.dropped, 1, start);
+    assert.ok(e.buf.length <= 8 << 20);
+  }
+});
+
+test('preview: ^FH bytes are UTF-8 text, else Latin-1; a barcode is drawn to 255 characters', () => {
+  const text = d => renderZpl(`^XA^FO10,10^A0N,30,30^FH^FD${d}^FS^XZ`).items[0].text;
+  assert.equal(text('caf_C3_A9 _E2_82_AC5'), 'caf\u00e9 \u20ac5');
+  assert.equal(text('caf_E9'), 'caf\u00e9');
+  const r = renderZpl(`^XA^FO10,10^BCN,80,Y,N,N^FD${'1'.repeat(5000)}^FS^XZ`);
+  assert.equal(r.items[0].data.length, 255);
+  assert.ok(r.diagnostics.some(d => /5000 characters/.test(d.message)));
 });
 
 /* The label app's five formats (sims/fuuz/labels) are printed against this simulator by fuuz-plant-sim's own copy
@@ -209,4 +237,20 @@ test('REST: labels, since, svg, latest, print, queue, reset', async () => {
   assert.equal((await api('GET', '/api/labels/latest')).status, 404);
   /* clients and the protocol log saw the TCP job */
   assert.ok((await get('/api/log')).some(e => /format #\d+/.test(e.summary)));
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const taken = net.createServer();
+  const seq0 = ctx.sim.log.seq, errors = () => ctx.sim.log.entries.filter(e => e.seq > seq0 && e.dir === 'error' && /trying again/.test(e.summary)).length;
+  const answers = () => new Promise(r => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  const f = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    await sleep(300);
+    await new Promise((r, j) => taken.once('error', j).listen(port, '0.0.0.0', r));
+    ctx.sim.clearFault(f.id);
+    await sleep(300);
+    assert.equal(errors(), 1);
+  } finally { await new Promise(r => taken.close(r)); }
+  await sleep(2500);
+  assert.equal(await answers(), true);
 });

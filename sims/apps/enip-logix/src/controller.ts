@@ -10,7 +10,7 @@
  * so Ignition and other browsing clients rebrowse), the wall-clock offset, and the simulator-control tags
  * (address { internal: true, control: 'slot' | 'maxConnections' | 'download' }).
  */
-import type { AlarmChange, Settings, Simulator, ValueChange } from '@fuuz-sims/sdk';
+import type { AlarmChange, Settings, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
 import { buildImage } from './logix/image.ts';
 import type { Base, Image } from './logix/image.ts';
 
@@ -55,10 +55,10 @@ export class Controller {
   changeCounters: ChangeCounters;
   majorFaultIds: Map<string, string>;
   onValues: (batch: ValueChange[]) => void;
-  onStructure: () => void;
+  onStructure: (e: StructureEvent) => void;
   onSettings: () => void;
   onAlarm: (e: AlarmChange) => void;
-  _wasDownloading = false;
+  downloading = false;
 
   constructor(sim: Simulator) {
     this.sim = sim;
@@ -72,8 +72,12 @@ export class Controller {
     this.onValues = batch => {
       if (!this.image) { return; }
       for (const v of batch) { const m = this.image.byCore.get(v.id); if (m) { this.image.encode(m, v.value); } }
+      this.trackDownload();
     };
-    this.onStructure = () => this.rebuild();
+    this.onStructure = e => {
+      if (e.op === 'reload') { this.majorFaultIds.clear(); }   /* a loaded config starts without faults */
+      this.rebuild();
+    };
     this.onSettings = () => this.rebuild();
     this.onAlarm = e => this.alarmChanged(e);
     sim.on('values', this.onValues);
@@ -96,10 +100,12 @@ export class Controller {
     for (const e of errors) { this.sim.log.add({ dir: 'error', summary: 'tag database: ' + e }); }
     for (const [id, m] of image.byCore) { const v = this.sim.get(id); if (v) { image.encode(m, v.value); } }
     if (!first) { this.changeCounters.edits = (this.changeCounters.edits + 1) & 0xFFFF; }
+    this.trackDownload();
   }
 
-  /* a client wrote [a, b) of a base tag's memory */
-  memoryWritten(base: Base, a: number, b: number): void {
+  /* a client wrote [a, b) of a base tag's memory; false: the core refused a writable tag's value (the old one is back) */
+  memoryWritten(base: Base, a: number, b: number): boolean {
+    let ok = true;
     for (const m of base.mappings) {
       const [x, y] = this.image.range(m);
       if (y <= a || x >= b) { continue; }
@@ -108,10 +114,11 @@ export class Controller {
       const v = this.image.decode(m);
       if (same(v, cur.value)) { continue; }
       if (cur.tag.writable) {
-        try { this.sim.write(m.id, v, 'client'); continue; } catch { /* fall through: restore */ }
+        try { this.sim.write(m.id, v, 'client'); continue; } catch { ok = false; }
       }
       this.image.encode(m, cur.value);   /* read-only in the core: the logic overwrites the client's value */
     }
+    return ok;
   }
 
   control(name: string): unknown {
@@ -121,12 +128,15 @@ export class Controller {
 
   effectiveSlot(): number { const c = this.control('slot'); return Number.isFinite(Number(c)) && c !== undefined && c !== null ? Number(c) : Number(this.settings().slot); }
   effectiveMaxConnections(): number { const c = this.control('maxConnections'); const s = Number(this.settings().maxConnections); return c !== undefined && c !== null && Number.isFinite(Number(c)) ? Math.min(s, Number(c)) : s; }
-  get downloading(): boolean {
+  /* follows the download control tag, so the change counters move when it does, not at the next request */
+  trackDownload(): void {
     const d = !!this.control('download');
-    if (this._wasDownloading && !d) { const t = Math.floor(Date.now() / 1000); this.changeCounters.edits = (this.changeCounters.edits + 1) & 0xFFFF; this.changeCounters.downloadFinished = t; }
-    if (!this._wasDownloading && d) { this.changeCounters.downloadStarted = Math.floor(Date.now() / 1000); }
-    this._wasDownloading = d;
-    return d;
+    if (d === this.downloading) { return; }
+    this.downloading = d;
+    const t = Math.floor(Date.now() / 1000);
+    if (d) { this.changeCounters.downloadStarted = t; return; }
+    this.changeCounters.downloadFinished = t;
+    this.changeCounters.edits = (this.changeCounters.edits + 1) & 0xFFFF;
   }
 
   controllerName(): string { return String(this.sim.cfg.device.name || 'Controller').slice(0, 40); }

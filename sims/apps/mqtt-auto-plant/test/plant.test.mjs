@@ -233,6 +233,21 @@ test('GA takt is writable: 55 s takt raises JPH and the shift plan', async () =>
   assert.throws(() => s.sim.write('GA_LINE_JPH', 1, 'client'), /read-only/);
 });
 
+test('a takt outside its range takes the limit; a plant settings change clears the faults of the old plant', async () => {
+  const { sim, plant, v, run } = make(QUIET);
+  await run(60);
+  const { min, max } = sim.tag('GA_LINE_TaktTime').range;
+  for (const [ask, get] of [[1e6, max], [0, min], [55, 55]]) {
+    sim.write('GA_LINE_TaktTime', ask, 'client');
+    await new Promise(r => setImmediate(() => setImmediate(r)));
+    assert.equal(v('GA_LINE_TaktTime'), get);
+  }
+  plant.raise('PAINT_CONVEYOR_FAULT');
+  assert.ok(sim.alarms.list().some(a => a.active && a.id === 'PAINT_CONVEYOR_FAULT'));
+  plant.reset();
+  assert.ok(!sim.alarms.list().some(a => a.active && a.id === 'PAINT_CONVEYOR_FAULT'));
+});
+
 test('settings.plant is validated', () => {
   assert.deepEqual(validateSettings({ plant: { bodyCycleS: 50 } }), []);
   assert.ok(validateSettings({ plant: { bodyCycleS: -1 } }).length);

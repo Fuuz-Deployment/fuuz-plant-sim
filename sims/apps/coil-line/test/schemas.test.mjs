@@ -108,9 +108,8 @@ test('command mailbox: the {seq, code, type, payload} envelope', () => {
   assert.deepEqual(decodeRequest({ seq: '12' }), { seq: 12, code: null, type: '', payload: {} });
   assert.deepEqual(decodeRequest({ seq: 1, payload: 'x', type: 7 }), { seq: 1, code: null, type: '7', payload: {} });
   assert.deepEqual(decodeRequest({ seq: 1, payload: [1] }).payload, [1]);
-  for (const r of [null, 5, 'x', {}, { seq: 'a' }, { seq: Infinity }, { seq: undefined }, { seq: {} }]) { assert.equal(decodeRequest(r), null, JSON.stringify(r)); }
-  /* Number(null) / Number('') / Number([]) are 0: a seq as before */
-  assert.equal(decodeRequest({ seq: null }).seq, 0);
+  for (const r of [null, 5, 'x', {}, { seq: 'a' }, { seq: Infinity }, { seq: undefined }, { seq: {} }, { seq: null }, { seq: '' }, { seq: [3] }, { seq: 0 }, { seq: -1 }, { seq: 1.5 }, { seq: 4294967296 }]) { assert.equal(decodeRequest(r), null, JSON.stringify(r)); }
+  assert.equal(decodeRequest({ seq: 4294967295 }).seq, 4294967295);
 });
 
 test('control API bodies: required fields (messages as before), a non-object refused', () => {

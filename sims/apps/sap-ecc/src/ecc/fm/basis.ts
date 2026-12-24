@@ -112,7 +112,7 @@ const FUNCTIONS: FunctionSpec[] = [
       let pred: Predicate;
       try { pred = compileWhere(p.OPTIONS.map(o => o.TEXT).join(' '), def.fields); } catch { throw abapException('OPTION_NOT_VALID'); }
       let rows: readonly Row[] = luw.select(tab as TableName, pred);
-      rows = rows.slice(p.ROWSKIPS || 0);
+      rows = rows.slice(Math.max(0, p.ROWSKIPS));
       if (p.ROWCOUNT > 0) { rows = rows.slice(0, p.ROWCOUNT); }
       const data = rows.map(r => ({ WA: want.map(n => fmtCell(byName[n]!, r[n])).join(delim) }));
       return { FIELDS: fields, OPTIONS: p.OPTIONS, DATA: data };

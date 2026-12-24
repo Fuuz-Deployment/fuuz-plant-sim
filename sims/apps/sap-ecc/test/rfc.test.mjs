@@ -5,7 +5,10 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { Client } from 'open-rfc';
+import { startRfcServer } from '../src/rfc/server.ts';
+import { NiDecoder, niFrame } from '../src/rfc/wire.ts';
 import { start, CONN, READ } from './lib.mjs';
 
 let t;
@@ -132,6 +135,36 @@ test('messages over 28000 bytes: a fragmented response and a streamed request', 
     assert.ok(r.DATA.length >= 1 && r.DATA.every(x => x.WA.includes('100001')));
     assert.deepEqual(await c.call('RFC_PING', {}), {});
   } finally { await c.close().catch(() => {}); }
+});
+
+test('before the logon: a silent connection is closed after a while, a large message at once', async () => {
+  const srv = await startRfcServer(t.sim, t.sys, { port: 0, host: '127.0.0.1', logonS: 0.3 });
+  const closedAfter = bytes => new Promise(resolve => {
+    const t0 = Date.now(), s = net.connect(srv.port, '127.0.0.1', () => { if (bytes) { s.write(bytes); } });
+    s.on('error', () => {});
+    s.on('close', () => resolve(Date.now() - t0));
+    s.resume();
+  });
+  try {
+    assert.ok(await closedAfter(null) < 3000);
+    const head = Buffer.alloc(4); head.writeUInt32BE(1024 * 1024);
+    assert.ok(await closedAfter(head) < 250);
+  } finally { await srv.close(); }
+});
+
+test('NI frames: split anywhere, several in one chunk, an empty one', () => {
+  const frames = [Buffer.from('abc'), Buffer.alloc(0), Buffer.alloc(5000, 7)];
+  const bytes = Buffer.concat(frames.map(niFrame));
+  for (const step of [1, 3, 4, 4096, bytes.length]) {
+    const d = new NiDecoder(), out = [];
+    for (let i = 0; i < bytes.length; i += step) { out.push(...d.push(bytes.subarray(i, i + step))); }
+    assert.deepEqual(out.map(b => b.toString('hex')), frames.map(b => b.toString('hex')), `step ${step}`);
+  }
+  assert.throws(() => new NiDecoder(10).push(niFrame(Buffer.alloc(11))), RangeError);
+});
+
+test('a parameter name is only a name: "constructor" is unknown', () => {
+  assert.equal(t.sys.functions.STFC_CONNECTION.byName.constructor, undefined);
 });
 
 test('a stopped application server refuses the connection; an open one is dropped', async () => {

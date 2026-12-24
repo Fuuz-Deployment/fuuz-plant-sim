@@ -28,6 +28,18 @@ test('a flow without a device answer fails into the catch path with a message', 
   await assert.rejects(e.evaluate({}), { message: /GET \/api\/v3\/query_sql: gateway offline/ });
 });
 
+test('write: ts null is now, and a line break in a text does not start another line', async () => {
+  const sent = [], e = jsonata(transformOf('simsHistorianWrite'));
+  e.registerFunction('executeDeviceFunction', async (...a) => { sent.push(JSON.stringify(a)); return { response: { statusCode: 204 } }; });
+  const t0 = Date.now();
+  assert.equal((await e.evaluate({ site: 'S\nT', tag: 'A.B', value: 1, unit: 'm\r\ns', source: 'x\ny', ts: null })).ok, true);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0], /tag_history,site=S/);
+  assert.equal(sent[0].match(/\\n/g).length, 1, sent[0]);
+  const ts = +/ (\d+)000000/.exec(sent[0])[1];
+  assert.ok(ts >= t0 - 1000 && ts <= Date.now() + 1000, String(ts));
+});
+
 /* the shape of Plant Sim Historian 0.1.0's records (abridged) */
 function oldPackage() {
   const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };

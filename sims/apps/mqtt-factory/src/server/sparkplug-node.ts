@@ -65,6 +65,7 @@ export class SparkplugNode {
     this.f = factory;
     this.sim = factory.sim;
     this.edgeNode = edgeNode;
+    if (factory.offlineDevice) { this.offline.add(factory.offlineDevice); }
     this.conn = this._newConn();
   }
 
@@ -328,7 +329,8 @@ export class SparkplugNode {
     if (f.length !== 1) { return f.length ? `${f.length} values (${f.join(', ')})` : 'no value'; }
     if (m.datatype !== undefined && m.datatype !== null && m.datatype !== dt) { return `datatype ${m.datatype}, the metric is ${dt}`; }
     const want = valueFieldOf(dt);
-    if (want && f[0] !== want && f[0] !== 'is_null') { return `${f[0]} for a datatype ${dt} metric (expected ${want})`; }
+    if (f[0] === 'is_null') { return 'a null value'; }   /* a simulator tag always has a value */
+    if (want && f[0] !== want) { return `${f[0]} for a datatype ${dt} metric (expected ${want})`; }
     return null;
   }
 
@@ -376,7 +378,9 @@ export class SparkplugNode {
       const dt = datatypeOf(tag);
       const bad = this._badValue(m, dt);
       if (bad) { this._reject(`DCMD ${deviceId}/${name}: ${bad}`); continue; }
-      try { this.sim.write(tag.id, getValue(m, dt), 'client'); this.conn.log('info', `DCMD ${deviceId}/${name} written`); }
+      const value = getValue(m, dt);
+      if (value === null) { this._reject(`DCMD ${deviceId}/${name}: the bytes are not an array of datatype ${dt}`); continue; }
+      try { this.sim.write(tag.id, value, 'client'); this.conn.log('info', `DCMD ${deviceId}/${name} written`); }
       catch (e) { this._reject(`DCMD ${deviceId}/${name} refused: ${(e as Error).message}`); }
     }
   }
@@ -413,9 +417,9 @@ export class SparkplugNode {
 
   setDeviceOffline(deviceId: string, off: boolean): Promise<void> {
     return this.run(async () => {
-      if (!this.devices().some(d => d.id === deviceId)) { return; }
-      if (off && !this.offline.has(deviceId)) { this.offline.add(deviceId); if (this.born) { await this._ddeath(deviceId); } }
-      if (!off && this.offline.has(deviceId)) { this.offline.delete(deviceId); if (this.born) { await this._dbirth(this.devices().find(d => d.id === deviceId)!); } }
+      const d = this.devices().find(x => x.id === deviceId);
+      if (off && !this.offline.has(deviceId)) { this.offline.add(deviceId); if (d && this.born) { await this._ddeath(deviceId); } }
+      if (!off && this.offline.delete(deviceId) && d && this.born) { await this._dbirth(d); }
     });
   }
 

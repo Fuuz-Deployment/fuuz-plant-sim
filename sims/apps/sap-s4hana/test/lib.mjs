@@ -15,14 +15,15 @@ export async function start(opts = {}) {
   const s = await startServer({ port: 0, host: '127.0.0.1', ...opts });
   const host = `http://127.0.0.1:${s.port}`;
   const url = (srv, p) => `${host}${ROOT}${srv}${p.startsWith('/') ? p : '/' + p}`;
+  const cookies = new Map();   /* auth -> the session cookie its CSRF token belongs to */
   const raw = (method, srv, p, { body, auth = FULL, headers = {} } = {}) => fetch(url(srv, p), {
-    method, headers: { ...(auth ? { authorization: auth } : {}), accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
+    method, headers: { ...(auth ? { authorization: auth } : {}), ...(cookies.has(auth) ? { cookie: cookies.get(auth) } : {}), accept: 'application/json', ...(body !== undefined ? { 'content-type': 'application/json' } : {}), ...headers },
     body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
   });
   const tokens = new Map();
   const token = async (srv, auth = FULL) => {
     const k = srv + auth;
-    if (!tokens.has(k)) { const r = await raw('GET', srv, '/', { auth, headers: { 'x-csrf-token': 'Fetch' } }); await r.text(); tokens.set(k, r.headers.get('x-csrf-token')); }
+    if (!tokens.has(k)) { const r = await raw('GET', srv, '/', { auth, headers: { 'x-csrf-token': 'Fetch' } }); await r.text(); tokens.set(k, r.headers.get('x-csrf-token')); const c = r.headers.get('set-cookie'); if (c) { cookies.set(auth, c.split(';')[0]); } }
     return tokens.get(k);
   };
   /* GET -> d (asserts 200 unless allowed) */

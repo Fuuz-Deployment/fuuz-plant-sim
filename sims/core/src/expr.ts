@@ -92,7 +92,7 @@ export function parse(src: unknown): Ast {
     for (;;) {
       const t = peek();
       if (t && t.t === 'op' && ops.includes(t.v)) { const op = toks[p++]!.v as string; l = { k: 'bin', op, l, r: next() }; continue; }
-      if (t && t.t === 'id' && words[t.v]) { const op = words[toks[p++]!.v as string]!; l = { k: 'bin', op, l, r: next() }; continue; }
+      if (t && t.t === 'id' && Object.hasOwn(words, t.v)) { const op = words[toks[p++]!.v as string]!; l = { k: 'bin', op, l, r: next() }; continue; }
       return l;
     }
   };
@@ -118,7 +118,7 @@ export function parse(src: unknown): Ast {
       if (tk.v === 'false') { return { k: 'num', v: 0 }; }
       if (tk.v === 'null') { return { k: 'num', v: null }; }
       if (isOp('(')) {
-        if (!(tk.v in FUNCTIONS)) { throw new SyntaxError('unknown function ' + tk.v + '() in: ' + src); }
+        if (!Object.hasOwn(FUNCTIONS, tk.v)) { throw new SyntaxError('unknown function ' + tk.v + '() in: ' + src); }
         p++;
         const args: Ast[] = [];
         if (!isOp(')')) { do { args.push(ternary()); } while (isOp(',') && ++p); }

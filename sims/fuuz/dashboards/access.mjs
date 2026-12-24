@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
  * access.mjs: the records that put the dashboards in a menu and let a user open them. All packages ship the
- * same shared records (same ids, same content), so whichever installs last leaves the same result:
+ * same shared records (same ids, same content), so whichever installs last leaves the same result. They cover exactly
+ * the dashboards the shipped packages contain; refresh-packages.mjs writes a change here into the .fuuz files:
  *
  *   Role                 plantSimulators        "Plant Simulators", menu: one group linking every dashboard
  *   AccessControlPolicy  plantSimulatorsView    view the dashboards, run their render flow, read device status,
@@ -15,18 +16,20 @@
  *   node access.mjs            prints the GraphQL that creates all of it (for the API Explorer)
  *   node access.mjs --update <device,…>   routes for those devices' dashboards + the role menu and policy rewritten in place
  */
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { DEVICES } from './devices.mjs';
 import { FLOW_ID } from './build.mjs';
 
 export const ROLE = 'plantSimulators', GROUP = 'plantSimulatorsViewers', POLICY = 'plantSimulatorsView';
-/* native canvas dashboards (fuuz/native): their screens and the System flows they call */
-export const NATIVE = { screens: ['plantSimControlLogixNative'], flows: ['simsLogixRead'] };
 export const routeId = d => d.routeId || d.package + 'Dashboard';
 export const routePath = d => `/${d.module}/${d.screenId}`;
-/* MTConnect has its own package (apps/mtconnect-cnc/fuuz); its menu entry is listed when it ships a dashboard */
-export const EXTRA_LINKS = [];
+/* dashboards that are not in DEVICES: the native ControlLogix canvas (native/logix.mjs, no menu entry of its own) and
+   the weigh scale (built by apps/weigh-scale/fuuz), with the System flows they call */
+const SCALE = JSON.parse(fs.readFileSync(new URL('../../apps/weigh-scale/fuuz/config.json', import.meta.url), 'utf8'));
+export const NATIVE = { screens: ['plantSimControlLogixNative', SCALE.screen.id], flows: ['simsLogixRead', 'simsScaleWrite'] };
+const EXTRA_LINKS = [{ text: 'Weigh Scale', link: `/${SCALE.module}/${SCALE.screen.id}`, icon: SCALE.screen.menuIcon }];
 
 export function records() {
   const links = DEVICES.map(d => ({ text: d.route.replace(/ Dashboard$/, ''), link: routePath(d), icon: d.menuIcon || { opcua: 'microchip', mes: 'industry', plc: 'server', robot: 'robot', mqtt: 'tower-broadcast', cnc: 'gears', gpu: 'microchip' }[d.icon] || 'gauge-high' }));
@@ -38,6 +41,8 @@ export function records() {
       policy: { statements: [
         { effect: 'allow', actions: ['screen:*'], resources: [...DEVICES.map(d => 'screen:' + d.screenId), ...NATIVE.screens.map(id => 'screen:' + id)], rules: [] },
         { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:' + FLOW_ID, ...NATIVE.flows.map(id => 'orchestration:dataFlow:' + id), ...DEVICES.flatMap(d => d.flows || []).map(f => 'orchestration:dataFlow:' + f)], rules: [] },
+        /* not narrowed to our devices: Fuuz's policy reference names no resource per record for device queries, and gives
+           one for subscriptions ({deviceId}:{subscriptionId}) that the real topics don't follow (README.md, "Access") */
         { effect: 'allow', actions: ['graphql:query'], resources: ['graphql:system:internetOfThings:*'], rules: [] },
         { effect: 'allow', actions: ['websocket:*'], resources: ['websocket:deviceSubscription:*'], rules: [] }
       ] } },

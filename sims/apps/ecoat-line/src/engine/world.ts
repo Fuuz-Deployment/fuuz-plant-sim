@@ -105,7 +105,7 @@ export function createWorld() {
       let at = eIn * 60;
       OVEN_SECONDS.forEach((d, i) => { if (t * 60 >= at && t * 60 < at + d) { w.oven[i] = { occupied: true, carrier: p.job.id, progress: (t * 60 - at) / d }; w.carriersInOven++; } at += d; });
     });
-    for (let c = 0; c < cycle.moves.length; c++) { const ms = cycle.moves[c]!; w.cranes.push(Object.assign({ moves: ms.filter(m => m.end < t).length }, cranePos(ms, t, speed, pick, drop, c === 0 ? 0 : DIP.unloadPosition))); }
+    for (let c = 0; c < cycle.moves.length; c++) { const ms = cycle.moves[c]!; w.cranes.push(Object.assign({ moves: round * ms.length + ms.filter(m => m.end < t).length }, cranePos(ms, t, speed, pick, drop, c === 0 ? 0 : DIP.unloadPosition))); }
     return w;
   }
 

@@ -25,7 +25,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import type { ClientHandle, Link, RunEvent, Simulator, ValueChange } from '@fuuz-sims/sdk';
+import type { ClientHandle, RunEvent, Simulator, ValueChange } from '@fuuz-sims/sdk';
 import { Memory } from '../s7/memory.ts';
 import type { Resolved, S7Settings } from '../s7/memory.ts';
 import { build as buildSzl, dtBytes } from '../s7/szl.ts';
@@ -76,6 +76,9 @@ const UD_NODATA = Buffer.from([0x0A, 0x00, 0x00, 0x00]);
 
 /* a request whose sections do not hold what it declares */
 class Malformed extends Error {}
+
+/* the smallest PDU a client may negotiate: any less and an SZL data unit (26 bytes of headers) carries next to nothing */
+const MIN_PDU = 64;
 
 /* one TCP connection's state */
 interface Conn {
@@ -264,6 +267,7 @@ export async function startServer(sim: Simulator, { port = Number(process.env['P
   function setup(c: Conn, ref: number, p: Buffer): Buffer {
     if (p.length < 8) { throw new Malformed(`Setup Communication parameters ${p.length} bytes, need 8`); }
     const amqCaller = p.readUInt16BE(2), amqCallee = p.readUInt16BE(4), pduReq = p.readUInt16BE(6);
+    if (pduReq < MIN_PDU) { return headerError(c, ref, 0xF0, 0x85, 0x00, `PDU ${pduReq} requested, at least ${MIN_PDU} needed`); }
     const cap = Number(S().maxPdu || 480), amq = Number(S().amq || 3);
     c.pdu = Math.min(pduReq, cap);
     c.amq = [Math.min(amqCaller, amq), Math.min(amqCallee, amq)];
@@ -491,7 +495,7 @@ export async function startServer(sim: Simulator, { port = Number(process.env['P
   const listen = (): Promise<void> => new Promise((res, rej) => {
     const srv = net.createServer(onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const closeAll = (): Promise<void> => new Promise(res => {
@@ -500,10 +504,22 @@ export async function startServer(sim: Simulator, { port = Number(process.env['P
     const s = server; server = null; s.close(() => res());
   });
 
-  const onLink = async (l: Link): Promise<void> => {
-    if (!l.powered) { await closeAll(); log('info', null, 'power off: port closed'); return; }
+  const applyLink = async (): Promise<void> => {
+    const l = sim.link();
+    if (!l.powered) { if (server) { await closeAll(); log('info', null, 'power off: port closed'); } return; }
     if (!server) { await listen(); log('info', null, 'power on: listening on ' + port); }
     if (!l.up) { for (const s of conns.keys()) { s.destroy(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = (): void => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      log('error', null, `cannot listen on ${port}: ${(e as Error).message}; trying again`);
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
 
@@ -522,6 +538,7 @@ export async function startServer(sim: Simulator, { port = Number(process.env['P
     close: async () => {
       rejects.close();
       sim.off('link', onLink); sim.off('values', onValues); sim.off('values', onCtl); sim.off('structure', onStructure); sim.off('settings', onSettings); sim.off('run', onRun);
+      clearTimeout(retry); await linkWork; clearTimeout(retry);
       await closeAll();
     }
   };

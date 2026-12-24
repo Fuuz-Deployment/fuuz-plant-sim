@@ -143,6 +143,20 @@ test('the fill sequence: container, tare, fast feed, fine feed at target - fine 
   assert.equal(sc.status().tare, 0, 'unload cleared the auto tare');
 });
 
+test('a fill with its own target is judged by it, not by the setpoint', () => {
+  const { s, sc, run } = rig();
+  const events = [];
+  sc.on(e => events.push(e));
+  sc.startFill({ cycles: 1, holdS: 1, targetKg: 10 });
+  let seen = 0;
+  for (let i = 0; i < 1200 && sc.phase !== 'idle'; i++) { run(50); if (sc.phase === 'hold') { seen = sc.status().target; } }
+  assert.equal(seen, 10);
+  assert.equal(sc.status().fillCount, 1);
+  assert.ok(Math.abs(events.find(e => e.type === 'produce').netKg - 10) <= 0.05);
+  assert.equal(events.some(e => e.type === 'out-of-tolerance'), false);
+  assert.equal(sc.status().target, s.targetKg, 'idle: the setpoint again');
+});
+
 test('several fills count one produce each; a spill far too big settles out of tolerance with no produce', () => {
   const { sc, run } = rig();
   sc.startFill({ cycles: 3, holdS: 0.5 });

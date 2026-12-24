@@ -21,7 +21,7 @@ const TOPICS = [
       { s: 'The simulator does not start: a port is in use', c: 'Another program, or a second copy of the simulator, listens on one of its ports.', f: <>Fuuz Kōjō → All simulators → Ports lists every port, and the simulator&apos;s Logs tab says which one failed. Stop the other program, then start the simulator again.</> },
       { s: <>Windows: <C>EACCES</C> or <C>permission denied</C> on a port although nothing uses it</>, c: 'Windows reserves blocks of ports for Hyper-V and WSL, and the blocks move on each restart. A port inside one cannot be used even when nothing listens on it.', f: <>List the blocks with <C>netsh int ipv4 show excludedportrange protocol=tcp</C>. Restarting the computer usually moves them.</> },
       { s: 'This page does not open after the computer restarts', c: 'The simulators run in Fuuz Kōjō, and it is not running.', f: 'Open Fuuz Kōjō from its shortcut, then start the simulator there if it is stopped.' },
-      { s: 'This page does not open from another computer', c: "A simulator's page answers only the computer it runs on. Its protocol port does answer the network.", f: 'Open the page on the computer that runs Fuuz Kōjō.' },
+      { s: 'This page does not open from another computer', c: "A simulator started by Fuuz Kōjō shows its page only on the computer it runs on. Its protocol port does answer the network.", f: 'Open the page on the computer that runs Fuuz Kōjō.' },
       { s: 'An MQTT simulator says it cannot reach its broker', c: 'MQTT simulators publish to a broker, which runs apart from them.', f: <>Start the broker (Fuuz Kōjō → Help shows how), or point <C>BROKER_URL</C> at your own.</> }
     ]
   },

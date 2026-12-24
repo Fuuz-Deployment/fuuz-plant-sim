@@ -87,7 +87,6 @@ export class CheesePlant {
   t!: number;
   dayKey!: string;
   shift!: number;
-  seq!: { batch: number; tanker: number };
   day!: Day;
   fillsEnabled!: boolean;
   holdReq!: Set<number>;
@@ -148,7 +147,6 @@ export class CheesePlant {
     this.t = this.sim.simT;
     this.dayKey = this.dateKey();
     this.shift = this.shiftOf();
-    this.seq = { batch: 0, tanker: 0 };
     this.day = { loads: [0, 0], rejects: [0, 0], received: 0, milkToVats: 0, cheese: 0, whey: 0, batches: 0, milkKg: 0 };
     this.fillsEnabled = true;
     this.holdReq = new Set();
@@ -162,11 +160,11 @@ export class CheesePlant {
     this.silos = [0.6, 0.45, 0.74, 0.26].map((f, i) => ({ vol: cap * f, temp: 3.6 + 0.15 * i }));
     this.htst = { state: 'Standby', since: 0, hold: 73.0, hw: 75.0, flow: 0, diverts: 0, past: 0, runH: 3.2, dest: 0, cipReq: false, dp: 35, coolOut: 31, regenOut: 65, rawIn: 3.8 };
     this.vats = this.cfg.vatRecipes.map((): Vat => ({ phase: 'Idle', since: 0, heldFrom: null, batch: '', recipe: '', vol: 0, temp: 20, sp: 0, pH: 7.0, rpm: 0, firm: 0, count: 0, yieldPct: 0, lotKg: 0, milkL: 0, slowAlarm: false }));
-    const start: Array<[VatPhase, number]> = [['Stirring', 1200], ['Cooking', 900], ['Cutting', 300], ['Setting', 900], ['Ripening', 1500], ['Idle', 0]];
-    this.vats.forEach((v, i) => { const [ph, el] = start[i] || ['Idle', 0]; if (ph !== 'Idle') { this.seedVat(i, ph, el); } });
+    const start: Array<[VatPhase, number, number]> = [['Stirring', 1200, 169], ['Cooking', 900, 129], ['Cutting', 300, 104], ['Setting', 900, 84], ['Ripening', 1500, 49]];
+    this.vats.forEach((_, i) => { const s = start[i]; if (s) { this.seedVat(i, ...s); } });
     this.whey = 0.35 * WHEY_CAP_L;
     this.yieldLast = 10.18; this.yieldAvgSum = 0;
-    this.ched = { lots: [{ id: this.batchId('CH', 0, -2), kg: 1860, age: 5600, ph0: 6.2 }, { id: this.batchId('CH', 1, -1), kg: 1875, age: 2200, ph0: 6.2 }], accKg: 0, saltUsed: 0, blocks: 0, blockW: 18.3, rate: 0, millpH: 5.45, state: 'Cheddaring' };
+    this.ched = { lots: [{ id: this.batchId('CH', 0, 300), kg: 1860, age: 5600, ph0: 6.2 }, { id: this.batchId('CH', 1, 240), kg: 1875, age: 2200, ph0: 6.2 }], accKg: 0, saltUsed: 0, blocks: 0, blockW: 18.3, rate: 0, millpH: 5.45, state: 'Cheddaring' };
     this.mozz = { lots: [], state: 'Empty', water: 72, exit: 25, loafAcc: 0, loafRate: 0, pH: 0, lastLot: '' };
     this.brine = { salt: 21.0, temp: 10.0, level: 82, pH: 5.15, dosing: false, queue: [1, 2, 3, 4, 5, 6, 7].map(h => ({ n: 230, outAt: this.t + h * 3600 - 1800 })), out: 0 };
     this.rooms = ([[14200, 9.0], [22800, 64.0], [18500, 182.0]] as const).map(([inv, age], i): Room => ({ inv, age, temp: i === 2 ? 10.0 : 8.0, rh: 86, co2: 1100, cap: 26000 }));
@@ -175,11 +173,12 @@ export class CheesePlant {
       plannedS: 1800, runS: 1400, sTotal: 128, sGood: 127 };
   }
 
-  seedVat(i: number, phase: VatPhase, elapsed: number) {
+  /* a vat already `elapsed` s into a phase, its fill started `filledMin` minutes ago */
+  seedVat(i: number, phase: VatPhase, elapsed: number, filledMin: number) {
     const r = this.recipeOf(i);
     const v = this.vats[i]!;
     v.phase = phase; v.since = elapsed; v.recipe = r.name; v.vol = r.fillL; v.milkL = r.fillL; v.count = 1;
-    v.batch = this.batchId(r.prefix, i, 0);
+    v.batch = this.batchId(r.prefix, i, filledMin);
     const pHs: Partial<Record<VatPhase, number>> = { Ripening: r.milkpH - (r.milkpH - r.ripenpH) * elapsed / (r.ripenMin * 60), Setting: r.ripenpH - 0.04, Cutting: r.cutpH + 0.01, Cooking: r.cutpH - 0.08, Stirring: r.drainpH + 0.07 };
     v.pH = pHs[phase] ?? r.milkpH;
     v.temp = phase === 'Stirring' ? r.cookTemp : (phase === 'Cooking' ? r.setTemp + (r.cookTemp - r.setTemp) * 0.4 : r.setTemp);
@@ -190,9 +189,10 @@ export class CheesePlant {
   /* ── ids and clocks ── */
   dateOf(t = this.t) { return new Date(this.epochMs + t * 1000); }
   dateKey(t = this.t) { return this.dateOf(t).toISOString().slice(0, 10); }
-  yymmdd() { return this.dateKey().slice(2).replace(/-/g, ''); }
   shiftOf(t = this.t) { const h = this.dateOf(t).getUTCHours(); return h >= 6 && h < 14 ? 1 : (h >= 14 && h < 22 ? 2 : 3); }
-  batchId(prefix: string, vatIndex: number, offset = 0) { this.seq.batch += 1; return `${prefix}-${this.yymmdd()}-V${vatIndex + 1}-${String(Math.max(1, this.seq.batch + offset)).padStart(2, '0')}`; }
+  /* ids carry the unit and the start time (yymmdd, hhmm), not a counter: a restart must not give a lot a used id */
+  lotId(prefix: string, unit: string, t = this.t) { const d = this.dateOf(t).toISOString().replace(/\D/g, ''); return `${prefix}-${d.slice(2, 8)}-${unit}-${d.slice(8, 12)}`; }
+  batchId(prefix: string, vatIndex: number, minutesAgo = 0) { return this.lotId(prefix, `V${vatIndex + 1}`, this.t - minutesAgo * 60); }
 
   /* ── alarms ── */
   refreshActive() { this.active = new Set(this.sim.alarms.list().filter(a => a.kind === 'catalog' && a.active).map(a => a.id)); }
@@ -200,7 +200,12 @@ export class CheesePlant {
   raise(id: string) { if (!this.active.has(id) && this.sim.cfg.alarms.some(a => a.id === id)) { try { this.sim.raiseAlarm(id); this.active.add(id); } catch { /* removed from catalog */ } } }
   clear(id: string) { if (this.active.has(id)) { this.sim.clearAlarm(id); this.active.delete(id); } }
   knob(id: string, d: Value): Value { const v = this.sim.get(id); return v ? v.value : d; }
-  sp(id: string, d: number): number { const v = this.sim.get(id); return v && Number.isFinite(+v.value) ? +v.value : d; }
+  /* a setpoint inside its tag's range, whatever was written: the equations below are only stable there */
+  sp(id: string, d: number): number {
+    const v = this.sim.get(id);
+    if (!v || !Number.isFinite(+v.value)) { return d; }
+    return clamp(+v.value, Number(v.tag.range?.min ?? -Infinity), Number(v.tag.range?.max ?? Infinity));
+  }
 
   /* ── HMI commands ── */
   command(id: string, value: Value, source: string) {
@@ -254,7 +259,7 @@ export class CheesePlant {
   step(dt: number) {
     this.t += dt;
     const dk = this.dateKey();
-    if (dk !== this.dayKey) { this.dayKey = dk; this.day = { loads: [0, 0], rejects: [0, 0], received: 0, milkToVats: 0, cheese: 0, whey: 0, batches: 0, milkKg: 0 }; this.seq.batch = 0; this.seq.tanker = 0; }
+    if (dk !== this.dayKey) { this.dayKey = dk; this.day = { loads: [0, 0], rejects: [0, 0], received: 0, milkToVats: 0, cheese: 0, whey: 0, batches: 0, milkKg: 0 }; }
     const sh = this.shiftOf();
     if (sh !== this.shift) { this.shift = sh; Object.assign(this.pkg, { plannedS: 0, runS: 0, sTotal: 0, sGood: 0 }); }
     this.estop = this.on('ESTOP');
@@ -300,8 +305,8 @@ export class CheesePlant {
         case 'Idle':
           b.flow = 0;
           if (this.waiting > 0) {
-            this.waiting -= 1; this.seq.tanker += 1;
-            b.tanker = `TK-${this.yymmdd()}-${String(this.seq.tanker).padStart(2, '0')}`;
+            this.waiting -= 1;
+            b.tanker = this.lotId('TK', `B${i + 1}`);
             b.target = rng.uniform(c.tankerVolumeL.min, c.tankerVolumeL.max);
             b.recv = 0; b.abx = 0;
             b.temp = rng.chance(0.03) ? rng.uniform(7.2, 9.0) : clamp(4.0 + 0.8 * rng.normal(), 1.5, 6.8);
@@ -587,19 +592,20 @@ export class CheesePlant {
     b.level = clamp(b.level + 0.01 * rng.normal() * Math.sqrt(dt), 78, 86);
   }
 
-  /* ── ripening rooms: inventory in, oldest shipped ── */
+  /* ── ripening rooms: blocks into the youngest, the oldest shipped ── */
   ripening(dt: number) {
     const rng = this.rng;
-    const ship = this.cfg.shipBlocksPerH;
     this.rooms.forEach((m, i) => {
-      m.age += dt / 86400;
+      m.age = m.inv > 0 ? m.age + dt / 86400 : 0;
       const refrig = !(i === 1 && this.on('RIPEN_REFRIG_FAULT'));
       m.refrig = refrig;
       m.temp = refrig ? lag(m.temp, this.sp(`Room${i + 1}_TempSP`, i === 2 ? 10 : 8), dt, 1800) : lag(m.temp, 18, dt, 5200);
       m.rh = clamp(m.rh + (86 - m.rh) * 0.001 * dt + 0.05 * rng.normal() * Math.sqrt(dt) * 0.2, 80, 92);
       m.co2 = clamp(m.co2 + (1150 - m.co2) * 0.0005 * dt + 6 * rng.normal() * Math.sqrt(dt) * 0.2, 700, 2500);
     });
-    this.shipAcc += ship * dt / 3600;
+    /* shipBlocksPerH is the rate with every room full; shipping by the stock keeps it steady at any production rate */
+    const fill = this.rooms.reduce((a, m) => a + m.inv, 0) / this.rooms.reduce((a, m) => a + m.cap, 0);
+    this.shipAcc += this.cfg.shipBlocksPerH * fill * dt / 3600;
     const n = Math.floor(this.shipAcc);
     if (n > 0) {
       this.shipAcc -= n;
@@ -609,7 +615,7 @@ export class CheesePlant {
   }
 
   receiveBlocks(n: number) {
-    const room = this.rooms.find(m => m.inv < m.cap) || this.rooms[0]!;
+    const room = this.rooms.filter(m => m.inv < m.cap).sort((a, z) => a.age - z.age)[0] || this.rooms[0]!;
     room.age = room.inv + n > 0 ? room.age * room.inv / (room.inv + n) : 0;
     room.inv += n;
   }

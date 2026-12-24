@@ -50,16 +50,16 @@ function tokenize(s: string): Token[] {
   return t;
 }
 
-const FUNCS: Record<string, (...a: unknown[]) => unknown> = {
-  substringof: (a, b) => String(b ?? '').includes(String(a ?? '')),
-  startswith: (a, b) => String(a ?? '').startsWith(String(b ?? '')),
-  endswith: (a, b) => String(a ?? '').endsWith(String(b ?? '')),
-  tolower: a => String(a ?? '').toLowerCase(),
-  toupper: a => String(a ?? '').toUpperCase(),
-  trim: a => String(a ?? '').trim(),
-  length: a => String(a ?? '').length,
-  indexof: (a, b) => String(a ?? '').indexOf(String(b ?? ''))
-};
+const FUNCS = new Map<string, (...a: unknown[]) => unknown>(Object.entries({
+  substringof: (a: unknown, b: unknown) => String(b ?? '').includes(String(a ?? '')),
+  startswith: (a: unknown, b: unknown) => String(a ?? '').startsWith(String(b ?? '')),
+  endswith: (a: unknown, b: unknown) => String(a ?? '').endsWith(String(b ?? '')),
+  tolower: (a: unknown) => String(a ?? '').toLowerCase(),
+  toupper: (a: unknown) => String(a ?? '').toUpperCase(),
+  trim: (a: unknown) => String(a ?? '').trim(),
+  length: (a: unknown) => String(a ?? '').length,
+  indexof: (a: unknown, b: unknown) => String(a ?? '').indexOf(String(b ?? ''))
+}));
 const CMP = new Set(['eq', 'ne', 'gt', 'ge', 'lt', 'le']);
 
 const norm = (v: unknown) => (typeof v === 'string' && /^\d+$/.test(v) ? v.replace(/^0+(?=\d)/, '') : v);
@@ -92,7 +92,7 @@ export function compileFilter(text: string, props: ReadonlyMap<string, unknown>,
       case 'string': { const v = t.v; return () => v; }
       case 'number': { const v = t.v; return () => v; }
       case 'datetime': case 'datetimeoffset': { const ms = parseDate(t.v); if (ms === undefined) { throw err(`bad date '${t.v}'`); } return () => ms; }
-      case 'time': { const v = t.v; return () => normTime(v); }
+      case 'time': { const v = normTime(t.v); if (v === undefined) { throw err(`bad time '${t.v}'`); } return () => v; }
       case 'guid': { const v = t.v; return () => v.toLowerCase(); }
       default: throw err(`unsupported literal ${t.kind}`);
     }
@@ -109,7 +109,7 @@ export function compileFilter(text: string, props: ReadonlyMap<string, unknown>,
       if (w === 'false') { return () => false; }
       if (w === 'null') { return () => null; }
       if (peek()?.k === '(') {
-        const f = FUNCS[w.toLowerCase()];
+        const f = FUNCS.get(w.toLowerCase());
         if (!f) { throw err(`function ${w} is not supported`); }
         p++;
         const args: Expr[] = [];
@@ -150,7 +150,11 @@ export function parseKey(text: string, keys: readonly string[]): Record<string, 
   const vals: Record<string, unknown> = {};
   const lit = (t: Token | undefined): unknown => {
     if (!t || t.k !== 'lit') { throw new ODataError(400, '/IWBEP/CM_MGW_RT/020', `Invalid key predicate (${text})`); }
-    if (t.kind === 'datetime' || t.kind === 'datetimeoffset') { return parseDate(t.v); }
+    if (t.kind === 'datetime' || t.kind === 'datetimeoffset') {
+      const ms = parseDate(t.v);
+      if (ms === undefined) { throw new ODataError(400, '/IWBEP/CM_MGW_RT/020', `Invalid key predicate (${text})`); }
+      return ms;
+    }
     return t.kind === 'guid' ? t.v.toLowerCase() : t.v;
   };
   if (!/^\s*[A-Za-z_]\w*\s*=/.test(text)) {

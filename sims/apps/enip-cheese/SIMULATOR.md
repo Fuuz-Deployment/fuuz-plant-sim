@@ -19,7 +19,7 @@ marked confirmed or assumed: [PROTOCOL.md](PROTOCOL.md). Manual checks: [ACCEPTA
 | Cheese vats | `Vat1`-`Vat6` (CHEESE_VAT, 18 000 L) | One batch state machine per vat: Filling → Ripening (starter, pH 6.65 → 6.58) → Setting (rennet, firmness) → Cutting → Cooking (31 → 38.5 °C) → Stirring (until pH 6.20) → Draining → CIP → Idle; Held on an agitator fault, E-stop or HMI hold. Vats 1-5 make `CHEDDAR-MILD`, vat 6 `MOZZ-LMPS`. A make takes ~3.5 h; the HTST fills one vat at a time. |
 | Cheddaring / blocks | `Cheddar` (CHEDDARING) | Each drained vat is a curd lot on the cheddaring belt; its pH falls from ~6.2 to the milling pH 5.40 in ~2 h, then it is milled (4 500 kg/h), salted (2.6 %), and formed into 18.3 kg (40 lb) blocks. |
 | Mozzarella + brine | `Mozz` (MOZZ_LINE), `Brine` (BRINE_SYSTEM) | The mozzarella lot acidifies to pH 5.25, is stretched (75 °C water, curd out ~60 °C), molded into 2.72 kg loaves and brined 8 h at 21 % salt, 10 °C; salt dosing tops the brine up. |
-| Ripening rooms | `Room1`-`Room3` (RIPENING_ROOM) | 8 / 8 / 10 °C, RH ~86 %, CO2; inventory in blocks, average age in days; the oldest room ships ~250 blocks/h. |
+| Ripening rooms | `Room1`-`Room3` (RIPENING_ROOM) | 8 / 8 / 10 °C, RH ~86 %, CO2; inventory in blocks, average age in days; new blocks go into the youngest room, the oldest ships (250 blocks/h with every room full, less with less stock). |
 | Packaging | `Pkg` (PACKAGING_LINE) | Vacuum packer → checkweigher (reject < 18.14 kg / 40.0 lb) → metal detector → case; 3.6 blocks/min against a design rate of 4. OEE per shift = availability × performance × quality. |
 | Plant | `Plant` (PLANT_STATUS), `HMI` (HMI_CMD) | Yield (kg cheese per 100 kg milk, ~10.2 % cheddar), milk to vats, cheese, whey, whey silo; most severe active alarm code + text, alarm words; HMI command bits. |
 
@@ -69,8 +69,8 @@ Connect a client: pycomm3 `LogixDriver('host/0')`, pylogix `PLC('host')` with sl
 st-ethernet-ip `controller.connect(host, 0)`, Kepware / Ignition Logix driver path `1,0`.
 
 The plant program's settings are `settings.cheese` (Protocol settings → JSON): `recipes`
-(per recipe: fill, temperatures, phase minutes, pH targets, yield), `vatRecipes` (one name per
-vat), `tankerIntervalMin`, `unloadLpm`, `htstCipAfterH`, `millCapacityKgph`, `packIdealBpm`,
+(per recipe: fill, temperatures, phase minutes, pH targets, yield; a key left out keeps the
+default of that recipe or product), `vatRecipes` (one name per vat), `tankerIntervalMin`, `unloadLpm`, `htstCipAfterH`, `millCapacityKgph`, `packIdealBpm`,
 `equipmentFaults`, `faultMtbfH` … Process tags are found by id (`Vat1_pH` …): rename their Logix
 paths freely, but keep the ids.
 
@@ -90,7 +90,7 @@ are checked with st-ethernet-ip in `test/fuuz-face.test.mjs`.
 | `htst_forward` | `HTST.FDVForward` | BOOL | - | - | true while filling a vat | Flow diversion valve in forward flow |
 | `vat1_phase` | `Vat1.Phase` | DINT | - | - | 0-9 | Vat 1 phase: 0 Idle, 1 Filling, 2 Ripening, 3 Setting, 4 Cutting, 5 Cooking, 6 Stirring, 7 Draining, 8 CIP, 9 Held |
 | `vat1_phase_text` | `Vat1.PhaseText` | STRING | - | - | Idle … Held | Vat 1 phase name |
-| `vat1_batch` | `Vat1.BatchID` | STRING | - | - | `CH-261129-V1-07` | Vat 1 batch (lot) id |
+| `vat1_batch` | `Vat1.BatchID` | STRING | - | - | `CH-261129-V1-0642` | Vat 1 batch (lot) id: date, vat and time (UTC) its fill started |
 | `vat1_temp` | `Vat1.Temp` | REAL | - | °C | 31 set, 38.5 cook, 50 CIP, 20 idle | Vat 1 curd / whey temperature |
 | `vat1_ph` | `Vat1.pH` | REAL | - | pH | 6.65 → 6.15 in the make, 7.0 empty | Vat 1 pH |
 | `mill_ph` | `Cheddar.MillpH` | REAL | - | pH | 5.30-5.55 (mills at ≤ 5.40) | Curd pH at the mill |

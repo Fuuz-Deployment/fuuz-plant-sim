@@ -3606,7 +3606,7 @@
         "type": "manual",
         "value": false
       },
-      "description": "Low-limit (freeze) thermostat tripped: unit shut down until reset"
+      "description": "Low-limit (freeze) thermostat tripped: unit shut down until reset (AHU1_Enable off once the mixed air is above 40 °F)"
     },
     {
       "id": "AHU2_FreezeStat",
@@ -3620,7 +3620,8 @@
       "generator": {
         "type": "manual",
         "value": false
-      }
+      },
+      "description": "As AHU1_FreezeStat, reset with AHU2_Enable"
     },
     {
       "id": "CH1_Running",
@@ -4754,7 +4755,7 @@
         "min": 0,
         "max": 1439
       },
-      "description": "Minutes after local midnight (420 = 07:00)"
+      "description": "Minutes after local midnight (420 = 07:00); later than the end = a night schedule"
     },
     {
       "id": "SP_OccEndMin",
@@ -5020,14 +5021,16 @@
       "steps": [
         {
           "atS": 0,
-          "action": "fault",
-          "fault": {
-            "target": "WX_OAT",
-            "type": "offset",
-            "params": {
-              "value": 15
-            },
-            "durationS": 28800
+          "action": "settings",
+          "settings": {
+            "weatherOffsetF": 15
+          }
+        },
+        {
+          "atS": 28800,
+          "action": "settings",
+          "settings": {
+            "weatherOffsetF": 0
           }
         }
       ]

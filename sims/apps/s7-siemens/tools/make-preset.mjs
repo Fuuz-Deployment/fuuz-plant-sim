@@ -42,7 +42,7 @@ function dbLayout(db, fields) {
 
 const bool = (id, name, generator, extra = {}) => ({ id, name, type: 'BOOL', dataType: 'bool', generator, ...extra });
 const real = (id, name, unit, generator, extra = {}) => ({ id, name, type: 'REAL', dataType: 'float32', unit, decimals: 2, generator, ...extra });
-const manual = value => ({ type: 'manual', value });
+const manual = value => ({ type: 'manual', value });   /* a pack counter too: src/line.ts counts it from Speed */
 
 function program(family) {
   const big = family !== '300';
@@ -61,14 +61,14 @@ function program(family) {
     { id: 'State', name: `${DB(1)}.State`, type: 'INT', dataType: 'int16', description: '1 running, 2 idle, 3 starved, 4 blocked, 5 fault, 6 stopped', generator: { type: 'state', values: { Running: 1, Idle: 2, Starved: 3, Blocked: 4, Fault: 5, Stopped: 6 }, default: 0 } },
     real('SpeedSP', `${DB(1)}.SpeedSetpoint`, 'ppm', manual(120), { writable: true, range: { min: 0, max: 200 }, decimals: 1 }),
     real('Speed', `${DB(1)}.Speed`, 'ppm', { type: 'expr', expr: "state == 'Running' ? SpeedSP : 0" }, { noise: { sigma: 0.6 }, decimals: 1, range: { min: 0, max: 200 }, group: 'fast' }),
-    { id: 'GoodCount', name: `${DB(1)}.GoodCount`, type: 'DINT', dataType: 'int32', writable: true, generator: { type: 'counter', ratePerS: 2, when: "state == 'Running'" } },
-    { id: 'RejectCount', name: `${DB(1)}.RejectCount`, type: 'DINT', dataType: 'int32', writable: true, generator: { type: 'counter', ratePerS: 0.04, when: "state == 'Running'" } },
+    { id: 'GoodCount', name: `${DB(1)}.GoodCount`, type: 'DINT', dataType: 'int32', writable: true, generator: manual(0) },
+    { id: 'RejectCount', name: `${DB(1)}.RejectCount`, type: 'DINT', dataType: 'int32', writable: true, generator: manual(0) },
     { id: 'TotalCount', name: `${DB(1)}.TotalCount`, type: 'DINT', dataType: 'int32', generator: { type: 'expr', expr: 'GoodCount + RejectCount' } },
     real('Availability', `${DB(1)}.OEE.Availability`, '%', { type: 'walk', min: 80, max: 97, mean: 90, stepSigma: 0.05 }, { decimals: 1 }),
     real('Performance', `${DB(1)}.OEE.Performance`, '%', { type: 'walk', min: 85, max: 99, mean: 93, stepSigma: 0.05 }, { decimals: 1 }),
     real('Quality', `${DB(1)}.OEE.Quality`, '%', { type: 'expr', expr: 'TotalCount > 0 ? GoodCount / TotalCount * 100 : 100' }, { decimals: 2 }),
     real('OEE', `${DB(1)}.OEE.OEE`, '%', { type: 'expr', expr: 'Availability * Performance * Quality / 10000' }, { decimals: 1 }),
-    { id: 'RunTime', name: `${DB(1)}.RunTime`, type: 'TIME', dataType: 'int32', unit: 'ms', generator: { type: 'counter', ratePerS: 1000, when: "state == 'Running'" } },
+    { id: 'RunTime', name: `${DB(1)}.RunTime`, type: 'TIME', dataType: 'int32', unit: 'ms', description: 'Running time; starts again at 0 when a TIME is full (24.8 days)', generator: { type: 'counter', ratePerS: 1000, rollover: 2 ** 31, when: "state == 'Running'" } },
     real('CycleTime', `${DB(1)}.CycleTime`, 'ms', { type: 'expr', expr: 'Speed > 1 ? 60000 / Speed : 0' }, { decimals: 1 }),
     big ? { id: 'ShiftStart', name: `${DB(1)}.ShiftStart`, type: 'DTL', dataType: 'datetime', generator: manual(0) }
       : { id: 'ShiftStart', name: `${DB(1)}.ShiftStart`, type: 'DT', dataType: 'datetime', generator: manual(0) },
@@ -78,7 +78,7 @@ function program(family) {
     { id: 'LastStopReason', name: `${DB(1)}.LastStopReason`, type: 'INT', dataType: 'int16', description: '1 idle, 2 starved, 3 blocked, 4 fault, 5 stop command', generator: manual(0) },
     big ? { id: 'EnergyTotal', name: `${DB(1)}.EnergyTotal`, type: 'LREAL', dataType: 'float64', unit: 'kWh', decimals: 3, generator: { type: 'counter', start: 18234.5, increment: 0.001, ratePerS: 12, when: "state == 'Running'" } }
       : real('EnergyTotal', `${DB(1)}.EnergyTotal`, 'kWh', { type: 'counter', start: 18234.5, increment: 0.01, ratePerS: 1.2, when: "state == 'Running'" }, { decimals: 2 }),
-    ...(big ? [{ id: 'ItemsTotal', name: `${DB(1)}.ItemsTotal`, type: 'ULINT', dataType: 'uint64', generator: { type: 'counter', start: 48213377, ratePerS: 2, when: "state == 'Running'" } }] : []),
+    ...(big ? [{ id: 'ItemsTotal', name: `${DB(1)}.ItemsTotal`, type: 'ULINT', dataType: 'uint64', generator: manual(48213377) }] : []),
     ...(family === '1500' ? [{ id: 'RunTimeTotal', name: `${DB(1)}.RunTimeTotal`, type: 'LTIME', dataType: 'int64', unit: 'ms', generator: { type: 'counter', start: 3600000 * 4120, ratePerS: 1000, when: "state == 'Running'" } }] : [])
   ]);
 
@@ -157,8 +157,8 @@ function program(family) {
     { id: 'T_StartDelay', name: 'T1 start delay', dataType: 'int32', unit: 'ms', writable: true, generator: manual(5000), address: { area: 'T', offset: 1, type: 'TIMER' } },
     { id: 'T_JamTimeout', name: 'T2 jam timeout', dataType: 'int32', unit: 'ms', writable: true, generator: manual(12000), address: { area: 'T', offset: 2, type: 'TIMER' } },
     { id: 'T_Horn', name: 'T3 horn', dataType: 'int32', unit: 'ms', generator: { type: 'expr', expr: "state == 'Fault' ? 3000 : 0" }, address: { area: 'T', offset: 3, type: 'TIMER' } },
-    { id: 'C_Cases', name: 'C1 case count', dataType: 'int16', writable: true, generator: { type: 'counter', ratePerS: 0.2, rollover: 1000, when: "state == 'Running'" }, address: { area: 'C', offset: 1, type: 'COUNTER' } },
-    { id: 'C_Pallets', name: 'C2 pallet count', dataType: 'int16', writable: true, generator: { type: 'counter', ratePerS: 0.005, rollover: 1000, when: "state == 'Running'" }, address: { area: 'C', offset: 2, type: 'COUNTER' } }
+    { id: 'C_Cases', name: 'C1 case count', dataType: 'int16', writable: true, generator: manual(0), address: { area: 'C', offset: 1, type: 'COUNTER' } },
+    { id: 'C_Pallets', name: 'C2 pallet count', dataType: 'int16', writable: true, generator: manual(0), address: { area: 'C', offset: 2, type: 'COUNTER' } }
   ];
 
   const sim = [

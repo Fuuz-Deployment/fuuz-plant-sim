@@ -21,7 +21,7 @@
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { StringDecoder } from 'node:string_decoder';
-import type { ClientHandle, Link, Sim, ValueChange } from '@fuuz-sims/sdk';
+import type { ClientHandle, Sim, ValueChange } from '@fuuz-sims/sdk';
 import { ZplStream, hostStatus, hostIdent, hostErrors } from './zpl.ts';
 import type { ZplItem } from './zpl.ts';
 import type { Printer } from './printer.ts';
@@ -51,7 +51,7 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
 
   const tilde = (sock: net.Socket, s: Session, t: Tilde) => {
     const st = printer.status();
-    if (sim.log.on) { sim.log.add({ dir: 'in', client: s.client.id, summary: t.raw.trim() }); }
+    if (sim.log.on) { sim.log.add({ dir: 'in', client: s.client.id, summary: t.raw.slice(0, 200).trim() }); }
     switch (t.cmd) {
       case 'HS': send(sock, s, hostStatus(st), `host status: ${st.status.toLowerCase()}, ${st.formatsQueued} in buffer`); return;
       case 'HI': send(sock, s, hostIdent({ model: String(identity()['model'] || 'ZPL-SIM-203'), firmware: String(identity()['firmware'] || 'SIM1.0'), dpmm: st.dpmm }), 'host identification'); return;
@@ -70,7 +70,8 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
   const writeTag = (id: string, v: unknown) => { try { sim.write(id, v, 'device'); } catch { /* removed */ } };
 
   const handle = async (sock: net.Socket, s: Session, text: string) => {
-    const items = s.stream.push(text);
+    const dropped = s.stream.dropped, items = s.stream.push(text);
+    if (s.stream.dropped > dropped) { s.client.error('more than 8 MB without an end: discarded'); }
     if (!items.length) { return; }
     const l = sim.link();
     if (l.latencyMs) { await sleep(l.latencyMs); }
@@ -118,7 +119,7 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
   const listen = () => new Promise<void>((res, rej) => {
     const srv = net.createServer({ allowHalfOpen: true }, onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const dropAll = () => { for (const s of sessions.keys()) { s.destroy(); } };
@@ -128,10 +129,22 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
     const s = server; server = null;
     s.close(() => res());
   });
-  const onLink = async (l: Link) => {
+  const applyLink = async () => {
+    const l = sim.link();
     if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { dropAll(); }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = () => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      sim.log.add({ dir: 'error', summary: `cannot listen on ${port}: ${(e as Error).message}; trying again` });
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
   /* the Offline condition drops open connections */
@@ -142,6 +155,6 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
   console.log(`[${sim.app.id}] ZPL raw TCP on tcp://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
   return {
     get port() { return port; },
-    close: async () => { sim.off('link', onLink); sim.off('values', onValues); await close(); }
+    close: async () => { sim.off('link', onLink); sim.off('values', onValues); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
   };
 }

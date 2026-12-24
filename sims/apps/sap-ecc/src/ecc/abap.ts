@@ -105,6 +105,14 @@ export function toRfc(f: Field, v: unknown): Value {
   }
 }
 
+/* YYYYMMDD of a day that exists; HHMMSS up to 240000 (midnight at the end of the day) */
+const isDay = (s: string): boolean => {
+  const iso = `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}`;
+  const ms = Date.parse(`${iso}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().startsWith(iso);
+};
+const isTime = (s: string): boolean => /^([01]\d|2[0-3])[0-5]\d[0-5]\d$|^240000$/.test(s);
+
 /* what a caller passed -> internal value; throws the conversion errors node-rfc / the RFC library raise */
 export function fromRfc(f: Field, v: unknown, where: string): Value {
   function fail(why: string): never { throw conversionFailure(`${where}: ${why}`); }
@@ -125,13 +133,13 @@ export function fromRfc(f: Field, v: unknown, where: string): Value {
     case 'D': {
       if (typeof v !== 'string') { return fail('Date string YYYYMMDD expected'); }
       if (v === '' || v === '00000000') { return '00000000'; }
-      if (!/^\d{8}$/.test(v)) { fail(`Date '${v}' is not YYYYMMDD`); }
+      if (!/^\d{8}$/.test(v) || !isDay(v)) { fail(`Date '${v}' is not YYYYMMDD`); }
       return v;
     }
     case 'T': {
       if (typeof v !== 'string') { return fail('Time string HHMMSS expected'); }
       if (v === '' || v === '000000') { return '000000'; }
-      if (!/^\d{6}$/.test(v)) { fail(`Time '${v}' is not HHMMSS`); }
+      if (!isTime(v)) { fail(`Time '${v}' is not HHMMSS`); }
       return v;
     }
     case 'P': {
@@ -196,6 +204,19 @@ export class BapiError extends Error {
 }
 export function fail(id: string, number: string | number, text: string, ...v: unknown[]): never { throw new BapiError(msg('E', id, number, text, ...v)); }
 
+/*
+ * Pattern match over the whole value: `many` stands for any text, `one` for one character (LIKE: % and _; CP: * and +).
+ * On a mismatch only the last `many` takes one character more, so no pattern makes it backtrack exponentially.
+ */
+export function matches(value: string, pattern: string, many: string, one: string): boolean {
+  let v = 0, p = 0, star = -1, from = 0;
+  while (v < value.length) {
+    if (pattern[p] === many) { star = p++; from = v; } else if (p < pattern.length && (pattern[p] === one || pattern[p] === value[v])) { p++; v++; } else if (star >= 0) { p = star + 1; v = ++from; } else { return false; }
+  }
+  while (pattern[p] === many) { p++; }
+  return p === pattern.length;
+}
+
 /* SELECT-OPTIONS style range tables: [{ SIGN, OPTION, LOW, HIGH }] */
 export function inRanges(value: string, ranges: readonly Readonly<Record<string, Value>>[] | null | undefined, lowKey = 'LOW', highKey = 'HIGH'): boolean {
   if (!ranges || !ranges.length) { return true; }
@@ -210,8 +231,8 @@ export function inRanges(value: string, ranges: readonly Readonly<Record<string,
       case 'GE': return value >= lo;
       case 'LT': return value < lo;
       case 'LE': return value <= lo;
-      case 'CP': return new RegExp('^' + String(lo).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\+/g, '.') + '$').test(value);
-      case 'NP': return !new RegExp('^' + String(lo).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$').test(value);
+      case 'CP': return matches(value, String(lo), '*', '+');
+      case 'NP': return !matches(value, String(lo), '*', '+');
       default: return false;
     }
   };

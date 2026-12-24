@@ -18,17 +18,19 @@ const r3 = (x: number): number => Math.round(x * 1000) / 1000;
 /* state body (without the header) */
 export function stateBody(fleet: FleetRuntime, r: Robot) {
   const o = r.order;
-  const passed = r.seq;
+  /* a master control's order is reported by its own nodes and sequence ids, a fleet order by the robot's */
+  const m = o?.master, at = m && m.pos >= 0 ? o.nodes[m.pos] : undefined;
+  const passed = m ? at?.sequenceId ?? -1 : r.seq;
   /* the order's nodes / edges still to traverse; released = within the robot's reserved base */
   const reservedTo = Math.min(r.route.length, fleet.cfg.horizon + 1);
   const ahead = new Set(r.route.slice(0, reservedTo));
   const nodeStates = o && !o.done ? o.nodes.filter(n => n.sequenceId > passed).map(n => {
     const p = nodeById[n.nodeId]!;
-    return { nodeId: n.nodeId, sequenceId: n.sequenceId, released: ahead.has(n.nodeId), nodeDescription: p.station ? p.id : undefined,
+    return { nodeId: n.nodeId, sequenceId: n.sequenceId, released: m ? !!n.released : ahead.has(n.nodeId), nodeDescription: p.station ? p.id : undefined,
       nodePosition: { x: p.x, y: p.y, mapId: SITE.mapId } };
   }) : [];
-  const edgeStates = o && !o.done ? o.edges.filter(e => e.sequenceId > passed).map(e => ({ edgeId: e.edgeId, sequenceId: e.sequenceId, released: ahead.has(e.endNodeId) })) : [];
-  const actionStates = [...(o ? o.actions.map(a => ({ actionId: a.actionId, actionType: a.actionType, actionStatus: a.status, actionDescription: `${a.actionType} at ${a.nodeId}` })) : []), ...r.instant];
+  const edgeStates = o && !o.done ? o.edges.filter(e => e.sequenceId > passed).map(e => ({ edgeId: e.edgeId, sequenceId: e.sequenceId, released: m ? !!o.nodes.find(n => n.sequenceId > e.sequenceId)?.released : ahead.has(e.endNodeId) })) : [];
+  const actionStates = [...(o ? o.actions.map(a => ({ actionId: a.actionId, actionType: a.actionType, actionStatus: a.status, actionDescription: `${a.actionType} at ${a.nodeId}`, resultDescription: a.result })) : []), ...r.instant];
   const T = r.T;
   const info = [
     { infoType: 'robotState', infoLevel: 'INFO', infoDescription: r.state, infoReferences: [] },
@@ -40,9 +42,9 @@ export function stateBody(fleet: FleetRuntime, r: Robot) {
   const reach = Math.round((r.battery / (T.drainDrivePctH / (T.speedMax * 3600))) * (r.soh / 100));
   return {
     orderId: o ? o.orderId : '', orderUpdateId: o ? o.orderUpdateId : 0, zoneSetId: SITE.mapId,
-    lastNodeId: r.seg ? r.seg.from : r.node, lastNodeSequenceId: r.seq,
-    driving: r.v > 0.01, paused: !!r.paused, newBaseRequest: !!(o && !o.done && r.route.length > reservedTo && reservedTo < 2),
-    distanceSinceLastNode: r.seg ? r3(r.seg.s) : 0,
+    lastNodeId: at && !o!.done ? at.nodeId : r.node, lastNodeSequenceId: m ? at?.sequenceId ?? 0 : r.seq,
+    driving: r.v > 0.01, paused: !!r.paused, newBaseRequest: m ? !o.done && o.nodes.some(n => !n.released) && o.nodes.filter(n => n.released && n.sequenceId > passed).length < 2 : !!(o && !o.done && r.route.length > reservedTo && reservedTo < 2),
+    distanceSinceLastNode: r.seg ? r3(r.seg.from === r.node ? r.seg.s : r.seg.len - r.seg.s) : 0,
     operatingMode: r.mode,
     nodeStates, edgeStates,
     agvPosition: position(r),

@@ -59,7 +59,7 @@ curl.exe -X POST http://localhost:8071/v1/objects/value -H "Content-Type: applic
 | `POST /objects/value` | VQT; a composition's value is `{ attribute: value }`; `maxDepth` 0 / N adds `components` |
 | `POST /objects/history` | newest first, last 120 min in memory (from simulator start) |
 | `PUT /objects/value` | writes any leaf or composition (`writeMode: override`): the set point `cbus-l3-filler-speed-setpoint` keeps the value, simulated values take it as an override and move on; `writeMode: writable` allows only writable leaves |
-| `PUT /objects/history` | creates or replaces records in the server's in-memory history (`historyWrites: off` → 501) |
+| `PUT /objects/history` | creates or replaces records in the server's in-memory history, inside the last 120 min (older, or in the future → 400 for that item; `historyWrites: off` → 501) |
 | `POST /subscriptions`, `/register`, `/sync`, `/stream`, `/list`, `/unregister`, `/delete` | clientId-scoped subscriptions, sequence-numbered sync with acknowledgement, SSE stream |
 
 Element ids are readable and stable: `cbus-l3` (the line), `cbus-l3-filler`, `cbus-l3-filler-speed`,
@@ -101,7 +101,7 @@ always open), `stream` (`allow` / `refuse` → 501), `historyMinutes`, `historyM
 
 ```powershell
 node src/main.ts                       # UI http://localhost:8080, i3X http://localhost:8000/v1
-npm test                               # 33 tests: 24 over HTTP (discovery, values, history, writes, faults, auth, subscriptions, SSE), 9 on the schemas
+npm test                               # 38 tests: 29 over HTTP (discovery, values, history, writes, faults, auth, subscriptions, SSE), 9 on the schemas
 ```
 
 ## How Fuuz can consume it

@@ -141,7 +141,7 @@ export class AddressSpace {
     if (bad && e.fmt !== 'string') {
       const na = (NA as Readonly<Record<string, readonly number[] | undefined>>)[e.fmt];
       if (!na) { throw new Error('unknown format ' + e.fmt); }
-      return na.slice();
+      return u.cfg.wordOrder === 'lowFirst' ? [...na].reverse() : na.slice();
     }
     return encode(e.fmt, value, { lowFirst: u.cfg.wordOrder === 'lowFirst', words: e.words, scale: e.scale });
   }

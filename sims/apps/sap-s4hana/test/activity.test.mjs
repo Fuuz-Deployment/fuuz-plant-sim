@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildWorld } from '../src/world.ts';
+import { Engine } from '../src/odata.ts';
 import { PlantActivity } from '../src/activity.ts';
 import { SEED_FILE } from '../src/server.ts';
 
@@ -49,6 +50,18 @@ test('housekeeping keeps the data bounded and never removes the seed', () => {
   assert.ok(S.matDocs.length < 300, `material documents ${S.matDocs.length}`);
   for (const no of ['1000000', '1000005', '1000010']) { assert.ok(S.orders.some(o => o.ManufacturingOrder === no), `seed order ${no} kept`); }
   for (const no of ['80000000', '80000001']) { assert.ok(S.deliveries.some(d => d.DeliveryDocument === no), `seed delivery ${no} kept`); }
+});
+
+test('a refused change leaves the activity its state: the world stays the same object', () => {
+  const world = { S: buildWorld(seed) };
+  const a = new PlantActivity({ world: () => world.S, settings: () => ({ activityIntervalS: 1 }), clock: () => Date.now(), rng: () => 0.5, note: () => {} });
+  a.step();
+  const state = a.state(), S = world.S, orders = S.orders.length;
+  const engine = new Engine({ schema: { services: {} }, handlers: {}, world, metadataDir: '', clock: () => Date.now() });
+  assert.throws(() => engine.write(() => { world.S.orders.length = 0; throw new Error('refused'); }), /refused/);
+  assert.equal(world.S, S);
+  assert.equal(world.S.orders.length, orders);
+  assert.equal(a.state(), state);
 });
 
 test('limits: no more open orders or deliveries than the settings allow', () => {

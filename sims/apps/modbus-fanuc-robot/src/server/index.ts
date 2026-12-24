@@ -19,7 +19,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import type { AlarmChange, ClientHandle, Link, Sim, StructureEvent, Tag, ValueChange } from '@fuuz-sims/sdk';
+import type { AlarmChange, ClientHandle, Sim, StructureEvent, Tag, ValueChange } from '@fuuz-sims/sdk';
 import { AddressSpace, ModbusError } from '../map.ts';
 import { LIMITS } from '../fanuc.ts';
 import type { RobotModel } from '../robot.ts';
@@ -242,7 +242,7 @@ export async function startServer(sim: Sim, { port = decodeEnv(process.env).prot
   const listen = () => new Promise<void>((res, rej) => {
     const srv = net.createServer(onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
@@ -252,10 +252,22 @@ export async function startServer(sim: Sim, { port = decodeEnv(process.env).prot
     s.close(() => res());
   });
 
-  const onLink = async (l: Link) => {
+  const applyLink = async () => {
+    const l = sim.link();
     if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: Modbus port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of conns.keys()) { s.destroy(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = () => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      sim.log.add({ dir: 'error', summary: `cannot listen on ${port}: ${(e as Error).message}; trying again` });
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
 
@@ -267,7 +279,7 @@ export async function startServer(sim: Sim, { port = decodeEnv(process.env).prot
     close: async () => {
       rejects.stop();
       sim.off('link', onLink); sim.off('structure', onStructure); sim.off('settings', onSettings); sim.off('values', onValues); sim.off('alarm', onAlarm);
-      await close();
+      clearTimeout(retry); await linkWork; clearTimeout(retry); await close();
     }
   };
 }

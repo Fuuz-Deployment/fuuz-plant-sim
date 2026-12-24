@@ -86,3 +86,43 @@ test('two connections at most: a third is refused', async () => {
     await assert.rejects(async () => { const c = await fresh.client(); await c.readHoldingRegisters(H(400051), 1); });
   } finally { await fresh.stop(); }
 });
+
+test('the fault alarm follows 04.01: raised by the trip, gone after the reset; a control word that keeps bit 7 on does not reset the next one', async () => {
+  const active = () => app.sim.alarms.list().some(a => a.active && a.code === '2310');
+  const c = shared;
+  await c.writeRegister(H(400001), 0x04FF);
+  await sleep(1200);
+  await app.api('POST', '/api/scenarios/overcurrent-trip/run');
+  await until(active);
+  await sleep(1200);
+  assert.equal((await read(c, 400401))[0], 0x2310, 'no rising edge, no reset');
+  await c.writeRegister(H(400001), 0x047F);
+  await sleep(700);
+  await c.writeRegister(H(400001), 0x04FF);
+  await until(() => !active());
+  assert.equal((await read(c, 400401))[0], 0);
+  await c.writeRegister(H(400001), 0x047F);
+});
+
+test('reverse: output voltage and current stay positive and ABOVE_LIMIT is set', async () => {
+  const c = shared;
+  await c.writeRegister(H(400002), 0x10000 - 20000);
+  await until(async () => s16((await read(c, 400101))[0]) < -19500, 15000);
+  assert.ok(s16((await read(c, 400113))[0]) > 400, '01.13');
+  assert.ok(s16((await read(c, 400114))[0]) > 0, '01.14 motoring');
+  assert.ok((await read(c, 400051))[0] & 1024, 'ABOVE_LIMIT');
+  await c.writeRegister(H(400002), Math.round(20000 * 1650 / 1800));
+});
+
+test('control bit 10 = 0: the drive keeps the last word and reference, but still takes OFF1', async () => {
+  const c = shared;
+  await until(async () => s16((await read(c, 400101))[0]) > 18000, 15000);
+  await c.writeRegisters(H(400001), [0x0077, 5000]);
+  await sleep(1200);
+  let [sw, act] = await read(c, 400051, 2);
+  assert.ok(sw & SW.RDY_REF && !(sw & SW.REMOTE), 'running, not remote');
+  assert.ok(s16(act) > 18000, 'reference kept');
+  await c.writeRegister(H(400001), 0x0076);
+  await until(async () => !((await read(c, 400051))[0] & SW.RDY_REF));
+  await c.writeRegisters(H(400001), [0x047F, Math.round(20000 * 1650 / 1800)]);
+});

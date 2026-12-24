@@ -30,7 +30,7 @@ test('a vat batch goes through every phase in order; product flows downstream', 
       return batch && seen.length >= MAKE.length && ph === 'Idle';
     }, 90000, 'vat 6 to finish a batch');
     assert.deepEqual(seen, MAKE);
-    assert.match(batch, /^MZ-\d{6}-V6-\d{2}$/);
+    assert.match(batch, /^MZ-\d{6}-V6-\d{4}$/);
     assert.ok(temps.Stirring > 40 && temps.Stirring < 42, `mozzarella cook temp ${temps.Stirring}`);
     assert.ok(temps.Ripening < 34, `set temp ${temps.Ripening}`);
     for (let i = 1; i < counts.length; i++) { assert.ok(counts[i] >= counts[i - 1], 'good count never decreases'); }
@@ -189,5 +189,35 @@ test('PROGRAM mode freezes the plant; RUN resumes it', async () => {
     assert.equal(v('HTST_Pasteurized_L'), b);
     sim.setDevice({ run: 'run' });
     await ctx.until(() => v('Vat1_PhaseTime') !== a, 3000, 'running again');
+  } finally { await ctx.stop(); }
+});
+
+test('a setpoint outside its range acts as the nearest limit: temperatures and flows stay finite', async () => {
+  const ctx = await start({ timeFactor: 500 });
+  try {
+    const { sim, plant, v } = ctx;
+    for (const id of ['HTST_FlowSP', 'HTST_HoldTempSP', 'Brine_SaltSP', 'Brine_TempSP', 'Room1_TempSP', 'Pkg_SpeedSP']) {
+      sim.write(id, -1e9, 'client'); assert.equal(plant.sp(id, 1), sim.tag(id).range.min, id);
+      sim.write(id, 1e9, 'client'); assert.equal(plant.sp(id, 1), sim.tag(id).range.max, id);
+    }
+    const t0 = sim.simT;
+    await ctx.until(() => sim.simT > t0 + 1200);
+    for (const t of sim.tags().filter(x => x.dataType === 'float32' && !x.writable)) { assert.ok(Number.isFinite(v(t.id)) && Math.abs(v(t.id)) < 1e7, `${t.id} = ${v(t.id)}`); }
+  } finally { await ctx.stop(); }
+});
+
+test('ripening rooms: shipping follows the stock and never empties the plant; an empty room has age 0', async () => {
+  const ctx = await start();
+  try {
+    const { plant } = ctx;
+    plant.stop();
+    const hours = (n, made) => { for (let h = 0; h < n; h++) { plant.receiveBlocks(made); plant.ripening(3600); } };
+    hours(24 * 120, 140);
+    const stock = plant.rooms.reduce((a, m) => a + m.inv, 0);
+    assert.ok(stock > 30000 && stock < 60000, 'settles between empty and full: ' + stock);
+    assert.ok(plant.rooms.every(m => m.inv <= m.cap));
+    Object.assign(plant.rooms[2], { inv: 0, age: 200 });
+    plant.ripening(1);
+    assert.equal(plant.rooms[2].age, 0);
   } finally { await ctx.stop(); }
 });

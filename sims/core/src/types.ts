@@ -34,7 +34,13 @@ export const DATA_TYPES: Record<string, DataTypeDef> = {
 
 export const QUALITIES: readonly Quality[] = ['good', 'uncertain', 'bad'];
 
+/* the furthest a JavaScript Date goes, either side of 1970 */
+const MAX_DATE = 8.64e15;
+
 export const isNumericType = (t: string): boolean => { const k = DATA_TYPES[t]?.kind; return k === 'int' || k === 'float'; };
+
+/* a value a client may write to a numeric tag: a number, a numeric string, a bigint or a boolean, and finite */
+export const isNumber = (v: unknown): boolean => (typeof v === 'string' ? v.trim() !== '' : typeof v === 'number' || typeof v === 'bigint' || typeof v === 'boolean') && Number.isFinite(Number(v));
 
 const toNum = (v: unknown): number => {
   if (typeof v === 'number') { return v; }
@@ -71,7 +77,7 @@ export function coerceScalar(dataType: string, v: unknown, maxLength?: number): 
     case 'datetime': {
       if (typeof v === 'string') { const t = Date.parse(v); return Number.isFinite(t) ? t : 0; }
       const n = toNum(v);
-      return Number.isFinite(n) ? Math.round(n) : 0;
+      return Number.isFinite(n) ? Math.max(-MAX_DATE, Math.min(MAX_DATE, Math.round(n))) : 0;
     }
   }
   return v as Scalar;

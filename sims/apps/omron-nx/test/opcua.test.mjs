@@ -6,7 +6,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as opcua from 'node-opcua';
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
+import { main } from '../src/main.ts';
 import { start, ua, until, sleep, settled, portOpen, f32, OPERATOR, OBSERVER, disposeClients, disposeClient, clientCertificateBase64 } from './lib.mjs';
 import { openHandles } from '../../../tools/proc-stats.mjs';
 
@@ -228,4 +230,33 @@ test('power off closes 4840 with 502; settings opcua:false closes it; NX1P2 cann
     assert.equal(p.opcua.running, false);
     assert.throws(() => p.sim.setSettings({ opcua: true }), /no OPC UA server/);
   } finally { await p.stop(); }
+});
+
+test('NaN written to a REAL → BadTypeMismatch, the value stays', async () => {
+  const op = await ua(nx, { user: OPERATOR });
+  try {
+    const before = nx.sim.get('SP_PackRate').value;
+    assert.equal(await op.write(N('SP_PackRate'), DataType.Float, NaN), StatusCodes.BadTypeMismatch);
+    assert.equal(nx.sim.get('SP_PackRate').value, before);
+  } finally { await op.close(); }
+});
+
+test('start on an OPC UA or Modbus port in use fails', async () => {
+  const again = ports => main({ env: { STATE_FILE: path.join(nx.tmp, 'second.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: 'omron-nx102-9000' }, handleSignals: false, protocolHost: '127.0.0.1', modbusPort: 0, opcuaPort: 0, ...ports });
+  await assert.rejects(again({ opcuaPort: nx.opcua.port }), /EADDRINUSE|in use|listen/i);
+  await assert.rejects(again({ modbusPort: nx.modbus.port }), /EADDRINUSE/);
+});
+
+test('OPC UA port taken while the power is off: tried again until it is free', async () => {
+  const sim = nj.sim, server = nj.opcua, port = nj.opcua.port, squatter = net.createServer();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    assert.ok(await until(() => !server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.since(0).some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => server.running), 'listening again');
+  } finally { squatter.close(); }
 });

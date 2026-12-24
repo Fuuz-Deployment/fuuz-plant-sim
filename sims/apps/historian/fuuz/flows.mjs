@@ -156,8 +156,9 @@ export const WORK = {
     text: 'Writes values into the historian (InfluxDB table tag_history) over the line protocol (POST /api/v3/write_lp). Input { site, tag, value, asset?, unit?, quality?, ts?, source? } or { site?, values: [ { tag, value, … } ] }; asset defaults to the part of the tag before the first "." or "/", quality to GOOD, ts to now, source to "fuuz". A value at the same ts, site, asset and tag replaces the old one.',
     body: String.raw`
   $top := $;
-  $esc := function($s) { $replace($string($s), /([\\, =])/, "\\$1") };
-  $qs := function($s) { "\"" & $replace($string($s), /([\\"])/, "\\$1") & "\"" };
+  $flat := function($s) { $replace($string($s), /[\r\n]+/, " ") };
+  $esc := function($s) { $replace($flat($s), /([\\, =])/, "\\$1") };
+  $qs := function($s) { "\"" & $replace($flat($s), /([\\"])/, "\\$1") & "\"" };
   $items := $exists($top.values) ? $list($top.values) : [$top];
   $line := function($v) { (
     $tag := $str($v.tag);
@@ -169,7 +170,7 @@ export const WORK = {
       $asset := $v.asset ? $string($v.asset) : $split($tag, /[.\/]/)[0];
       $unit := $v.unit ? $string($v.unit) : $str($top.unit);
       $src := $v.source ? $string($v.source) : ($top.source ? $string($top.source) : "fuuz");
-      $ms := $exists($v.ts) ? $toMillis($time($v.ts, undefined)) : ($exists($top.ts) ? $toMillis($time($top.ts, undefined)) : $millis());
+      $ms := $v.ts != null ? $toMillis($time($v.ts, undefined)) : ($top.ts != null ? $toMillis($time($top.ts, undefined)) : $millis());
       {
         "line": "tag_history,site=" & $esc($site) & ",asset=" & $esc($asset) & ",tag=" & $esc($tag) & " value=" & $string($val) &
           ($unit != "" ? ",unit=" & $qs($unit) : "") & ",quality=" & $qs($q) & ",source=" & $qs($src) & " " & $string($ms) & "000000",

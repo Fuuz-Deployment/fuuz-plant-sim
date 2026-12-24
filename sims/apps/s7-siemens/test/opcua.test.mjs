@@ -209,6 +209,9 @@ test('1516: write refusals map to their reasons: BadNotWritable, BadOutOfRange (
     assert.equal(p1500.sim.get('SpeedSP').value, 150);
     assert.equal(await c.write(N('"Line"."SpeedSetpoint"'), DataType.String, 'fast'), StatusCodes.BadTypeMismatch);
     const st = await p1500.api('GET', '/api/s7/status');
+    p1500.sim.setSettings({ writeRangeCheck: false });
+    assert.equal(await c.write(N('"Line"."SpeedSetpoint"'), DataType.Float, NaN), StatusCodes.BadTypeMismatch);
+    assert.equal(p1500.sim.get('SpeedSP').value, 150);
     const e = st.rejectedWrites.addresses.find(x => x.protocol === 'OPC UA' && x.address === N('"Line"."SpeedSetpoint"'));
     assert.ok(e && /BadOutOfRange/.test(e.lastReason), JSON.stringify(st.rejectedWrites));
     assert.equal(st.opcua.running, true);
@@ -242,4 +245,18 @@ test('1516: a tag table change updates the address space in place; sessions and 
     assert.equal(await c.value(N('"Line"."State"')), p1500.sim.get('State').value);
     await sub.terminate();
   } finally { await c.close(); }
+});
+
+test('OPC UA port taken while the power is off: tried again until it is free', async () => {
+  const sim = p1500.sim, server = p1500.opcua, port = p1500.opcua.port, squatter = net.createServer();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    assert.ok(await until(() => !server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.since(0).some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => server.running), 'listening again');
+  } finally { squatter.close(); }
 });

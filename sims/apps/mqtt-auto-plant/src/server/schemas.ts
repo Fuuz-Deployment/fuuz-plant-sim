@@ -57,24 +57,33 @@ export const PLANT_KEYS = ['startTime', 'utcOffsetH', 'firstShiftStartH', 'shift
   'bodyStoreCap', 'pbsCap', 'initialBodyStore', 'initialPbs', 'andonMtbfS', 'pressMtbfS', 'robotMtbfS', 'paintMtbfS', 'gaMtbfS',
   'pressScrapRate', 'paintDefectBase', 'eolRepairS', 'weldDefectKa', 'capLifeDresses', 'tipDressWelds', 'capChangeS'] as const;
 
-const POSITIVE = ['bodyCycleS', 'bodyIdealCycleS', 'paintCycleS', 'eolCycleS', 'andonMtbfS', 'pressMtbfS', 'robotMtbfS', 'paintMtbfS', 'gaMtbfS', 'shiftHours', 'bodyStoreCap', 'pbsCap', 'tipDressWelds', 'capLifeDresses', 'capChangeS'] as const;
+const POSITIVE = ['bodyCycleS', 'bodyIdealCycleS', 'paintCycleS', 'eolCycleS', 'andonMtbfS', 'pressMtbfS', 'robotMtbfS', 'paintMtbfS', 'gaMtbfS', 'shiftHours', 'bodyStoreCap', 'pbsCap', 'capLifeDresses', 'capChangeS'] as const;
 const NON_NEGATIVE = ['initialBodyStore', 'initialPbs', 'pressScrapRate', 'paintDefectBase', 'weldDefectKa'] as const;
+const BUFFERS = ['bodyStoreCap', 'pbsCap', 'initialBodyStore', 'initialPbs'] as const;   /* each vehicle is an object in memory */
+const MAX_BUFFER = 10000;
 const structOf = <K extends string>(keys: readonly K[], field: (k: K) => ReturnType<typeof numeric>) =>
   Schema.Struct(Object.fromEntries(keys.map(k => [k, field(k)])) as Record<K, ReturnType<typeof numeric>>);
 
 const PlantObject = Schema.Record(Schema.String, Schema.Unknown).annotate(msg('plant must be an object'));
+const REPAIR = 'plant.eolRepairS must be { min, max } in seconds, 0 <= min <= max';
 const START_TIME = 'plant.startTime must be an ISO date-time or empty';
 /* the keys settings.plant holds: only those of DEFAULT_PLANT */
 const decodeKeys = Schema.decodeUnknownResult(Schema.Array(Schema.String.check(Schema.makeFilter(k => (PLANT_KEYS as readonly string[]).includes(k) || 'plant: unknown setting ' + k))), OPTS);
 /* the groups are decoded one after another, so the errors come in the order the simulator always listed them */
 type Decode = (u: unknown) => Result.Result<unknown, Schema.SchemaError>;
 const PLANT_CHECKS: Decode[] = [
-  Schema.decodeUnknownResult(structOf(POSITIVE, k => numeric(n => n > 0, `plant.${k} must be > 0`)), OPTS),
+  Schema.decodeUnknownResult(structOf(POSITIVE, k => numeric(n => n > 0 && n < Infinity, `plant.${k} must be > 0`)), OPTS),
   Schema.decodeUnknownResult(structOf(NON_NEGATIVE, k => numeric(n => n >= 0, `plant.${k} must be >= 0`)), OPTS),
+  Schema.decodeUnknownResult(structOf(BUFFERS, k => numeric(n => !(n > MAX_BUFFER), `plant.${k} must be <= ${MAX_BUFFER}`)), OPTS),
   Schema.decodeUnknownResult(Schema.Struct({
     shiftHours: numeric(n => n >= 4 && n <= 12, 'plant.shiftHours must be 4..12'),
     utcOffsetH: numeric(n => n >= -12 && n <= 14, 'plant.utcOffsetH must be -12..14'),
     firstShiftStartH: numeric(n => n >= 0 && n < 24, 'plant.firstShiftStartH must be 0..23'),
+    tipDressWelds: numeric(n => n >= 1 && n < Infinity, 'plant.tipDressWelds must be >= 1'),
+    eolRepairS: Schema.optionalKey(Schema.Unknown.check(Schema.makeFilter(r => {
+      const { min, max } = (r ?? {}) as { min?: unknown; max?: unknown };
+      return r === undefined || (Number.isFinite(min) && Number.isFinite(max) && Number(min) >= 0 && Number(min) <= Number(max));
+    }, msg(REPAIR)))),
     /* empty (or any falsy value) = the wall clock at start */
     startTime: Schema.optionalKey(Schema.Union([Schema.Undefined, Schema.Null, Schema.String, Schema.Number]).annotate(msg(START_TIME))
       .check(Schema.makeFilter(x => !x || !Number.isNaN(Date.parse(String(x))), msg(START_TIME))))

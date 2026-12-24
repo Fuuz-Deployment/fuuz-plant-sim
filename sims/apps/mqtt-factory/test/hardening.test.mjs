@@ -12,9 +12,10 @@ import path from 'node:path';
 import net from 'node:net';
 import mqtt from 'mqtt';
 import { Aedes } from 'aedes';
-import { decode, encode, DT } from '../src/sparkplug.ts';
+import { decode, encode, getValue, DT } from '../src/sparkplug.ts';
 import { BdSeqStore } from '../src/server/bdseq.ts';
-import { Conn } from '../src/server/conn.ts';
+import { Conn, isBrokerUrl } from '../src/server/conn.ts';
+import { validateSettings } from '../src/server/index.ts';
 import { main } from '../src/main.ts';
 
 const INTERVAL = 300;
@@ -391,6 +392,129 @@ test('reconnect backoff: doubles per failed attempt with jitter, capped, reset a
   assert.equal(c.lastDelay, 50, 'an explicit delay (reconnect storm) is kept');
   c.failures = 0; c.scheduleReconnect(undefined, false); clearTimeout(c.timer);
   assert.equal(c.lastDelay, 100, 'link-down polling uses the base delay');
+});
+
+test('settings a session cannot run on are refused: broker URL, wildcards in topics, keepalive, delays past 2^31 ms', () => {
+  for (const u of ['mqtt://b:1883', 'mqtts://b', 'ws://b:9001/mqtt', 'wss://[::1]:8084/mqtt']) { assert.ok(isBrokerUrl(u), u); }
+  for (const u of ['mqtt://b:0', 'mqtt://b:99999', 'mqtt://b:x', 'mqtt://', 'http://b', 'b:1883']) {
+    assert.equal(isBrokerUrl(u), false, u);
+    assert.match(validateSettings({ brokerUrl: u })[0], /^brokerUrl must start with/, u);
+  }
+  assert.deepEqual(validateSettings({ unsPrefix: 'acme/#' }), ['unsPrefix: no + or #']);
+  assert.deepEqual(validateSettings({ vdaManufacturer: 'A+B' }), ['vdaManufacturer: no + or #']);
+  assert.deepEqual(validateSettings({ keepaliveS: 65536 }), ['keepaliveS must be 0 to 65535']);
+  for (const k of ['publishIntervalMs', 'reconnectMaxDelayMs', 'opTimeoutMs']) { assert.equal(validateSettings({ [k]: 2 ** 31 }).length, 1, k); }
+  assert.equal(validateSettings({ reconnectDelayMs: 2 ** 31 }).length, 1);
+});
+
+test('a broker URL mqtt.js refuses is logged and retried; it does not throw', () => {
+  const log = [];
+  const fake = { sim: { link: () => ({ powered: true, up: true, accept: true }), log: { on: true, add: e => log.push(e.summary) } }, settings: () => ({ reconnectDelayMs: 100, reconnectMaxDelayMs: 1000, keepaliveS: 30, mqttVersion: 4 }), brokerUrl: () => 'mqtt://b:99999' };
+  const c = new Conn(fake, { kind: 'test', clientId: () => 'x' });
+  c.open();
+  clearTimeout(c.timer);
+  assert.ok(c.timer, 'a reconnect is scheduled');
+  assert.ok(log.some(l => /cannot connect to mqtt:\/\/b:99999/.test(l)), log.join('; '));
+});
+
+test('Sparkplug values: a negative Int64 survives the wire; a packed array is read back, a broken one is null', () => {
+  const back = m => decode(encode({ timestamp: 1, metrics: [m] })).metrics[0];
+  assert.equal(getValue(back({ name: 'n', datatype: DT.Int64, long_value: { low: -5, high: -1, unsigned: true } }), DT.Int64), -5);
+  assert.deepEqual(getValue(back({ name: 'a', datatype: DT.Int16Array, bytes_value: Buffer.from([1, 0, 0xff, 0xff]) }), DT.Int16Array), [1, -1]);
+  assert.equal(getValue(back({ name: 'a', datatype: DT.Int16Array, bytes_value: Buffer.from([1, 0, 2]) }), DT.Int16Array), null);
+});
+
+test('a value a numeric tag cannot take is refused on UNS /cmd and DCMD, logged, and changes nothing', async () => {
+  sim.write('ASM01_MachSpeed', 12, 'client');
+  const seq0 = sim.log.seq, node = f.nodes.get('Assembly-GW'), r0 = node.rejected;
+  const cmd = 'acme/detroit/assembly/line1/asm-01/MachSpeed/cmd';
+  for (const p of ['abc', '{"value":{}}', 'null', '{"value":null}']) { await host.publishAsync(cmd, p); }
+  await host.publishAsync(`${G}/DCMD/Assembly-GW/ASM-01`, encode({ timestamp: Date.now(), metrics: [{ name: 'MachSpeed', datatype: DT.Float, is_null: true }] }));
+  await host.publishAsync(`${G}/DCMD/Assembly-GW/ASM-01`, encode({ timestamp: Date.now(), metrics: [{ name: 'MachSpeed', datatype: DT.Float, float_value: NaN }] }));
+  const refused = () => sim.log.entries.filter(e => e.seq > seq0 && /MachSpeed.* refused/.test(e.summary)).length;
+  await waitFor(() => refused() >= 4 && node.rejected >= r0 + 2, 3000);
+  assert.equal(sim.get('ASM01_MachSpeed').value, 12);
+});
+
+test('a metric deeper than three levels takes a /cmd; the object envelope answers a write with the whole device', async () => {
+  let from = msgs.length;
+  sim.addTag({ id: 'ASM01_Deep', dataType: 'float32', writable: true, generator: { type: 'manual', value: 1 }, address: { device: 'ASM-01', metric: 'A/B/C/D/E' } });
+  const base = 'acme/detroit/assembly/line1/asm-01';
+  await waitFor(x => x.topic === base + '/A/B/C/D/E' && x.payload.length, 4000, from);
+  await sleep(500);
+  await host.publishAsync(base + '/A/B/C/D/E/cmd', '5');
+  await waitFor(() => sim.get('ASM01_Deep').value === 5, 3000);
+  const devices = structuredClone(sim.cfg.settings.devices);
+  from = msgs.length;
+  sim.setSettings({ devices: { ...devices, 'ASM-01': { ...devices['ASM-01'], envelope: 'object' } } });
+  await waitFor(x => x.topic === base && x.payload.length, 5000, from);
+  await sleep(500);
+  from = msgs.length;
+  await host.publishAsync(base + '/MachSpeed/cmd', '17');
+  await waitFor(x => x.topic === base && String(x.payload).includes('17'), 3000, from);
+  assert.equal(msgs.slice(from).filter(x => x.topic === base + '/MachSpeed' && x.payload.length).length, 0, 'no per-metric topic in the object envelope');
+  sim.removeTag('ASM01_Deep');
+  sim.setSettings({ devices });
+  await sleep(600);
+});
+
+test('changed mode: a change while a cycle is being sent goes in the next cycle; a slow cycle is not queued twice', async t => {
+  const seen = [], jobs = [];
+  const fake = Object.create(f, { serial: { value: fn => { const p = fn(); jobs.push(p); return p; } } });
+  let release;
+  t.after(() => clearInterval(timer));
+  const timer = fake.every(20, () => { seen.push(Date.now()); return new Promise(r => { release = r; }); });
+  await sleep(150);
+  assert.equal(seen.length, 1, 'turns are skipped while the first one runs');
+  release(); await sleep(60);
+  assert.equal(seen.length, 2);
+  clearInterval(timer); release();
+  sim.setSettings({ publishMode: 'changed' });
+  await sleep(INTERVAL * 2);
+  const u = f.uns.get('ASM-02'), pub = u.publishAll.bind(u);
+  let wrote = false;
+  /* written after this device's part of the cycle has been sent */
+  u.publishAll = async (...a) => { await pub(...a); if (!wrote) { wrote = true; sim.write('ASM02_MachSpeed', 41, 'model'); } };
+  const from = msgs.length;
+  await waitFor(x => x.topic === 'acme/detroit/assembly/line1/asm-02/MachSpeed' && JSON.parse(x.payload).value === 41, 3000, from);
+  u.publishAll = pub;
+  sim.setSettings({ publishMode: 'all' });
+});
+
+test('a device set offline stays offline when its session reconnects', async () => {
+  sim.write('Sim_DeviceOffline', 'ASM-02', 'ui');
+  await waitFor(x => x.topic === `${G}/DDEATH/Assembly-GW/ASM-02`, 3000, msgs.length - 50);
+  const status = 'acme/detroit/assembly/line1/asm-02/_status';
+  const from = msgs.length;
+  f.nodes.get('Assembly-GW').conn.drop('test'); f.uns.get('ASM-02').conn.drop('test');
+  await waitFor(x => x.topic === `${G}/DBIRTH/Assembly-GW/ASM-01`, 5000, from);
+  await sleep(1200);
+  const after = msgs.slice(from);
+  assert.equal(after.filter(x => x.topic === `${G}/DBIRTH/Assembly-GW/ASM-02`).length, 0, 'no DBIRTH');
+  assert.equal(after.filter(x => x.topic === status && JSON.parse(x.payload).value === 'online').length, 0, 'not online');
+  sim.write('Sim_DeviceOffline', '', 'ui');
+  await waitFor(x => x.topic === `${G}/DBIRTH/Assembly-GW/ASM-02`, 3000, from);
+  await waitFor(x => x.topic === status && JSON.parse(x.payload).value === 'online', 3000, from);
+});
+
+test('VDA 5050: a new manufacturer closes the old session under the old topic', async () => {
+  const from = msgs.length;
+  const state = (man, st) => x => x.topic === `uagv/v2/${man}/AGV-01/connection` && JSON.parse(x.payload).connectionState === st;
+  sim.setSettings({ vdaManufacturer: 'NEW-AGV' });
+  const { m } = await waitFor(state('ACME-AGV', 'OFFLINE'), 4000, from);
+  assert.equal(JSON.parse(m.payload).manufacturer, 'ACME-AGV');
+  await waitFor(state('NEW-AGV', 'ONLINE'), 4000, from);
+});
+
+test('reconnect storm: every session drops the number of times asked for', async () => {
+  const c = f.nodes.get('Utilities-GW').conn, drop = c.drop.bind(c);
+  let drops = 0;
+  c.drop = (...a) => { drops++; drop(...a); };
+  const bd = f.bdSeq('Utilities-GW');
+  sim.write('Sim_ReconnectStorm', 3, 'ui');
+  await sleep(3500);
+  assert.equal(drops, 3);
+  assert.equal((f.bdSeq('Utilities-GW') - bd + 256) % 256, 3, 'and is back each time');
 });
 
 test('stop the shared factory', async () => { await ctx.shutdown(); });

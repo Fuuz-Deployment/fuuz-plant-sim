@@ -328,3 +328,273 @@ test('mission request: send a robot to charge; the options list the site', async
   assert.equal(s.f.done.find(x => x.id === res.missionId).phase, 'DONE');
   assert.equal(stationById(r.node), 'charger');
 });
+
+/* ── orders, cancels and requests that end badly ── */
+
+const order = (orderId, nodes, more = {}) => ({ orderId, orderUpdateId: 0, nodes: nodes.map((n, k) => ({ sequenceId: 2 * k, released: true, actions: [], ...(typeof n === 'string' ? { nodeId: n } : n) })), edges: [], ...more });
+const act = (actionId, actionType) => ({ actionId, actionType, blockingType: 'HARD' });
+/* a fleet without demand: every robot idle at its home */
+const calm = (extra = {}) => { const s = make({ ...QUIET, demandPct: 0, batteryStart: { min: 80, max: 80 }, ...extra }, { tf: 4 }); s.f.queue = []; return s; };
+
+test('demand: 0 % stops new missions, and they come back when it is raised', async () => {
+  const s = make(QUIET);
+  s.write('Sim_DemandPct', 0);
+  await s.run(3600);
+  const c0 = s.f.mSeq;
+  await s.run(1800);
+  assert.equal(s.f.mSeq, c0, 'none at 0 %');
+  s.write('Sim_DemandPct', 100);
+  await s.run(1800);
+  assert.ok(s.f.mSeq - c0 > 25, `${s.f.mSeq - c0} missions in half an hour`);
+});
+
+test('drive fault while picking: no phantom load, the mission is done by another robot from its source', async () => {
+  const s = calm();
+  const res = s.f.requestMission({ type: 'transport', from: 'RK-03', to: 'PACK-1' }, 'test');
+  let r;
+  assert.ok(await s.run(900, { until: () => (r = s.f.robots.find(x => x.handling?.action === 'pick')) }), 'picking');
+  s.f.doFault(r);
+  assert.equal(r.handling, null);
+  await s.run(120);
+  assert.equal(r.loads.length, 0);
+  const m = s.f.active.get(res.missionId);
+  assert.notEqual(m.robot, r.serial);
+  assert.deepEqual(Object.keys(m.times).slice(0, 3), ['QUEUED', 'ASSIGNED', 'TO_SOURCE'], 'its steps start over');
+  assert.ok(await s.run(1500, { until: () => s.f.done.some(d => d.id === res.missionId) }), 'done');
+  assert.equal(s.f.done.find(d => d.id === res.missionId).result, 'COMPLETED');
+});
+
+test('requested charge: its charger fails on the way: another one; none left: the mission is FAILED', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  s.f.requestMission({ type: 'transport', from: 'RCV-1', to: 'RK-01', robot: 'PM-03' }, 'test');   /* leaves CHG-1 */
+  assert.ok(await s.run(60, { until: () => !s.f.claims.get('CHG-1') }));
+  const res = s.f.requestMission({ type: 'charge', robot: 'PM-01', to: 'CHG-4' }, 'test');
+  await s.run(5);
+  s.f.chargerFault('CHG-4');
+  assert.equal(r.task?.dest, 'CHG-1');
+  assert.equal(r.mission?.id, res.missionId);
+  for (const c of ['CHG-1', 'CHG-2', 'CHG-3']) { s.f.chargerFault(c); }
+  await s.run(5);
+  const d = s.f.done.find(x => x.id === res.missionId);
+  assert.equal(d?.phase, 'FAILED');
+  assert.equal(r.mission, null);
+  assert.ok(s.f.kpi().missionsFailedShift >= 1);
+});
+
+test('mission request: a type named like an Object method is refused; so are such station ids', () => {
+  const s = calm();
+  for (const type of ['constructor', 'toString', '__proto__']) { assert.match(s.f.requestMission({ type }, 'test').reason, /unknown mission type/); }
+  assert.match(s.f.requestMission({ type: 'transport', from: 'constructor', to: 'PACK-1' }, 'test').reason, /unknown station/);
+});
+
+test('order: every node in its order, actions on the way, the master sequence ids in state', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');   /* at PARK-1 */
+  assert.equal(s.f.acceptOrder(r, order('O-1', ['PARK-1', 'N040', 'N050', 'M050', 'M060', { nodeId: 'RK-03', actions: [act('p1', 'pick')] }, 'M060', 'M080', { nodeId: 'RK-04', actions: [act('d1', 'drop')] }].map((n, k) => ({ ...(typeof n === 'string' ? { nodeId: n } : n), sequenceId: 100 + 2 * k })))), null);
+  const seen = [], last = [];
+  let loaded = false;
+  assert.ok(await s.run(900, { each: () => { if (seen.at(-1) !== r.node) { seen.push(r.node); } const st = stateBody(s.f, r); if (last.at(-1) !== st.lastNodeSequenceId) { last.push(st.lastNodeSequenceId); } if (r.loads.length) { loaded = true; } }, until: () => r.order.done }), 'done, at ' + r.node);
+  assert.deepEqual(seen, ['PARK-1', 'N040', 'N050', 'M050', 'M060', 'RK-03', 'M060', 'M070', 'M080', 'RK-04']);
+  assert.deepEqual(last, [100, 102, 104, 106, 108, 110, 112, 114, 116]);
+  assert.ok(loaded);
+  assert.equal(r.loads.length, 0);
+  const st = stateBody(s.f, r);
+  assert.deepEqual(st.actionStates.map(a => a.actionStatus), ['FINISHED', 'FINISHED']);
+  assert.deepEqual(st.nodeStates, []);
+});
+
+test('order: a station visited twice runs the action of the visit it belongs to', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  assert.equal(s.f.acceptOrder(r, order('O-3', ['PARK-1', 'RK-01', 'RK-02', { nodeId: 'RK-01', actions: [act('p', 'pick')] }])), null);
+  let early = false;
+  assert.ok(await s.run(900, { until: () => r.order.done, each: () => { if (r.loads.length && r.order.master.pos < 3) { early = true; } } }));
+  assert.equal(early, false);
+  assert.equal(r.node, 'RK-01');
+  assert.equal(r.loads.length, 1);
+});
+
+test('order base and horizon: it waits at the last released node; an update stitched there goes on; bad updates are refused', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  s.f.acceptOrder(r, order('O-2', ['PARK-1', 'N040', 'N050', { nodeId: 'N060', released: false }, { nodeId: 'N070', released: false }]));
+  await s.run(120);
+  assert.equal(r.node, 'N050', 'did not drive into the horizon');
+  let st = stateBody(s.f, r);
+  assert.equal(st.newBaseRequest, true);
+  assert.deepEqual(st.nodeStates.map(n => [n.nodeId, n.released]), [['N060', false], ['N070', false]]);
+  assert.equal(r.state, 'WAITING');
+  const upd = (u, nodes) => s.f.acceptOrder(r, order('O-2', nodes, { orderUpdateId: u }));
+  assert.match(upd(1, [{ nodeId: 'N060', sequenceId: 6 }]), /must start at the last released node N050/);
+  assert.equal(upd(1, [{ nodeId: 'N050', sequenceId: 4 }, { nodeId: 'M050', sequenceId: 6 }]), null);
+  assert.ok(await s.run(120, { until: () => r.order.done }));
+  assert.equal(r.node, 'M050');
+  st = stateBody(s.f, r);
+  assert.equal(st.orderUpdateId, 1);
+  assert.match(upd(0, ['PARK-1']), /older/);
+  assert.ok(stateBody(s.f, r).errors.some(e => e.errorType === 'orderUpdateError'));
+  assert.equal(upd(1, ['PARK-1']), null, 'the same update again is ignored');
+  assert.equal(r.order.done, true, 'and not driven again');
+});
+
+test('order refusals: another order while one is active, unsupported actions, startCharging off a charger, broken sequences', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  const why = o => s.f.acceptOrder(r, o) || '';
+  assert.match(why(order('A', ['PARK-1', { nodeId: 'N040', actions: [act('x', 'wave')] }])), /not supported/);
+  assert.match(why(order('A', ['PARK-1', { nodeId: 'N040', actions: [act('x', 'startCharging')] }])), /not a charger/);
+  assert.match(why(order('A', ['PARK-1', { nodeId: 'N040', sequenceId: 0 }])), /sequenceId/);
+  assert.match(why(order('A', ['PARK-1', { nodeId: 'N040', released: false }, 'N050'])), /released after/);
+  assert.match(why(order('A', ['PARK-1', 'constructor'])), /unknown nodeId/);
+  assert.match(why(order('A', ['PARK-1', 'N040'], { edges: [{ edgeId: 'e', sequenceId: 1, startNodeId: 'N050', endNodeId: 'N040' }] })), /does not join/);
+  assert.equal(r.task, null, 'none was started');
+  assert.equal(why(order('A', ['PARK-1', 'N040', 'N050'])), '');
+  assert.match(why(order('B', ['PARK-1', 'N040'])), /still active/);
+  assert.equal(r.order.orderId, 'A');
+});
+
+test('order load: a robot a master control loaded gets no fleet missions until it is unloaded', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  s.f.acceptOrder(r, order('L-1', ['PARK-1', { nodeId: 'RK-01', actions: [act('p', 'pick')] }]));
+  assert.ok(await s.run(600, { until: () => r.order.done }));
+  assert.equal(r.loads.length, 1);
+  assert.equal(s.f.available(r), false);
+  s.f.acceptOrder(r, order('L-2', [r.node, { nodeId: 'RK-02', actions: [act('d', 'drop')] }]));
+  assert.ok(await s.run(600, { until: () => r.order.done }));
+  assert.equal(s.f.available(r), true);
+});
+
+test('cancelOrder: a waiting action FAILED; an unloaded mission goes to another robot, a loaded one is CANCELLED; nothing to cancel is false', async () => {
+  const s = calm();
+  const r = s.robot('PM-01');
+  assert.equal(s.f.cancelOrder(r), false);
+  s.f.acceptOrder(r, order('C-1', ['PARK-1', 'N040', { nodeId: 'RK-01', actions: [act('p', 'pick')] }]));
+  await s.run(4);
+  const ia = { actionId: 'c', actionType: 'cancelOrder', actionStatus: 'WAITING' };
+  assert.equal(s.f.cancelOrder(r, ia), true);
+  assert.equal(r.order.actions[0].status, 'FAILED');
+  assert.ok(await s.run(60, { until: () => ia.actionStatus === 'FINISHED' }), 'stopped');
+  assert.equal(r.v, 0);
+  /* unloaded */
+  const a = s.f.newMission('replenish');
+  await s.run(5);
+  const first = a.robot;
+  s.f.cancelOrder(s.robot(first));
+  await s.run(5);
+  assert.ok(a.robot && a.robot !== first, `${first} then ${a.robot}`);
+  /* loaded */
+  const by = s.robot(a.robot);
+  assert.ok(await s.run(900, { until: () => by.loads.length }));
+  s.f.cancelOrder(by);
+  assert.equal(s.f.done[0].id, a.id);
+  assert.equal(s.f.done[0].phase, 'CANCELLED');
+  assert.equal(by.loads.length, 0);
+});
+
+test('fleet orders: a new orderUpdateId whenever the nodes change, never a lower one; order ids do not churn without a route', async () => {
+  const s = make({ ...QUIET, aisleBlockMtbfS: 900, obstacleMtbfS: 600 }, { tf: 8, seed: 'orders' });
+  const last = new Map();
+  await s.run(3 * 3600, { each: () => {
+    for (const r of s.f.robots) {
+      const o = r.order; if (!o || o.done) { continue; }
+      const st = stateBody(s.f, r), dest = JSON.stringify([o.actions.map(a => a.nodeId), o.nodes.at(-1).nodeId]), was = last.get(r.serial);
+      if (was && was.id === o.orderId) {
+        assert.ok(o.orderUpdateId >= was.upd, `${o.orderId}: update ${was.upd} then ${o.orderUpdateId}`);
+        if (was.upd === o.orderUpdateId) { assert.equal(dest, was.dest, `${r.serial} ${o.orderId}#${o.orderUpdateId}`); }
+      }
+      last.set(r.serial, { id: o.orderId, upd: o.orderUpdateId, dest });
+      if (r.seg) { assert.ok(st.nodeStates.length, `${r.serial} drives without nodeStates (${r.state})`); }
+    }
+  } });
+  const t = calm(), r = t.robot('PM-01');
+  for (const e of SITE.edges) { if (e.a === 'RK-01' || e.b === 'RK-01') { t.f.blocked.set(e.id, { reason: 't', until: 1e12, since: 0 }); } }
+  t.f.requestMission({ type: 'transport', from: 'RK-01', to: 'RK-02', robot: 'PM-01' }, 'test');
+  await t.run(3);
+  const id = r.order.orderId, since = r.wait.since;
+  await t.run(4);
+  assert.equal(r.order.orderId, id);
+  assert.equal(r.wait.since, since, 'the wait goes on');
+  assert.ok(stateBody(t.f, r).errors.some(e => e.errorType === 'noRouteFound'));
+});
+
+test('no two robots in the same place: 6 busy hours, off-lane and spur waits left out', async () => {
+  const s = make(QUIET, { tf: 4, seed: 'overlap' });
+  s.write('Sim_DemandPct', 200);
+  let worst = Infinity, who = '';
+  await s.run(6 * 3600, { each: () => {
+    const R = s.f.robots.filter(r => !r.offLane);
+    for (let i = 0; i < R.length; i++) { for (let j = i + 1; j < R.length; j++) {
+      const d = Math.hypot(R[i].x - R[j].x, R[i].y - R[j].y);
+      if (d < worst) { worst = d; who = `${R[i].serial} ${R[i].node}>${R[i].seg?.to} pull ${R[i].pull} / ${R[j].serial} ${R[j].node}>${R[j].seg?.to} pull ${R[j].pull}`; }
+    } }
+  } });
+  assert.ok(worst > 0.9, `${worst.toFixed(2)} m: ${who}`);
+});
+
+test('one robot per station: 2 busy hours with requests, cancels and closed aisles', async () => {
+  const s = make({ ...QUIET, aisleBlockMtbfS: 900 }, { tf: 4, seed: 'stations' });
+  s.write('Sim_DemandPct', 220);
+  let shared = '', n = 0;
+  await s.run(2 * 3600, { each: () => {
+    if (++n % 600 === 0) { const r = s.f.robots[(n / 600) % 10]; if (n % 1200) { s.f.cancelOrder(r); } else { s.f.requestMission({ type: 'park', robot: r.serial }, 'test'); } }
+    const at = s.f.robots.filter(r => !r.seg && ST[r.node]).map(r => r.node);
+    if (!shared && new Set(at).size < at.length) { shared = at.sort().join(' '); }
+  } });
+  assert.equal(shared, '');
+});
+
+test('queue: a waiting mission gains priority with time; the limit counts requested missions, not the demand of the fleet', () => {
+  const s = calm({ maxQueue: 2 });
+  const ask = priority => s.f.requestMission({ type: 'transport', from: 'RK-02', to: 'PACK-1', robot: 'PM-01', priority }, 'test');
+  for (const r of s.f.robots) { r.paused = true; }
+  s.f.queue = Array.from({ length: 5 }, (_, i) => ({ id: `WMS-${i}`, type: 'outbound', types: [], priority: 3, created: s.f.now, stops: [{ station: 'PACK-1' }] }));
+  const low = ask(3);
+  assert.ok(low.accepted, low.reason);
+  s.f.queue.find(m => m.id === low.missionId).created -= 2 * 1800 + 1;
+  assert.ok(ask(1).accepted);
+  assert.match(ask(1).reason, /queue is full \(2\)/);
+  s.robot('PM-01').paused = false;
+  s.f.dispatch();
+  assert.equal(s.robot('PM-01').mission.id, low.missionId);
+});
+
+test('aisles: a spur such as N040-PARK-1 closes; an unknown aisle closes nothing', () => {
+  const s = calm();
+  s.f.blockAisle('N040-PARK-1');
+  assert.deepEqual([...s.f.blocked.keys()], ['E-N040-PARK-1']);
+  s.f.blockAisle('M050 > M060');
+  s.f.blockAisle('NOPE-1');
+  assert.deepEqual([...s.f.blocked.keys()], ['E-N040-PARK-1', 'E-M050-M060']);
+  assert.ok(s.events.some(e => e.type === 'aisle' && /No aisle NOPE-1/.test(e.text)));
+});
+
+test('missions: ids go on after a restart; requested ones stay listed when the fleet is busy; a canceled one is reported', async () => {
+  const a = make(QUIET), id0 = a.f.mSeq;
+  a.f.reset();
+  assert.ok(a.f.mSeq >= id0);
+  const s = make(QUIET);
+  s.write('Sim_DemandPct', 220);
+  const res = s.f.requestMission({ type: 'transport', from: 'RK-02', to: 'PACK-1', priority: 1, requestId: 'q' }, 'test');
+  await s.run(2 * 3600);
+  assert.equal(s.f.missions().recent.find(m => m.id === res.missionId)?.phase, 'DONE');
+  const low = s.f.requestMission({ type: 'transport', from: 'RK-02', to: 'PACK-1', priority: 3 }, 'test');
+  assert.ok(s.f.missions().queued.some(m => m.id === low.missionId));
+  assert.ok(s.f.cancelQueued(low.missionId, 'test'));
+  assert.equal(s.f.missions().recent[0].phase, 'CANCELLED');
+  assert.equal(s.f.cancelQueued(low.missionId, 'test'), null);
+});
+
+test('pause: holds a pick in progress', async () => {
+  const s = calm();
+  s.f.requestMission({ type: 'transport', from: 'RK-03', to: 'PACK-1' }, 'test');
+  let r;
+  assert.ok(await s.run(900, { until: () => (r = s.f.robots.find(x => x.handling)) }));
+  r.paused = true;
+  const left = r.handling.left;
+  await s.run(120);
+  assert.equal(r.handling.left, left);
+  r.paused = false;
+  assert.ok(await s.run(120, { until: () => r.loads.length }));
+});

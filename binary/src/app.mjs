@@ -97,24 +97,26 @@ export function preparePlantsDir(runtimeDir, plantsDir) {
 function mcpLaunch(apiPort, hubPort) {
   const dev = /app\.cjs$/.test(process.argv[1] || '');
   const args = [...(dev ? [process.argv[1]] : []), 'mcp', ...(apiPort && apiPort !== 4851 ? ['--api-port', String(apiPort)] : []), ...(hubPort && hubPort !== 4880 ? ['--hub-port', String(hubPort)] : [])];
-  return { command: process.execPath, args };
+  /* the client starts it without this shell's environment: without the home it would write plants the running app never reads */
+  const home = process.env.FUUZ_SIM_HOME;
+  return { command: process.execPath, args, ...(home ? { env: { FUUZ_SIM_HOME: path.resolve(home) } } : {}) };
 }
 
 const EXAMPLE = '"Build me a dairy with two HTST pasteurisers and a CIP skid, and show me a bearing failure."';
 const q = s => (/[\s"]/.test(s) ? JSON.stringify(s) : s);
 
 /* the same setup as `fuuz-sim mcp-config`, for the home page's "Connect an AI assistant" section */
-export function mcpSetup({ command, args }, platform = process.platform) {
+export function mcpSetup({ command, args, env }, platform = process.platform) {
   return {
-    command, args, example: EXAMPLE,
-    claudeCode: 'claude mcp add fuuz-sim -- ' + [command, ...args].map(q).join(' '),
-    desktopJson: JSON.stringify({ mcpServers: { 'fuuz-sim': { command, args } } }, null, 2),
+    command, args, ...(env ? { env } : {}), example: EXAMPLE,
+    claudeCode: 'claude mcp add fuuz-sim ' + Object.entries(env || {}).map(([k, v]) => '--env ' + q(k + '=' + v) + ' ').join('') + '-- ' + [command, ...args].map(q).join(' '),
+    desktopJson: JSON.stringify({ mcpServers: { 'fuuz-sim': { command, args, ...(env ? { env } : {}) } } }, null, 2),
     desktopConfigPath: platform === 'win32' ? '%APPDATA%\\Claude\\claude_desktop_config.json' : platform === 'darwin' ? '~/Library/Application Support/Claude/claude_desktop_config.json' : '~/.config/Claude/claude_desktop_config.json'
   };
 }
 
-function mcpConfigText(apiPort) {
-  const s = mcpSetup(mcpLaunch(apiPort));
+function mcpConfigText(apiPort, hubPort) {
+  const s = mcpSetup(mcpLaunch(apiPort, hubPort));
   const indent = t => t.split('\n').map(l => '  ' + l).join('\n');
   return [
     'Connect an AI assistant to fuuz-sim (it starts "fuuz-sim mcp" itself; keep fuuz-sim running for the live tools).',
@@ -145,7 +147,7 @@ export function hubPage() {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain' };
 
 /* the console: static files, SPA fallback, /api/sim/* handed to the control API in-process */
-export function consoleServer({ uiDir, api, hub = null }) {
+export function consoleServer({ uiDir, api, hub = null, licences = null }) {
   const index = path.join(uiDir, 'index.html');
   return http.createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
@@ -155,6 +157,7 @@ export function consoleServer({ uiDir, api, hub = null }) {
       return;
     }
     if (hub && url.pathname === '/hub/icon.png') { res.writeHead(200, { 'content-type': MIME['.png'], 'cache-control': 'max-age=86400' }); res.end(hub.icon()); return; }
+    if (licences?.[url.pathname]) { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache' }); fs.createReadStream(licences[url.pathname]).pipe(res); return; }
     if (hub && url.pathname.startsWith('/api/hub/')) { hub.api(req, res, url.pathname); return; }
     if (url.pathname === '/api/sim' || url.pathname.startsWith('/api/sim/')) {
       req.url = (url.pathname.slice('/api/sim'.length) || '/') + url.search;
@@ -212,7 +215,7 @@ async function hubUp(port) {
 /* `fuuz-sim open`: the dashboard; fuuz-sim is started first when it is not running */
 async function openDashboard({ home, launch, argv }) {
   const { values: o } = parseArgs({ args: argv, options: { port: { type: 'string' }, page: { type: 'string' } }, strict: true });
-  const port = Number(o.port || 4880);
+  const port = portOption(o, 'port', 4880);
   /* --page sims/coil-line/fuuz: open that page (the home page's routes, #/<page>) */
   const url = 'http://localhost:' + port + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '');
   if (await hubUp(port) === true) { openBrowser(url); console.log('fuuz-sim is running: opened ' + url); return 0; }
@@ -239,7 +242,23 @@ async function openDashboard({ home, launch, argv }) {
   return 1;
 }
 
-export async function main({ home, runtimeDir, argv = [], exe = null }) {
+/* a port option's number, or the default when it is not given */
+function portOption(options, name, dflt) {
+  const v = options[name];
+  if (v === undefined) { return dflt; }
+  if (!/^\d{1,5}$/.test(v) || +v < 1 || +v > 65535) { throw Object.assign(new Error('--' + name + ' must be a port from 1 to 65535: ' + v), { code: 'USAGE' }); }
+  return Number(v);
+}
+
+export async function main(options) {
+  try { return await command(options); } catch (e) {
+    if (e.code !== 'USAGE' && !String(e.code).startsWith('ERR_PARSE_ARGS')) { throw e; }
+    console.error('fuuz-sim: ' + e.message + ' (fuuz-sim --help)');
+    return 2;
+  }
+}
+
+async function command({ home, runtimeDir, argv = [], exe = null }) {
   if (isScript(argv[0])) { await runScript(argv); return undefined; }
   const launch = selfLaunch(exe);
   if (argv[0] === 'open') { return openDashboard({ home, launch, argv: argv.slice(1) }); }
@@ -264,16 +283,17 @@ export async function main({ home, runtimeDir, argv = [], exe = null }) {
 
   if (sub === 'mcp' || sub === 'mcp-config') {
     const { values: m } = parseArgs({ args: argv.slice(1), options: { 'api-port': { type: 'string' }, 'hub-port': { type: 'string' }, help: { type: 'boolean', short: 'h' } }, strict: true });
-    const apiPort = Number(m['api-port'] || 4851);
-    if (sub === 'mcp-config' || m.help) { console.log(mcpConfigText(apiPort)); return 0; }
+    const apiPort = portOption(m, 'api-port', 4851), hubPort = portOption(m, 'hub-port', 4880);
+    if (sub === 'mcp-config' || m.help) { console.log(mcpConfigText(apiPort, hubPort)); return 0; }
+    const hub = 'http://localhost:' + hubPort;
     /* stdout is the protocol from here on */
-    console.log = console.info = (...a) => process.stderr.write(a.join(' ') + '\n');
-    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: { ...fuuzTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }), ...scenarioTools({ hub: 'http://localhost:' + Number(m['hub-port'] || 4880) }) }, extraInstructions: FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
+    console.log = console.info = console.debug = (...a) => process.stderr.write(a.join(' ') + '\n');
+    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: { ...fuuzTools({ hub }), ...scenarioTools({ hub }) }, extraInstructions: FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
     return 0;
   }
   if (sub === 'help') { console.log(cliHelp('fuuz-sim')); return 0; }
   if (sub !== 'serve') {
-    if (!COMMANDS[sub]) { console.error('fuuz-sim: unknown command ' + sub + ' (fuuz-sim --help)'); return 2; }
+    if (!Object.hasOwn(COMMANDS, sub)) { console.error('fuuz-sim: unknown command ' + sub + ' (fuuz-sim --help)'); return 2; }
     return runCli(argv, { roots, writeRoot: plantsDir, prog: 'fuuz-sim', hint });
   }
   return serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv: argv[0] === 'serve' ? argv.slice(1) : argv });
@@ -295,7 +315,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   /* the log: stdout, and the last lines for the home page's Logs */
   const ring = [];
   const log = (...a) => { const line = new Date().toISOString() + ' ' + a.join(' '); console.log(line); ring.push(line); if (ring.length > 500) { ring.shift(); } };
-  const ports = { console: Number(o.port || 4880), api: Number(o['api-port'] || 4851), opcua: Number(o['opcua-port'] || 4850) };
+  const ports = { console: portOption(o, 'port', 4880), api: portOption(o, 'api-port', 4851), opcua: portOption(o, 'opcua-port', 4850), cloud: portOption(o, 'cloud-port', null) };
 
   /* the dashboard's port first: when a Fuuz Kōjō already has it, show that one instead of starting half of a second */
   let ui = null;
@@ -354,7 +374,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   let iconPng = null;
   const settings = hubSettings(home, { log });
   /* the cloud tunnel: its own listener on 127.0.0.1, only while a simulator is exposed (cloud.mjs) */
-  const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: o['cloud-port'] ? Number(o['cloud-port']) : null });
+  const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: ports.cloud });
   const { compose: gatewayCompose, ...gatewayLink } = releasedGateway(GATEWAY_COMPOSE, VERSION);
   const hub = {
     html: hubPage(),
@@ -403,7 +423,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   /* what a crash left: a half-done install, simulators still running */
   await recoverInstalls({ home, log });
   try { manager.adopt(); } catch (e) { log('[fuuz-sim] could not check for simulators still running: ' + e.message); }
-  ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub });
+  ui = consoleServer({ uiDir: path.join(runtimeDir, 'ui'), api, hub, licences: { '/license.txt': path.join(runtimeDir, 'LICENSE.txt'), '/third-party-notices.txt': path.join(runtimeDir, 'THIRD_PARTY_NOTICES.txt') } });
   /* simulators kept exposed (Keep after quit) start again, so their Fuuz connections keep working */
   for (const id of await cloud.init()) {
     manager.start(id).then(r => { if (r?.started !== false) { log('[cloud] started ' + id + ': it is kept exposed to Fuuz cloud'); } }).catch(e => log('[cloud] could not start ' + id + ' (kept exposed): ' + e.message));

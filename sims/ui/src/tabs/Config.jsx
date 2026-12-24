@@ -126,7 +126,7 @@ export default function Config({ state, refresh, notify, onError }) {
 
         {!ent && <Card title="Tags only" hint="Export or import the tag list as CSV or JSON.">
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="caption" color="text.secondary">CSV columns: id, name, description, dataType, arrayLength, unit, min, max, writable, updateMs, group, decimals, generator, alarms, address (JSON cells).</Typography>
+            <Typography variant="caption" color="text.secondary">CSV columns: id, name, description, dataType, arrayLength, maxLength, unit, min, max, writable, updateMs, group, decimals, noise, generator, alarms, address (JSON cells).</Typography>
             <SelectIn label="Import mode" value={mode} onChange={e => setMode(e.target.value)}
               options={[{ value: 'merge', label: 'Merge (add new, replace same id)' }, { value: 'replace', label: 'Replace all tags' }]} />
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>

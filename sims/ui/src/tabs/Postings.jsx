@@ -139,7 +139,8 @@ function PostingEditor({ index, def, state, topicPrefix, onClose, notify }) {
   const save = async () => {
     setSaving(true);
     try {
-      const out = { ...d, everyN: d.everyN === '' ? NaN : Number(d.everyN) };
+      const out = { ...d, everyN: Number(d.everyN) };
+      if (!(out.everyN >= 1)) { throw new Error('Post every N units: enter a number from 1'); }
       const list = state.postings.defined.slice();
       if (index < 0) { list.push(out); } else { list[index] = out; }
       await api('PUT', '/api/postings', list);

@@ -83,7 +83,7 @@ ASCII, one command per line, CR LF. Answers: `<cmd> <status> [<weight, 10 charac
 | 1 | `TAC` | clear the tare: `TAC A` |
 | 1 | `D "text"` / `DW` | text on the display / back to the weight |
 | 1 | `DY` / `DY <target> <unit> <tol+> <unit> <tol-> <unit>` | read or set the target and tolerances; `%` as the tolerance unit = % of target: `DY 20 kg 1 % 1 %` |
-| 2 | `M21` / `M21 <0\|1> <unit>` | units: 0 host (S, SI, T, TA, Z), 1 display (SU, SIU, the continuous output, shared data) |
+| 2 | `M21` / `M21 <0\|1>` / `M21 <0\|1> <code>` | read or set a unit: 0 host (S, SI, T, TA, Z), 1 display (SU, SIU, the continuous output, shared data); unit codes 0 g, 1 kg, 2 t, 7 lb, 8 oz, 26 piece / 28 custom unit: `M21 1 7`; a bad channel or code answers `M21 L` |
 | 2 | `SU` / `SIU` | `S` / `SI` in the display unit: `SU S      22.04 lb` |
 
 ## Continuous output (port 4002)
@@ -125,7 +125,7 @@ One command per line. Answers `00R<seq>~<value>~<unit>~...` and errors `99R<seq>
 | `sp0106` | latch mode 1 / 0 (writable) | `ce0126` | motion band, d (writable) |
 | `sp0107` | latch reset: write 1 | `ce0127` | motion period, s (writable) |
 | `sp0109` / `sp0110` | spill / fine feed (writable) | | |
-| `sp0111` / `sp0112` | tolerance + / - (writable) | | |
+| `sp0111` / `sp0112` | tolerance + / - (writable; in the mode of an `sp0113` in the same write) | | |
 | `sp0113` | tolerance mode 0 weight, 1 % (writable) | | |
 
 Weights are in the display unit. `wt*` and `st*` are read-only.

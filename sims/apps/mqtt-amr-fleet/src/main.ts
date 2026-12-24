@@ -66,6 +66,7 @@ export type MainOverrides = Partial<StartSimOptions> & { brokerUrl?: string; res
 export type MainContext = SimContext & { fleet: FleetRuntime; server: FleetPublisher };
 
 export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
+  let server: FleetPublisher | null = null;
   const ctx = await startSim({
     app: { id: 'mqtt-amr-fleet', title: 'AMR fleet simulator (VDA 5050)', protocol: 'MQTT', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -73,13 +74,15 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
+    /* read when asked: the server starts after the simulator */
+    routes: route => { route('GET', '/api/amr/transactions', () => server?.transactions.view() ?? []); },
     ...overrides
   });
   const fleet = new FleetRuntime(ctx.sim).start();
   const restPort = overrides.restPort ?? decodeEnv(process.env).restPort;
-  const server = await startServer(ctx.sim, fleet, { brokerUrl: overrides.brokerUrl, restPort });
+  const publisher = server = await startServer(ctx.sim, fleet, { brokerUrl: overrides.brokerUrl, restPort });
   const shutdown = ctx.shutdown;
-  return { ...ctx, fleet, server, shutdown: async () => { fleet.stop(); await server.stop(); await shutdown(); } };
+  return { ...ctx, fleet, server: publisher, shutdown: async () => { fleet.stop(); await publisher.stop(); await shutdown(); } };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

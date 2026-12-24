@@ -91,7 +91,9 @@ export class MesApp {
     if (first) { try { restored = mes.restore(decodeSavedJobs(JSON.parse(fs.readFileSync(this.jobsFile, 'utf8')))); } catch { /* no saved jobs */ } }
     if (!restored) { mes.seed(); }
     for (const j of mes.list()) { this._slot(j); }
-    for (const a of sim.alarms.list()) { if (a.active) { this._onAlarm({ op: 'raised', alarm: a }); } }
+    for (const a of sim.alarms.list().filter(x => x.active)) {
+      if (a.id.startsWith('WC_DOWN_')) { sim.clearAlarm(a.id); sim.ackAlarm(a.id); } else { this._onAlarm({ op: 'raised', alarm: a }); }     /* the new engine's work centers all run */
+    }
   }
 
   tick(): void {

@@ -155,3 +155,44 @@ test('faults: latency, protocol error (exception 04), comm loss, power off; sett
   nx.sim.setSettings({ modbus: true });
   assert.equal(await until(() => portOpen(nx.modbus.port)), true);
 });
+
+test('a value the core refuses (NaN in a REAL) → exception 03, nothing of the request is stored', async () => {
+  const c = await nx.mb();
+  const pack = g(nx, 'SP_PackRate'), jaw = g(nx, 'SP_JawTemp');
+  const before = (await c.readHoldingRegisters(100, 4)).data;
+  await assert.rejects(c.writeRegisters(100, [...toF32(77), 0x0000, 0x7FC0]), e => e.modbusCode === 3);
+  assert.deepEqual([g(nx, 'SP_PackRate'), g(nx, 'SP_JawTemp')], [pack, jaw]);
+  assert.deepEqual((await c.readHoldingRegisters(100, 4)).data, before);
+  assert.ok(nx.sim.log.since(0).some(e => /finite|number/i.test(e.summary + JSON.stringify(e.detail ?? ''))), 'the reason is in the log');
+});
+
+test('a setpoint outside its range acts as the nearest limit', () => {
+  const old = g(nx, 'SP_CutLength');
+  nx.sim.write('SP_CutLength', -1e9, 'client');
+  assert.equal(nx.program.sp('SP_CutLength', 160), 80);
+  nx.sim.write('SP_CutLength', 1e9, 'client');
+  assert.equal(nx.program.sp('SP_CutLength', 160), 300);
+  nx.sim.write('SP_CutLength', old, 'client');
+});
+
+test('a major fault stops the program again after a config was loaded during an earlier one', async () => {
+  const x = await start();
+  try {
+    x.sim.raiseAlarm('CTRL_MAJOR'); await sleep(50);
+    assert.equal(x.sim.link().running, false);
+    x.sim.load(structuredClone(x.sim.cfg));
+    assert.equal(x.sim.link().running, true);
+    x.sim.raiseAlarm('CTRL_MAJOR'); await sleep(50);
+    assert.equal(x.sim.link().running, false);
+  } finally { await x.stop(); }
+});
+
+test('a write over a program output is logged only when it would change it', async () => {
+  const c = await nx.mb();
+  const notes = () => nx.sim.log.since(0).filter(e => /write to program output.*FW_State/.test(e.summary)).length;
+  const n = notes(), [state] = (await c.readHoldingRegisters(0, 1)).data;
+  await c.writeRegister(0, state);
+  assert.equal(notes(), n);
+  await c.writeRegister(0, state + 1);
+  assert.equal(notes(), n + 1);
+});

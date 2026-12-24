@@ -103,18 +103,21 @@ export async function locateInfluxdb({ dataDir, env = process.env, log = () => {
 
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
 
-/* stop an influxdb3 a killed historian left behind (its pid file names it and it still runs from our folder) */
-function stopLeftover(pidFile: string, exe: string, log: Log): void {
+/* the pid is an influxdb3, not a program that got the number later; false when that cannot be told */
+function isInfluxdb(pid: number, exe: string): boolean {
+  try {
+    const text = process.platform === 'win32' ? execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' })
+      : process.platform === 'linux' ? fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8')
+      : execFileSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
+    return text.toLowerCase().includes(path.basename(exe).toLowerCase());
+  } catch { return false; }
+}
+
+/* stop an influxdb3 a killed historian left behind (its pid file names it) */
+export function stopLeftover(pidFile: string, exe: string, log: Log): void {
   let pid: number;
   try { pid = Number(fs.readFileSync(pidFile, 'utf8').trim()); } catch { return; }
-  if (!pid || !alive(pid)) { return; }
-  let same = true;
-  if (process.platform === 'win32') {
-    try { same = execFileSync('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { encoding: 'utf8' }).toLowerCase().includes('influxdb3'); } catch { same = false; }
-  } else {
-    try { same = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes(path.basename(exe)); } catch { same = true; }
-  }
-  if (same) { log(`stopping the InfluxDB left from the last run (pid ${pid})`); try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
+  if (pid && alive(pid) && isInfluxdb(pid, exe)) { log(`stopping the InfluxDB left from the last run (pid ${pid})`); try { process.kill(pid, 'SIGKILL'); } catch { /* gone */ } }
 }
 
 /* binDir: where the program is kept (default dataDir; the tests share one between runs) */

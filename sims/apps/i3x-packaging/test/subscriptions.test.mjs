@@ -122,6 +122,20 @@ test('SSE stream: queued updates first, then live; sync refused while open; one 
   await write(600);
 });
 
+test('an SSE client that stops reading is dropped instead of filling memory', async () => {
+  const s = await newSub('slow'), ORDER = app.sim.tag('LineOrder');
+  const id = [...app.ctx.server.space.objects.values()].find(o => o.tagId === ORDER.id || o.tag?.id === ORDER.id).elementId;
+  const body = { clientId: 'slow', subscriptionId: s.subscriptionId };
+  await c.post('/subscriptions/register', { ...body, elementIds: [id] });
+  const st = openStream(app.base() + '/subscriptions/stream', body);
+  (await st.ready).pause();
+  const dropped = () => app.sim.log.entries.some(e => /the client does not read it/.test(e.summary));
+  for (let i = 0; i < 40 && !dropped(); i++) { app.sim.write('LineOrder', String(i % 10).repeat(1 << 20), 'ui'); await sleep(20); }
+  assert.ok(dropped());
+  st.close();
+  app.sim.write('LineOrder', 'x', 'ui');
+});
+
 test('subscriptions expire after the TTL without sync or stream', async () => {
   const s = await newSub();
   app.ctx.server.subs.sweep(Date.now() + 301000);

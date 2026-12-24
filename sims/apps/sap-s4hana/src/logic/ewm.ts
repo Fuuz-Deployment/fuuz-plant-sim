@@ -225,7 +225,7 @@ export function piCreate(S: World, ctx: Ctx, b: Body): WriteResult {
   if (busy) { throw ew('041', 'Storage bin &1 has open warehouse tasks', [bin.StorageBin], 'StorageBin'); }
   const product = b.Product ? alpha(b.Product) : '';
   if (product && !S.products.some(p => p.Product === product)) { throw ew('002', 'Product &1 does not exist', [product], 'Product'); }
-  const book = Object.fromEntries(S.binStock.filter(q => q.StorageBin === bin.StorageBin).map(q => [q.Product, q.Quantity]));
+  const book = Object.fromEntries(S.binStock.filter(q => q.StorageBin === bin.StorageBin && (!product || q.Product === product)).map(q => [q.Product, q.Quantity]));
   const doc = String(S.seq.piDoc++);
   const row = touch<PiItem>({
     PhysicalInventoryDocumentUUID: uuid(), PhysicalInventoryItemNumber: '000001', PhysicalInventoryDocNumber: doc, PhysicalInventoryDocYear: String(new Date(now).getUTCFullYear()),
@@ -259,8 +259,8 @@ export function piCount(S: World, ctx: Ctx, b: Body): WriteResult {
   if (!(qty >= 0)) { throw ew('003', 'Enter a counted quantity (0 or more), or PInvIsZeroCount', [], 'RequestedQuantity'); }
   const unit = S.products.find(p => p.Product === product)?.BaseUnit || 'EA';
   if (b.RequestedQuantityUnit && !empty && b.RequestedQuantityUnit !== unit) { throw ew('004', 'Unit &1 is not defined for product &2', [b.RequestedQuantityUnit, product], 'RequestedQuantityUnit'); }
-  /* a recount of the same product replaces the earlier line */
-  S.piCounts = S.piCounts.filter(c => !(c.PhysicalInventoryDocumentUUID === it.PhysicalInventoryDocumentUUID && c.PhysicalInventoryItemNumber === it.PhysicalInventoryItemNumber && c.Product === (empty ? '' : product)));
+  /* a recount replaces: a product its own line and an empty count, an empty count every line */
+  S.piCounts = S.piCounts.filter(c => !(c.PhysicalInventoryDocumentUUID === it.PhysicalInventoryDocumentUUID && c.PhysicalInventoryItemNumber === it.PhysicalInventoryItemNumber && (empty || !c.Product || c.Product === product)));
   const line = S.piCounts.filter(c => c.PhysicalInventoryDocumentUUID === it.PhysicalInventoryDocumentUUID).reduce((n, c) => Math.max(n, c.LineIndexOfPInvItem), 0) + 1;
   const row = touch<PiCount>({
     PhysicalInventoryDocumentUUID: it.PhysicalInventoryDocumentUUID, PhysicalInventoryItemNumber: it.PhysicalInventoryItemNumber, LineIndexOfPInvItem: line, PInvQuantitySequence: 1,

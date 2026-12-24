@@ -3,7 +3,7 @@
 A 4-inch industrial thermal transfer label printer on raw TCP: it renders every ZPL format it receives, keeps the last 50 labels and shows each one coming out of the printer, and a trainer can put it into paper out, ribbon out or head open.
 
 This is the **ZPL label printer** simulator (`zpl-printer`) of the [Factory Simulation Suite](https://github.com/Fuuz-Deployment/factory-simulation-suite). It runs on
-your own computer in the fuuz-sim app, speaks its native protocol on ports 7126, 9126, and has its page at http://localhost:7126.
+your own computer in the fuuz-sim app, takes ZPL on raw TCP port 9126, and has its page at http://localhost:7126.
 
 ## Install the simulator
 

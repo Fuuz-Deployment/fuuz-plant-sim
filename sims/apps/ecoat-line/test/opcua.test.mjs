@@ -127,6 +127,9 @@ test('writes: SimSpeed sets the device time factor, ScenarioFilmLow reaches the 
     await until(() => sim.cfg.device.timeFactor === 120, 3000);
     assert.equal(sim.cfg.device.timeFactor, 120);
     assert.equal((await read(c.session, N('Sim/SimSpeed'))).value.value, 120);
+    const nan = await c.session.write({ nodeId: N('Sim/SimSpeed'), attributeId: AttributeIds.Value, value: { value: { dataType: DataType.Double, value: NaN } } });
+    assert.equal(nan, StatusCodes.BadTypeMismatch);
+    assert.equal(sim.get('SimSpeed').value, 120);
     /* the UI's Device page sets the time factor: the node follows */
     await api('/api/device', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ timeFactor: 60 }) });
     assert.equal((await read(c.session, N('Sim/SimSpeed'))).value.value, 60);
@@ -169,6 +172,24 @@ test('device faults: protocol errors, then power off closes the endpoint and pow
   assert.ok(await until(() => portOpen(), 10000), 'port open again');
   const c2 = await open();
   try { assert.equal((await read(c2.session, N('Sim/SimSpeed'))).statusCode, StatusCodes.Good); } finally { await c2.close(); }
+});
+
+test('start on a port in use fails', async () => {
+  await assert.rejects(main({ env: { STATE_FILE: path.join(tmp, 'second.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: PORT }), /EADDRINUSE|in use|listen/i);
+});
+
+test('OPC UA port taken while the power is off: tried again until it is free', async () => {
+  const server = ctx.server, port = PORT, squatter = net.createServer();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    assert.ok(await until(() => !server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.since(0).some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => server.running), 'listening again');
+  } finally { squatter.close(); }
 });
 
 test('health, line view, spec route, and reset to the preset', async () => {

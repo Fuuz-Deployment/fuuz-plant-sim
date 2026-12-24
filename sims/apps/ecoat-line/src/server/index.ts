@@ -71,6 +71,7 @@ export class EcoatServer {
   queue: Promise<unknown> = Promise.resolve();
   suspended = false;
   restartTimer: NodeJS.Timeout | undefined = undefined;
+  retryTimer: NodeJS.Timeout | undefined = undefined;
   handlers: Handlers;
 
   constructor(sim: Simulator, { port = 4870, host, resourcePath = '/UA/PlantSim', pkiDir, altHosts = [], advertised = [], version = '0.0.0' }: ServerOptions) {
@@ -110,12 +111,18 @@ export class EcoatServer {
   get endpointUrl(): string | null { return this.server ? this.server.getEndpointUrl() : null; }
   get running(): boolean { return !!this.server; }
 
-  async start(): Promise<unknown> { return this.serial(() => this._start()); }
+  /* the first start: its error is the caller's, so a taken port ends the program; later ones are logged (serial) */
+  start(): Promise<void> {
+    const run = this.queue.then(() => this._start());
+    this.queue = run.catch(() => {});
+    return run;
+  }
   async stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
     this.listen('off');
     await this.stop();
+    clearTimeout(this.retryTimer);
   }
 
   restartSoon(why: string): void {
@@ -124,8 +131,17 @@ export class EcoatServer {
       if (!this.server) { return; }
       this.sim.log.add({ dir: 'info', summary: `OPC UA server restarting (${why})` });
       await this._stop();
-      if (this.sim.link().powered) { await this._start(); }
+      await this._reopen();
     }), 300);
+  }
+
+  /* open the endpoint again after power on or a restart; a port taken meanwhile is tried again until it is free */
+  async _reopen(): Promise<void> {
+    try { await this._start(); } catch (e) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.serial(() => this._reopen()), 2000);
+      throw e;
+    }
   }
 
   async _start(): Promise<void> {
@@ -175,7 +191,7 @@ export class EcoatServer {
     this.tags = tags;
     tags.build();
     this.hookServer(server);
-    await server.start();
+    try { await server.start(); } catch (e) { await server.shutdown(0); throw e; }
     this.server = server;
     this.suspended = false;
     const l = this.sim.link();
@@ -250,7 +266,7 @@ export class EcoatServer {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
-    if (!this.server) { await this._start(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
+    if (!this.server) { await this._reopen(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
     const ep: OPCUAServerEndPoint | undefined = this.server.endpoints[0];
     if (!ep) { return; }
     const wantSuspended = !l.up || !l.accept;
@@ -296,6 +312,6 @@ function describe(name: string, r: RequestLike): string {
 /* entry used by main.ts */
 export async function startServer(sim: Simulator, opts: ServerOptions): Promise<EcoatServer> {
   const s = new EcoatServer(sim, opts);
-  await s.start();
+  try { await s.start(); } catch (e) { await s.close(); throw e; }
   return s;
 }

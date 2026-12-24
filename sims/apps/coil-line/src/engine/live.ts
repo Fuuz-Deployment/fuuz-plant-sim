@@ -31,6 +31,18 @@ import type { Body, ResumeSeqs } from '../schemas.ts';
 import { httpError, messageOf, statusOf } from './types.ts';
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
+/* the tunables a request body gives, clamped to their range; one that is not a number is refused */
+const TUNABLES = [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5]] as const;
+function tunablesOf(body: { timeFactor?: unknown; faultRate?: unknown; noise?: unknown }): { timeFactor?: number; faultRate?: number; noise?: number } {
+  const tun: ReturnType<typeof tunablesOf> = {};
+  for (const [k, min, max] of TUNABLES) {
+    const x = body[k];
+    if (x === undefined || x === null) { continue; }
+    if (x === '' || !Number.isFinite(Number(x))) { throw httpError(400, `${k} must be a number from ${min} to ${max}`); }
+    tun[k] = clamp(Number(x), min, max);
+  }
+  return tun;
+}
 
 /* the sim clock: the core's device.timeFactor / device.run (bridge.ts), or ownClock() */
 export interface Clock { timeFactor(): number; setTimeFactor(x: number): void; paused(): boolean; setPaused(b: boolean): void }
@@ -174,14 +186,14 @@ export class LiveSim {
     const size = (body.size || 'M') as string;
     const seed = body.seed ?? Math.floor(Math.random() * 1e9);
     const loaded = loadPlant(this.root, String(body.type), size);
-    if (body.faultRate !== undefined) { this.tun.faultRate = clamp(Number(body.faultRate), 0, 5); }
-    if (body.noise !== undefined) { this.tun.noise = clamp(Number(body.noise), 0, 5); }
+    const { faultRate = this.tun.faultRate, noise = this.tun.noise } = tunablesOf({ faultRate: body.faultRate, noise: body.noise });
     const modes: Record<string, string> = {};
     for (const [code, mode] of Object.entries((body.modes || {}) as Record<string, unknown>)) {
       if (!loaded.plant.machines.some(m => m.code === code)) { throw httpError(400, 'modes: unknown machine ' + code); }
       if (mode !== 'autonomous' && mode !== 'mesDriven') { throw httpError(400, 'modes.' + code + ': must be autonomous or mesDriven'); }
       modes[code] = mode;
     }
+    this.tun = { faultRate, noise };   /* once the whole body is checked */
     const startMs = resumeAt ?? Date.now();
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.ts) */
     const engine = new Engine(loaded.plant, {
@@ -231,10 +243,10 @@ export class LiveSim {
   /* ── tunables ── */
   params() { return { timeFactor: this.timeFactor, paused: this.paused, faultRate: this.tun.faultRate, noise: this.tun.noise }; }
   setParams(p: Body<'params'> = {}) {
-    if (p.timeFactor !== undefined) { this.clock.setTimeFactor(clamp(Number(p.timeFactor) || 0.1, 0.1, 600)); }
+    const { timeFactor, ...tun } = tunablesOf(p);
+    if (timeFactor !== undefined) { this.clock.setTimeFactor(timeFactor); }
     if (p.paused !== undefined) { this.clock.setPaused(!!p.paused); }
-    if (p.faultRate !== undefined) { this.tun.faultRate = clamp(Number(p.faultRate) || 0, 0, 5); }
-    if (p.noise !== undefined) { this.tun.noise = clamp(Number(p.noise) || 0, 0, 5); }
+    Object.assign(this.tun, tun);
     if (this.engine) { this.engine.tun.faultRate = this.tun.faultRate; this.engine.tun.noise = this.tun.noise; }
     this.persist();
     return this.params();

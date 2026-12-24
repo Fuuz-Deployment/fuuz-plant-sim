@@ -5,9 +5,24 @@ description: Build or change a plant type for the plant-sim engine from a plain 
 
 # Authoring a plant type
 
-The CLI is `node cli/bin/plant-sim.mjs` (call it `plant-sim` below). Always pass `--json` and
-read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 sim unreachable,
-4 sim error, 5 file error). Details: `cli/README.md`. Field meanings: `contracts/profile.md`.
+The steps below use the `plant-sim` commands. Run them the way you have them:
+
+- **MCP tools** (the fuuz-sim or plant-sim server): each command is a tool, named in the table. Use the tools.
+- **The fuuz-sim app**: type `fuuz-sim` for `plant-sim`.
+- **A checkout of the repository**: `node cli/bin/plant-sim.mjs`.
+
+| Command | MCP tool |
+|---|---|
+| `ref`, `archetypes`, `archetype` | `authoring_reference`, `list_archetypes`, `get_archetype` |
+| `new plant`, `new archetype` | `create_plant`, `create_archetype` |
+| `profile`, `save plant`, `save archetype` | `get_plant`, `save_plant`, `save_archetype` |
+| `lint` (it also validates) | `validate_plant` |
+| `preview`, `start`, `status` | `preview_plant`, `start_plant`, `sim_status` |
+| `inject`, `machine`, `sensor-fault` | `inject_failure`, `get_machine`, `sensor_fault` |
+
+On the command line always pass `--json` and read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid,
+2 usage, 3 sim unreachable, 4 sim error, 5 file error). `ref` names the file with the meaning of every field
+(`data.files.semantics`) and a complete example (`data.files.example`).
 
 ## Workflow
 1. **Learn the vocabulary**: `plant-sim ref --json`. It lists levels, behaviours and their fields,
@@ -17,8 +32,8 @@ read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 s
    when nothing fits, and start from the closest one: `plant-sim new archetype <id> --from <closest>`.
 3. **Start the plant**: `plant-sim new plant <id> --name "..."`. That gives a valid utilities
    starter (compressor and chiller). Use `--from <shipped plant>` to start from a similar plant instead.
-4. **Edit** `profiles/<id>/profile.json` (or `plant-sim profile <id> --json`, change it, and
-   `plant-sim save plant <file> --json`). Build the tree as Area → ProductionLine/ProcessCell →
+4. **Edit** the profile: get it with `plant-sim profile <id> --json`, change `data.profile`, and save it with
+   `plant-sim save plant <file> --json`. (`new` also says which file it made, to edit in place.) Build the tree as Area → ProductionLine/ProcessCell →
    (WorkCell) → WorkUnit machine → EquipmentModule modules. Set the `process` to match how the
    machine makes product:
    - `continuousStrip`: coil lines
@@ -34,7 +49,7 @@ read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 s
    `plant-sim lint --profile <id> --json` and act on the warnings, or say why one does not apply.
 6. **Check the shape**: `plant-sim preview <id> --size S --json`, then the same for M. Check the
    machine count, the failure modes per machine and the tag counts.
-7. **Run it** (needs a sim on :4851, or `--api`):
+7. **Run it** (needs the app or the engine running, on :4851 or `--api`):
    1. `plant-sim start <id> --size S --time-factor 60 --json`
    2. `plant-sim status --json`
    3. For each failure mode you care about: `plant-sim inject <machine> <mode> --start-p 0.8 --json`,
@@ -45,13 +60,14 @@ read `ok`, `data`, `error.code` and the exit code (0 ok, 1 invalid, 2 usage, 3 s
    was only validated has not been shown to behave.
 
 ## Rules
-- Contracts are law (README.md § Build rules). If the schema cannot express what the plant needs,
-  stop and propose the contract change; do not work around it.
-- Expressions use only `contracts/lib/expr.mjs`: no JS, no `eval`. `rand()` and `gauss()` are seeded,
+- Shipped plants and archetypes are read-only: copy one under a new id.
+- The schemas are the contract. If the schema cannot express what the plant needs,
+  stop and say what is missing; do not work around it.
+- Expressions use only the names and functions `ref` lists: no JavaScript. `rand()` and `gauss()` are seeded,
   so the same seed gives the same plant.
 - Effects on `follow`/`thermal` signals use `applyTo: "target"`, so they rise with the signal's
   own lag. Write effects as `running * m` when they should only show while the machine runs.
 - Every machine should have at least one failure mode, or the analytics have nothing to find.
-- MES Equipment codes come from `hierarchy/bindings/<id>.json` against the mesIsa95 snapshot. A new
-  plant is UNBOUND until someone writes that binding. Never write to a Fuuz tenant from this
+- MES Equipment codes come from `hierarchy/bindings/<id>.json` in the repository. A new
+  plant is UNBOUND without one, which is fine to run. Never write to a Fuuz tenant from this
   workflow.

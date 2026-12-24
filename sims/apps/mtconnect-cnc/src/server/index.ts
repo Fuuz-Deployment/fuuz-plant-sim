@@ -18,7 +18,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import path from 'node:path';
 import os from 'node:os';
-import type { ClientHandle, Link, Settings, SettingsEvent, Simulator } from '@fuuz-sims/sdk';
+import type { ClientHandle, Settings, SettingsEvent, Simulator } from '@fuuz-sims/sdk';
 import { Feed } from '../mtc/feed.ts';
 import { NodeAgent } from '../mtc/node-agent.ts';
 import type { AgentHooks } from '../mtc/node-agent.ts';
@@ -137,7 +137,7 @@ export async function startServer(sim: Simulator, opts: ServerOptions = {}): Pro
       conns.set(sock, c);
       sock.on('close', () => { conns.delete(sock); c.close(); });
     });
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const unlisten = () => new Promise<void>(res => {
@@ -150,25 +150,45 @@ export async function startServer(sim: Simulator, opts: ServerOptions = {}): Pro
 
   /* power: port closed while off; the agent restarts on power on (new instanceId) */
   let powering: Promise<void> = Promise.resolve();
-  const onLink = (l: Link) => {
-    powering = powering.then(async () => {
-      if (!l.powered && server) {
-        await unlisten();
-        if (cpp) { await cpp.stop(); }
-        log('info', 'power off: agent port closed');
-      } else if (l.powered && !server) {
-        if (cpp) { await cpp.start(); } else { node!.reset('power on'); }
-        await listen();
-        log('info', `power on: agent listening on ${port}`);
-      }
-    }).catch((e: Error) => log('error', 'power change failed: ' + e.message));
+  let started = sim.link().powered;
+  /* a port taken while the power was off is tried again until it is free */
+  let retry: NodeJS.Timeout | undefined;
+  const tryAgain = (e: unknown) => {
+    log('error', `cannot listen on ${port}: ${(e as Error).message}; trying again`);
+    clearTimeout(retry);
+    retry = setTimeout(onPower, 2000);
   };
-  sim.on('link', onLink);
+  const onPower = () => {
+    clearTimeout(retry);
+    powering = powering.then(async () => {
+      if (!sim.link().powered) {
+        if (cpp && started) { await cpp.stop(); }
+        started = false;
+        if (server) { await unlisten(); log('info', 'power off: agent port closed'); }
+        return;
+      }
+      if (!started) { if (cpp) { await cpp.start(); } else { node!.reset('power on'); } started = true; }
+      if (!server) { await listen(); log('info', `power on: agent listening on ${port}`); }
+    }).catch(tryAgain);
+  };
+  sim.on('link', onPower);
 
   /* a settings change of the port (when no PROTOCOL_PORT override) moves the listener */
   const onSettings = (e: SettingsEvent) => {
     const np = Number(e.settings['port'] || 5000);
-    if (envPort === undefined && np !== port && server) { powering = powering.then(async () => { await unlisten(); port = np; await listen(); log('info', 'agent port moved to ' + port); }); }
+    if (envPort === undefined && np !== port) {
+      powering = powering.then(async () => {
+        if (!server) { port = np; return; }   /* used at power on, or by the next try */
+        const old = port;
+        await unlisten();
+        port = np;
+        try { await listen(); log('info', 'agent port moved to ' + port); } catch (e) {
+          log('error', `cannot listen on port ${np} (${(e as Error).message}); staying on ${old}`);
+          port = old;
+          await listen();
+        }
+      }).catch(tryAgain);
+    }
   };
   sim.on('settings', onSettings);
 
@@ -184,7 +204,8 @@ export async function startServer(sim: Simulator, opts: ServerOptions = {}): Pro
     backend, feed, machine, node, cpp, shdr,
     whenSettled: () => powering,
     close: async () => {
-      sim.off('link', onLink); sim.off('settings', onSettings);
+      sim.off('link', onPower); sim.off('settings', onSettings);
+      clearTimeout(retry); await powering; clearTimeout(retry);
       await unlisten();
       machine.close();
       node?.close();

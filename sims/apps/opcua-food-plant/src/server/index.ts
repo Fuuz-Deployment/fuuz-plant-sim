@@ -71,6 +71,7 @@ export class FoodPlantServer {
   queue: Promise<unknown> = Promise.resolve();
   suspended = false;
   restartTimer: NodeJS.Timeout | undefined = undefined;
+  retryTimer: NodeJS.Timeout | undefined = undefined;
   handlers: Record<string, (e: never) => void>;
 
   constructor(sim: Simulator, runtime: PackMLRuntime, { port = 4840, host, resourcePath = '/UA/FoodPlant', pkiDir, altHosts = [], advertised = [], version = '0.0.0' }: ServerOptions) {
@@ -103,12 +104,18 @@ export class FoodPlantServer {
   get endpointUrl(): string | null { return this.server ? this.server.getEndpointUrl() : null; }
   get running(): boolean { return !!this.server; }
 
-  async start(): Promise<unknown> { return this.serial(() => this._start()); }
+  /* the first start: the caller gets the error (a port already in use must stop the program, not run it without an endpoint) */
+  async start(): Promise<void> {
+    const started = this.queue.then(() => this._start());
+    this.queue = started.catch(() => {});
+    await started;
+  }
   async stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
     for (const [ev, fn] of Object.entries(this.handlers)) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
     await this.stop();
+    clearTimeout(this.retryTimer);
   }
 
   restartSoon(why: string): void {
@@ -117,8 +124,17 @@ export class FoodPlantServer {
       if (!this.server) { return; }
       this.sim.log.add({ dir: 'info', summary: `OPC UA server restarting (${why})` });
       await this._stop();
-      if (this.sim.link().powered) { await this._start(); }
+      await this._reopen();
     }), 300);
+  }
+
+  /* open the endpoint again after power on or a restart; a port taken meanwhile is tried again until it is free */
+  async _reopen(): Promise<void> {
+    try { await this._start(); } catch (e) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.serial(() => this._reopen()), 2000);
+      throw e;
+    }
   }
 
   async _start(): Promise<void> {
@@ -171,8 +187,8 @@ export class FoodPlantServer {
     this.packml = new PackMLNodes(this.sim, this.rt, as);
     this.packml.build();
     this.hookServer(server);
-    await server.start();
     this.server = server;
+    try { await server.start(); } catch (e) { await this._stop(); throw e; }
     this.suspended = false;
     const l = this.sim.link();
     if (!l.up || !l.accept) { await this.applyLink(l); }
@@ -248,7 +264,7 @@ export class FoodPlantServer {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
-    if (!this.server) { await this._start(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
+    if (!this.server) { await this._reopen(); this.sim.log.add({ dir: 'info', summary: 'Power on: OPC UA endpoint open' }); return; }
     const ep: OPCUAServerEndPoint | undefined = this.server.endpoints[0];
     if (!ep) { return; }
     const wantSuspended = !l.up || !l.accept;

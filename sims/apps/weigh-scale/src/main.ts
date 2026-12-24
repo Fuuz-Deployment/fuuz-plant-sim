@@ -98,7 +98,6 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   const { sim } = ctx;
   const settings = (): ScaleSettings => normalizeSettings((sim.cfg.settings || {}) as Record<string, unknown>, D);
   const apply = (patch: Partial<ScaleSettings>) => { sim.setSettings(patch); };
-  const t0 = Date.now();
   const scale = createScale({ settings, ...(overrides.rng ? { rng: overrides.rng } : {}) });
   scale.step(0);
 
@@ -112,7 +111,14 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     if (state !== lastState && sim.model.states().includes(state)) { lastState = state; try { sim.setState(state, false); } catch { /* not in the model */ } }
   };
   scale.on(e => { if (sim.log.on && e.type !== 'load') { sim.log.add({ dir: e.type === 'produce' ? 'out' : 'info', summary: `${e.type}: ${e.text}` }); } });
-  const ticker = setInterval(() => { scale.step(Date.now() - t0); }, STEP_MS);
+  /* the scale's own time: it stands still while the device is stopped and runs at the device's time factor */
+  let last = Date.now(), clock = 0;
+  const ticker = setInterval(() => {
+    const now = Date.now();
+    if (sim.isRunning()) { clock += (now - last) * (Number(sim.cfg.device.timeFactor) || 1); }
+    last = now;
+    scale.step(clock);
+  }, STEP_MS);
   const mirrorer = setInterval(mirror, 200);
 
   const ident = () => {

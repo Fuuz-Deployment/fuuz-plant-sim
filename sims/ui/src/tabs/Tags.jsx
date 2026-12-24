@@ -7,6 +7,7 @@ import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import { api } from '../lib/live.js';
+import { tagPatch } from '../lib/format.js';
 import { DenseTable } from '../kit/tables/DenseTable';
 import { Btn, ConfirmDialog, Errors, FormGrid, JsonArea, Modal, MONO, PageHead, Pill, SectionTitle, SelectIn, Sparkline, TextIn, Toggle, Wide, fmtTime, fmtValue, parseLoose, useAction, useTick } from '../components.jsx';
 
@@ -123,7 +124,7 @@ function TagEditor({ meta, groups, tags, mode, tag: initial, onClose, notify }) 
       if (rateMode !== 'custom') { delete body.updateMs; }
       if (rateMode !== 'group') { delete body.group; }
       if (body.range && body.range.min === undefined && body.range.max === undefined) { delete body.range; }
-      if (mode === 'add') { await api('POST', '/api/tags', body); notify('Added ' + body.id); } else { await api('PUT', '/api/tags/' + initial.id, body); notify('Saved ' + body.id); }
+      if (mode === 'add') { await api('POST', '/api/tags', body); notify('Added ' + body.id); } else { await api('PUT', '/api/tags/' + initial.id, tagPatch(strip(initial), body)); notify('Saved ' + body.id); }
       onClose();
     } catch (e) { setErr(e); }
   };
@@ -167,7 +168,7 @@ function TagEditor({ meta, groups, tags, mode, tag: initial, onClose, notify }) 
       <SectionTitle>Value generator</SectionTitle>
       <FormGrid>
         <SelectIn label="Type" value={gen.type} onChange={e => set({ generator: { type: e.target.value } })} options={Object.entries(meta.generatorTypes).map(([k, v]) => ({ value: k, label: v.label }))} />
-        {gt.fields.map(f => <GenField key={f} name={f} gen={gen} setGen={setGen} tags={tags} />)}
+        {gt.fields.map(f => <GenField key={gen.type + '.' + f} name={f} gen={gen} setGen={setGen} tags={tags} />)}
       </FormGrid>
       <Typography variant="caption" color="text.secondary">
         Expressions see <Box component="span" sx={MONO}>t</Box> (simulated s), <Box component="span" sx={MONO}>dt</Box>, <Box component="span" sx={MONO}>state</Box>, and every tag id, e.g. <Box component="span" sx={MONO}>state == 'Running' ? SpeedSP : 0</Box>. Functions: min, max, abs, sqrt, exp, log, pow, sin, cos, floor, ceil, round, clamp, lerp, step, rand, gauss.
@@ -184,10 +185,10 @@ function TagEditor({ meta, groups, tags, mode, tag: initial, onClose, notify }) 
                 return (
                   <TableRow key={i}>
                     <TableCell sx={{ minWidth: 110 }}><SelectIn ariaLabel={`Limit alarm ${i + 1} type`} value={a.type} onChange={e => up({ type: e.target.value })} options={meta.limitTypes} /></TableCell>
-                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} limit`} width={100} type="number" inputProps={{ step: 'any' }} value={a.limit ?? ''} onChange={e => up({ limit: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} deadband`} width={100} type="number" inputProps={{ step: 'any' }} value={a.deadband ?? ''} onChange={e => up({ deadband: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} delay, s`} width={90} type="number" inputProps={{ step: 'any' }} value={a.delayS ?? ''} onChange={e => up({ delayS: +e.target.value })} /></TableCell>
-                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} severity`} width={90} type="number" inputProps={{ min: 1, max: 1000 }} value={a.severity ?? ''} onChange={e => up({ severity: +e.target.value })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} limit`} width={100} type="number" inputProps={{ step: 'any' }} value={a.limit ?? ''} onChange={e => up({ limit: num(e.target.value) })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} deadband`} width={100} type="number" inputProps={{ step: 'any' }} value={a.deadband ?? ''} onChange={e => up({ deadband: num(e.target.value) })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} delay, s`} width={90} type="number" inputProps={{ step: 'any' }} value={a.delayS ?? ''} onChange={e => up({ delayS: num(e.target.value) })} /></TableCell>
+                    <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} severity`} width={90} type="number" inputProps={{ min: 1, max: 1000 }} value={a.severity ?? ''} onChange={e => up({ severity: num(e.target.value) })} /></TableCell>
                     <TableCell><TextIn ariaLabel={`Limit alarm ${i + 1} code`} width={110} mono value={a.code ?? ''} onChange={e => up({ code: e.target.value || undefined })} /></TableCell>
                     <TableCell sx={{ minWidth: 180 }}><TextIn ariaLabel={`Limit alarm ${i + 1} text`} value={a.text ?? ''} onChange={e => up({ text: e.target.value || undefined })} /></TableCell>
                     <TableCell><Btn small kind="text" color="error" onClick={() => set({ alarms: t.alarms.filter((_, j) => j !== i) })}>Remove</Btn></TableCell>
@@ -226,14 +227,16 @@ function ValuesField({ gen, setGen }) {
 
 function GenField({ name, gen, setGen, tags }) {
   const v = gen[name];
+  /* kept as typed: "1." or "[1," is not a value yet */
+  const [text, setText] = useState(() => (v === undefined ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)));
   if (name === 'tag') {
     return <SelectIn blank label="Follows tag" value={v || ''} onChange={e => setGen({ tag: e.target.value })} options={tags.map(t => t.id)} />;
   }
   if (name === 'values') { return <ValuesField gen={gen} setGen={setGen} />; }
   const isText = name === 'expr' || name === 'when';
   const field = (
-    <TextIn mono={isText} label={name} hint={GEN_HINTS[name]} value={v === undefined ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v))}
-      onChange={e => setGen({ [name]: isText ? e.target.value : parseLoose(e.target.value) })} />
+    <TextIn mono={isText} label={name} hint={GEN_HINTS[name]} value={text}
+      onChange={e => { setText(e.target.value); setGen({ [name]: isText ? e.target.value : parseLoose(e.target.value) }); }} />
   );
   return name === 'expr' ? <Wide>{field}</Wide> : field;
 }

@@ -360,6 +360,7 @@ export class PlantOpcua {
               set: variant => this._write(key, 'mailbox', variant, v => {
                 if (!ref.engine.requestTag.has(b.path)) { return { reason: 'unknown', message: 'no command mailbox at ' + b.path + ' in the active plant' }; }
                 const r = ref.engine.writeRequestByPath(b.path, v);
+                if (r.ignored) { this.log('[opcua] ' + b.path + ': ignored, ' + r.message); }
                 return r.error ? { reason: 'invalid-argument', message: r.error } : null;
               })
             }

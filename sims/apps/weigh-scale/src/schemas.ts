@@ -16,6 +16,7 @@ import * as Schema from 'effect/Schema';
 import * as SchemaIssue from 'effect/SchemaIssue';
 import { UNITS } from './units.ts';
 import type { Unit } from './units.ts';
+import { SETTINGS_DEFAULTS } from './scale.ts';
 import type { FillOptions, ScaleSettings } from './scale.ts';
 
 export type Decoded<A> = { ok: true; value: A } | { ok: false; error: string };
@@ -107,11 +108,10 @@ const decodeSettingsResult = Schema.decodeUnknownResult(SettingsChecks, { errors
 export function settingsErrors(s: unknown): string[] {
   const errs = messages(decodeSettingsResult(s ?? {}));
   if (errs.length) { return errs; }
-  const v = (s ?? {}) as Partial<Record<keyof ScaleSettings, unknown>>;
-  const n = (k: keyof ScaleSettings) => (v[k] === undefined || v[k] === null ? undefined : Number(v[k]));
-  const cap = n('capacityKg'), inc = n('incrementKg'), target = n('targetKg');
-  if (cap !== undefined && inc !== undefined && cap / inc > 1000000) { errs.push('capacityKg / incrementKg must be at most 1000000 divisions'); }
-  if (cap !== undefined && target !== undefined && target > cap) { errs.push('targetKg must be within the capacity'); }
+  /* over the defaults, as the scale reads them */
+  const v = normalizeSettings((s ?? {}) as Record<string, unknown>, SETTINGS_DEFAULTS);
+  if (v.capacityKg / v.incrementKg > 1000000) { errs.push('capacityKg / incrementKg must be at most 1000000 divisions'); }
+  if (v.targetKg > v.capacityKg) { errs.push('targetKg must be within the capacity'); }
   return errs;
 }
 

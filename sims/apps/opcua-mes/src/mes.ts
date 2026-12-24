@@ -161,7 +161,8 @@ export class Mes {
    */
   _validate(jo: JobOrderInput | null): number {
     if (!jo || typeof jo.jobOrderID !== 'string' || !jo.jobOrderID.trim()) { return RS.INVALID_REQUEST; }
-    if (jo.quantity !== undefined && !(num(jo.quantity, NaN) > 0)) { return RS.INVALID_REQUEST; }
+    if (jo.quantity !== undefined && !(Math.round(num(jo.quantity, NaN)) >= 1)) { return RS.INVALID_REQUEST; }
+    for (const t of [jo.startTime, jo.endTime]) { if (t && Number.isNaN(+new Date(t))) { return RS.INVALID_REQUEST; } }
     if (jo.workCenter && !this.wc.has(jo.workCenter)) { return RS.UNKNOWN_EQUIPMENT_OR_MATERIAL; }
     if (jo.item && !this.cfg.items.some(i => i.id === jo.item)) { return RS.UNKNOWN_EQUIPMENT_OR_MATERIAL; }
     return 0;
@@ -239,7 +240,10 @@ export class Mes {
     if (jo.quantity !== undefined) { job.qtyPlanned = Math.round(num(jo.quantity, job.qtyPlanned)); }
     if (jo.priority !== undefined) { job.priority = Math.round(num(jo.priority, job.priority)); }
     if (jo.workCenter) { job.workCenter = jo.workCenter; }
-    if (jo.item) { job.item = jo.item; }
+    const it = jo.item && jo.item !== job.item ? this.cfg.items.find(i => i.id === jo.item) : undefined;
+    if (it) { job.item = it.id; job.workMasterID = it.workMaster || ('WM-' + it.id); job.uom = it.uom || 'ea'; }
+    if (jo.workMasterID) { job.workMasterID = jo.workMasterID; }
+    if (jo.uom) { job.uom = jo.uom; }
     if (jo.startTime) { job.scheduledStart = new Date(jo.startTime); }
     if (jo.endTime) { job.scheduledEnd = new Date(jo.endTime); }
     if (Array.isArray(jo.parameters)) { job.parameters = jo.parameters as JobParam[]; }
@@ -295,7 +299,7 @@ export class Mes {
 
   _release(job: Job): void {
     const w = this.wc.get(job.workCenter);
-    if (w && w.jobId === job.id) { w.jobId = null; w.state = 'Idle'; }
+    if (w && w.jobId === job.id) { w.jobId = null; if (w.state !== 'Down') { w.state = 'Idle'; } }     /* a broken machine stays Down until it is repaired */
   }
 
   _end(job: Job, why: string): void {
@@ -401,11 +405,15 @@ export class Mes {
     if (this.settings()['autoSchedule'] !== false) { this._housekeep(false); this._schedule(); }
   }
 
-  /* Keep room: clear the oldest Closed / Aborted jobs (as an MES archive job would). */
+  /* Keep room for the rolling schedule (it stops at limit - 1): clear finished jobs, the oldest first (as an MES
+     archive job would). A client's go last, after the schedule's own that are completed but not closed yet. */
   _housekeep(force: boolean): void {
     const limit = this.maxJobs();
-    const finished = this.list().filter(j => (j.state === 'Ended' && j.sub === 'Closed') || j.state === 'Aborted').sort((a, b) => a.seq - b.seq);
-    const keep = force ? limit - 1 : Math.floor(limit * 0.75);
+    const closed = (j: Job) => j.state === 'Aborted' || (j.state === 'Ended' && j.sub === 'Closed');
+    const rank = (j: Job) => j.source !== 'mes' ? 2 : closed(j) ? 0 : 1;
+    const finished = this.list().filter(j => closed(j) || (j.source === 'mes' && j.state === 'Ended'))
+      .sort((a, b) => rank(a) - rank(b) || a.seq - b.seq);
+    const keep = force ? limit - 1 : limit - 2;
     while (this.jobs.size > keep) {
       const j = finished.shift();
       if (!j) { break; }

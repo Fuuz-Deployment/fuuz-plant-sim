@@ -19,7 +19,7 @@ http://localhost:7053.
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as `sims-gateway`.
 2. Install its Fuuz package, **Plant Sim AMR Fleet** (the `.fuuz` in this folder), into the same tenant: copy its
    install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz Packages › Manual
-   Installation › Install From URL**. It adds 2 devices, 5 device subscriptions, 4 data flows and 1 screen.
+   Installation › Install From URL**. It adds 2 devices, 6 device subscriptions, 6 data flows and 1 screen.
 3. Give yourself the **Plant Simulators** role, then open **AMR Fleet Dashboard**. The simulator's own page walks through
    the same steps under **Connect to Fuuz**.
 

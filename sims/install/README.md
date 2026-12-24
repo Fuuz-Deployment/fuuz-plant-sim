@@ -9,7 +9,7 @@ bundles and its Fuuz package.
 
 | Release file | |
 |---|---|
-| `sim-<id>-<version>.tar.gz` | one simulator, ready to run (`build-sims.mjs`, below): one folder `<id>/` with `install/sim.json`, `install/release.json`, `package.json` (`start` = `node dist/….js`), `dist/` (compiled JavaScript), its runtime files (presets, data, …) and its production `node_modules`. One archive for every OS (native code only as prebuilds for every OS, below). `<version>` is the app's `package.json` version |
+| `sim-<id>-<version>.tar.gz` | one simulator, ready to run (`build-sims.mjs`, below): one folder `<id>/` with `install/sim.json`, `install/release.json`, `package.json` (`start` = `node dist/….js`), `dist/` (compiled JavaScript), its runtime files (presets, data, …), the `LICENSE` and its production `node_modules` (each with its own licence file; the config UI is a bundle, so its package has `THIRD_PARTY_NOTICES.txt`). One archive for every OS (native code only as prebuilds for every OS, below). `<version>` is the app's `package.json` version |
 | `sims.json` | the listing the app installs from: every simulator's id, title, version, ports, env, Fuuz package, start file, archive, URL, size and SHA-256 |
 | `sims.json.sig` | the signature over `sims.json` (`sign-listing.mjs`, below): the app installs nothing from Fuuz's release without it |
 | `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kōjō), from `../../binary` (`binary/build.mjs`) |
@@ -149,7 +149,7 @@ is cut.
 | `bundles.json` | the bundles the fuuz-sim setup wizard offers (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
 | `fuuz-packages.mjs` | where each simulator's Fuuz package lives: `apps/<id>/<name>@<version>.fuuz`, the version its `sim.json` names (`fuuz.package`, `fuuz.packageVersion`), the only copy. `build.mjs`, `build-sims.mjs` and `tools/sims-e2e.mjs` read it from there |
 | `check-shared-flows.mjs` | `npm run check:shared-flows`: every package carries the same version and content of the shared flows (`simsDeviceDashboard`, `simsNativeSeed`, `simsIngestHealth`), each app has exactly one `.fuuz`, at its `sim.json` version, and no `.fuuz` lives outside `apps/<id>/` |
-| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); the release workflow commits both to the public repo before it creates the release. Also `listing.json` + `images/` (the suite's whole listing page). The suite is the only listing: the simulators and Fuuz packages have none of their own |
+| `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); both go live in the public repo when the release is published (Releasing, below). Also `listing.json` + `images/` (the suite's whole listing page). The suite is the only listing: the simulators and Fuuz packages have none of their own |
 
 ## Adding a simulator
 
@@ -174,10 +174,17 @@ console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<v
 It then runs `build.mjs` with the gateway compose pinned to that version, adds the simulators and the executables,
 checks every archive against `sims.json`, writes `SHA256SUMS` over everything and creates release `v<version>` in the
 public repo with the files, as a draft. Its macOS apps have not been started yet: the run's summary has the commands to
-check them on a Mac (`binary/test/mac-check.sh`) and then publish the release. It also commits the public repo's README, manifest and listing. `binary/` must be in the released commit.
+check them on a Mac (`binary/test/mac-check.sh`) and then publish the release. `binary/` must be in the released commit.
+
+The public repo's front page (README, marketplace manifest, listing) changes only once the release can be downloaded.
+The workflow commits it to a branch, `release-v<version>`, and makes the draft from that commit, so the tag that publishing
+creates has the new manifest. The last command in the run's summary, run after publishing, moves the public repo's default
+branch to that commit. It is refused if the default branch got other commits in the meantime: merge the tag there by hand
+then. A pre-release, or a fix for an older line, leaves the front page alone.
 
 Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
-and refuses a version that is already published (a manual run with **replace** overwrites one on purpose). A version
+and refuses a version that is already published: its files are never replaced. While a version is still a draft, running
+it again replaces the draft's files. A version
 `x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, and `latest` stays on the last full
 release.
 

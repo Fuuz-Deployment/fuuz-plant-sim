@@ -30,10 +30,10 @@ at 9ffc352 (2026-11-12), read 2026-11-29.
 All of the 1.0 surface: `GET /info`, `GET /namespaces`, `GET /objecttypes` (+`namespaceUri`), `POST /objecttypes/query`,
 `GET /relationshiptypes` (+`namespaceUri`), `POST /relationshiptypes/query`, `GET /objects` (`typeElementId`,
 `includeMetadata`, `root`), `POST /objects/list`, `POST /objects/related` (`relationshipType`), `POST /objects/value`
-(`maxDepth`), `PUT /objects/value`, `POST /objects/history`, `PUT /objects/history` (501), and the seven
-subscription POSTs. `/info.capabilities` = `query.history: true`, `update.current: true`, `update.history: false`,
+(`maxDepth`), `PUT /objects/value`, `POST /objects/history`, `PUT /objects/history`, and the seven
+subscription POSTs. `/info.capabilities` = `query.history: true`, `update.current: true`, `update.history: true`,
 `subscribe.stream: true` (false when `settings.stream = refuse`, and `/subscriptions/stream` then answers 501).
-`update.history` is true unless `settings.historyWrites = off`.
+`update.history` is false, and the PUT answers 501, with `settings.historyWrites = off`.
 
 ## 3. Address space
 
@@ -96,6 +96,8 @@ answer one `GoodNoData` point for the range, as the guide asks of a server with 
 **History writes** (`PUT /objects/history`):
 - Each update needs `value`, `quality` and an RFC 3339 UTC `timestamp`, with the null / quality pairing enforced.
 - The record is created in the server's own in-memory history, or replaces the one at the same timestamp.
+- A record older than the history kept (`historyMinutes`), or more than 60 s in the future, is refused per item with 400:
+  the server would drop it at once, so it does not answer success for it.
 - The history is the simulator's own, so nothing outside it is backdated. It is not durable across restarts.
 - `historyWrites: off` → 501 and `capabilities.update.history: false`.
 

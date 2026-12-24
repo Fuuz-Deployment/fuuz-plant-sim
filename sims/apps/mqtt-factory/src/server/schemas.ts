@@ -20,6 +20,7 @@ import * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 import * as SchemaIssue from 'effect/SchemaIssue';
 import type { Metric, SpbPayload } from '../sparkplug.ts';
+import { BROKER_URL_RULE, isBrokerUrl } from './conn.ts';
 
 export const STYLES = ['sparkplug', 'uns', 'vda5050'] as const;
 export const ENVELOPES = ['envelope', 'bare', 'umh', 'object'] as const;
@@ -57,30 +58,40 @@ const Deadband = (message: string) => Schema.Number.annotate(msg(message)).check
 
 const STYLES_LIST = 'a list of ' + STYLES.join(', ');
 const DEADBAND = 'devices.{d}.deadband must be a number >= 0 or { <metric>: number >= 0 }';
-const BROKER_URL = 'brokerUrl must start with mqtt://, mqtts://, ws:// or wss://';
+const MAX_MS = 2 ** 31 - 1;   /* the longest setTimeout / setInterval: a longer one fires at once */
+const delay = (key: string) => numeric(n => n >= 100 && n <= MAX_MS, `${key} must be >= 100 (at most ${MAX_MS})`);
+/* a part of a topic: a wildcard in it makes the broker close every session that publishes there */
+const topicPart = (key: string) => orEmpty(Schema.String.check(Schema.makeFilter(p => !/[+#\0]/.test(p), msg(`${key}: no + or #`))), `${key}: no + or #`);
 /* one device's options; {d} is replaced with the device id */
 const DeviceOptionsChecks = Schema.Struct({
   styles: orEmpty(StyleList(`devices.{d}.styles must be ${STYLES_LIST}`), `devices.{d}.styles must be ${STYLES_LIST}`),
   edgeNode: Id('devices.{d}.edgeNode: only letters, digits, _ and -'),
   envelope: orEmpty(Schema.Literals(ENVELOPES).annotate(msg(`devices.{d}.envelope must be one of ${ENVELOPES.join(', ')}`)), `devices.{d}.envelope must be one of ${ENVELOPES.join(', ')}`),
   unsPath: orEmpty(Schema.String.check(Schema.makeFilter(p => !/[+#]/.test(p), msg('devices.{d}.unsPath: no + or #'))), 'devices.{d}.unsPath: no + or #'),
+  vda: orEmpty(Schema.Struct({ serialNumber: topicPart('devices.{d}.vda.serialNumber'), manufacturer: topicPart('devices.{d}.vda.manufacturer') }).annotate(msg('devices.{d}.vda must be an object')), 'devices.{d}.vda must be an object'),
   deadband: Schema.optionalKey(Schema.Union([Schema.Undefined, Deadband(DEADBAND), Schema.Record(Schema.String, Deadband(DEADBAND))]).annotate(msg(DEADBAND)))
 }).annotate(msg('devices.{d} must be an object'));
 
 /* the settings rules, in the order they are reported */
 const SettingsChecks = Schema.Struct({
   mqttVersion: numeric(n => n === 4 || n === 5, 'mqttVersion must be 4 (3.1.1) or 5'),
-  publishIntervalMs: numeric(n => n >= 100, 'publishIntervalMs must be >= 100'),
+  keepaliveS: numeric(n => n >= 0 && n <= 65535, 'keepaliveS must be 0 to 65535'),
+  publishIntervalMs: delay('publishIntervalMs'),
   publishMode: Schema.Literals(['all', 'changed']).annotate(msg('publishMode must be all or changed')),
   qualityProperty: Schema.Literals(['changes', 'always']).annotate(msg('qualityProperty must be changes or always')),
-  reconnectMaxDelayMs: numeric(n => n >= 100, 'reconnectMaxDelayMs must be >= 100'),
-  opTimeoutMs: numeric(n => n >= 100, 'opTimeoutMs must be >= 100'),
+  reconnectDelayMs: numeric(n => n >= 0 && n <= MAX_MS, `reconnectDelayMs must be 0 to ${MAX_MS}`),
+  reconnectMaxDelayMs: delay('reconnectMaxDelayMs'),
+  opTimeoutMs: delay('opTimeoutMs'),
   unsEnvelope: Schema.Literals(ENVELOPES).annotate(msg('unsEnvelope must be one of ' + ENVELOPES.join(', '))),
   unsTimestamp: Schema.Literals(['ms', 'iso']).annotate(msg('unsTimestamp must be ms or iso')),
   groupId: Id('groupId: only letters, digits, _ and - (no + / # .)'),
   defaultEdgeNode: Id('defaultEdgeNode: only letters, digits, _ and - (no + / # .)'),
   primaryHostId: Id('primaryHostId: only letters, digits, _ and - (no + / # .)'),
-  brokerUrl: orEmpty(Schema.String.check(Schema.isPattern(/^(mqtts?|wss?|tcp):\/\//, msg(BROKER_URL))), BROKER_URL),
+  brokerUrl: orEmpty(Schema.String.check(Schema.makeFilter(isBrokerUrl, msg(BROKER_URL_RULE))), BROKER_URL_RULE),
+  unsPrefix: topicPart('unsPrefix'),
+  vdaInterface: topicPart('vdaInterface'),
+  vdaMajor: topicPart('vdaMajor'),
+  vdaManufacturer: topicPart('vdaManufacturer'),
   defaultStyles: StyleList('defaultStyles must be ' + STYLES_LIST),
   devices: Schema.Record(Schema.String, DeviceOptionsChecks).annotate(msg('devices must be an object { <device>: options }'))
 });

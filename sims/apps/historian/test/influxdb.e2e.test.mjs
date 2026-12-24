@@ -24,7 +24,7 @@ test('feeders: backfill, resume after a restart, the 10 Hz table', { skip }, asy
     assert.equal(a.status.backfill.rows, 41 * 1440);
     assert.equal(await lastFed(s.idb), minuteOf(Date.parse('2026-12-01T05:59:00Z')));
     const b = await runFeeder({ ...env, RESET: '0', HISTORY_END: '2026-12-01T07:00:00Z' });
-    assert.equal(b.status.backfill.rows, 41 * 60, 'a restart fills only the missing hour');
+    assert.equal(b.status.backfill.rows, 41 * 61, 'a restart fills only the missing hour, and the last minute again');
     const [n] = await s.idb.query(DB, 'SELECT count(*) AS n FROM tag_history');
     assert.equal(Number(n.n), 41 * (1440 + 60));
     /* tag_raw keeps HF_TTL_HOURS (at least an hour): a recent minute */
