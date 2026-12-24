@@ -40,11 +40,34 @@ This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 
 ## Install
 
-**The simulators:** the fuuz-sim app (Fuuz Kōjō) for Windows, macOS and Linux, `fuuz-sim-<os>-<arch>` in the suite's
-release, installs and runs them: pick the simulators (or a bundle) in its dashboard and turn them on. Each simulator
-is `sim-<id>-<version>.tar.gz` in the same release, listed in `sims.json`.
+Pick one of two ways. Both run the same simulators and use the same Fuuz packages.
 
-**The gateway and the broker** run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
+| | Fuuz Kōjō on your computer | Everything in Docker |
+|---|---|---|
+| For | most people: a desktop app | servers, and teams that already use Docker |
+| You download | the app, plus the gateway and broker compose files | one file, `kojo.compose.yml` |
+
+### The app
+
+Download Fuuz Kōjō for your computer and open it. Its dashboard is http://localhost:4880.
+
+| Computer | Download |
+|---|---|
+| Windows 10 / 11 | [fuuz-sim-win-x64.exe](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/fuuz-sim-win-x64.exe) |
+| Mac, Apple silicon | [fuuz-sim-darwin-arm64](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/fuuz-sim-darwin-arm64) |
+| Mac, Intel | [fuuz-sim-darwin-x64](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/fuuz-sim-darwin-x64) |
+| Linux, Intel / AMD | [fuuz-sim-linux-x64](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/fuuz-sim-linux-x64) |
+| Linux, ARM | [fuuz-sim-linux-arm64](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/fuuz-sim-linux-arm64) |
+
+The app is not signed with a Microsoft or Apple certificate, so the first start asks you to confirm:
+
+- **Windows**: if SmartScreen shows "Windows protected your PC", click **More info**, then **Run anyway**.
+- **macOS**: in Terminal, in the download folder, for example `chmod +x fuuz-sim-darwin-arm64 && xattr -c fuuz-sim-darwin-arm64 && ./fuuz-sim-darwin-arm64`.
+- **Linux**: `chmod +x fuuz-sim-linux-x64 && ./fuuz-sim-linux-x64`.
+
+`SHA256SUMS` in the release lists every file's checksum. In the dashboard, pick simulators (or a bundle) and turn them on.
+
+The Fuuz gateway and the MQTT broker run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
 Linux; OrbStack, Colima and Rancher Desktop work too). Each is one compose file in the suite's release:
 [gateway.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/gateway.compose.yml)
 and [broker.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/broker.compose.yml).
@@ -64,7 +87,19 @@ The broker is needed only for the simulators that publish MQTT. Both listen only
 | Gateway console (WAN cut and restore, store and forward, proxy settings) | http://localhost:4860/ui |
 | MQTT broker | mqtt://localhost:1883, websockets on 9001 |
 
-Then:
+### Everything in Docker
+
+Download [kojo.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/kojo.compose.yml) and, in its folder:
+
+```
+docker compose -f kojo.compose.yml up -d
+```
+
+It starts Fuuz Kōjō (http://localhost:4880), the gateway (http://localhost:5990) and the broker, and creates its own
+networks. Do not run it next to the app or the two files above: they use the same ports. `down` keeps the simulators and the
+pairing, `down -v` deletes them.
+
+### Connect to Fuuz
 
 1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
    pick your tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as **`sims-gateway`**

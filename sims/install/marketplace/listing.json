@@ -76,7 +76,7 @@
     ],
     "steps": [
       {
-        "text": "Download gateway.compose.yml and broker.compose.yml from the latest release and start them: docker network create --subnet 172.30.0.0/24 plant-floor, then docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d and docker compose -p fuuz-sims-broker -f broker.compose.yml up -d.",
+        "text": "To run everything in Docker, download kojo.compose.yml from the latest release, run docker compose -f kojo.compose.yml up -d and go to the next step. Otherwise open the fuuz-sim app, download gateway.compose.yml and broker.compose.yml and start them: docker network create --subnet 172.30.0.0/24 plant-floor, then docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d and docker compose -p fuuz-sims-broker -f broker.compose.yml up -d.",
         "image": ""
       },
       {

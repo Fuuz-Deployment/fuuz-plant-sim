@@ -54,7 +54,7 @@ A fresh `POST /plant` starts sim time at the wall clock (rounded up to the step 
   (collector/README.md § Time), and `rt` = the wall clock. With a time factor above 1, `ts` runs ahead of `rt`.
 - Facts carry `occurredAt` (sim time); consumers dedupe on `<WorkUnit>:<seq>`, never on time.
 
-## Other protocols (the device sims in `sims/`, from sims/PLAN.md)
+## Other protocols (the device sims in `sims/`)
 - **Sparkplug B**: payload and metric timestamps are **real UTC** (wall clock), also under time acceleration.
 - **UNS JSON (MQTT)**: the default payload is `{value, timestamp, quality, unit}` (per-device preset); see each
   app's PROTOCOL.md for how its timestamp behaves under time acceleration.

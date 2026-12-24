@@ -2,7 +2,7 @@
 
 CNC machines, each served as its own MTConnect agent that a client (Fuuz gateway, Kepware,
 MTConnect.NET, a dashboard polling `/current`) reads as it would read the real machine.
-Research behind every id, type and alarm: [PROTOCOL.md](PROTOCOL.md). Plan: ../../PLAN.md §4.3.
+Research behind every id, type and alarm: [PROTOCOL.md](PROTOCOL.md).
 
 | Preset | Machine | Agent | Port | Schema |
 |---|---|---|---|---|

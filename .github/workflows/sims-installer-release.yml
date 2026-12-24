@@ -5,6 +5,7 @@
 #   - the fuuz-sim app (Fuuz Kōjō) for each OS, from binary/ (binary/build.mjs, called as it is): fuuz-sim-<target>
 #   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
 #     it natively), gateway.compose.yml and broker.compose.yml
+#   - all of it in Docker, for those who prefer that: the Kōjō image (the same Linux executables) and kojo.compose.yml
 #   - SHA256SUMS over all of it
 # and prepares the public repo's README, marketplace manifest and listing, which go live with the release. The suite is
 # the one marketplace listing, and
@@ -38,7 +39,7 @@
 # What a release must pass before anything is published:
 #   - the commit is on main (a tag or a manual run from another branch stops in `plan`)
 #   - the `sims tests` and `app tests` workflows pass on that commit
-#   - the simulators and all five apps are built, and the Windows and Linux ones start; only then is the gateway image
+#   - the simulators and all five apps are built, and the Windows and Linux ones start; only then are the images
 #     pushed
 #   - the macOS apps start on a Mac: the release is made as a draft, and the run's summary has the commands to check the
 #     apps (binary/test/mac-check.sh) and publish it. The public repo's front page moves only then: its new README,
@@ -265,6 +266,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - name: The app's Linux executables, for the Kōjō image
+        if: matrix.app
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: app-Linux
+          path: sims
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
@@ -407,7 +414,7 @@ jobs:
           tag="v$V"
           target=(); if [ -n "$FRONT_SHA" ]; then target=(--target "$FRONT_SHA"); fi
           flags=(); if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=("--latest=$LATEST"); fi
-          notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml) in Docker. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          notes="Fuuz Kōjō (the fuuz-sim app, fuuz-sim-<os>-<arch>), every simulator it installs (sim-<id>-<version>.tar.gz, listed in sims.json), and the shared Fuuz device gateway (gateway.compose.yml) and plant-floor MQTT broker (broker.compose.yml). kojo.compose.yml runs all of it in Docker instead. Start them as the README says. Built from ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
           case "$(gh release view "$tag" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)" in
             true)
               gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber

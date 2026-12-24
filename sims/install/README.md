@@ -3,7 +3,7 @@
 The simulators run on the user's computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
 install simulators or a bundle and turn each one on and off, and an MCP server. One release carries all of it: every
 simulator in `../apps/<id>`, built here (the `Fuuz-Deployment/factory-sim-*` repos each one used to be released from
-are retired), the app for each OS, and the two shared services that stay in Docker. Each simulator describes itself in
+are retired), the app for each OS, and the two shared services that run in Docker. Each simulator describes itself in
 its `install/sim.json` (schema: the SDK's `sim.schema.json`): its ports, the environment the app starts it with, its
 bundles and its Fuuz package.
 
@@ -15,6 +15,7 @@ bundles and its Fuuz package.
 | `fuuz-sim-win-x64.exe`, `fuuz-sim-darwin-arm64`, `fuuz-sim-darwin-x64`, `fuuz-sim-linux-x64`, `fuuz-sim-linux-arm64` | the fuuz-sim app (Fuuz Kōjō), from `../../binary` (`binary/build.mjs`) |
 | `gateway.compose.yml` | the shared Fuuz device gateway stack (`../gateway/install/docker-compose.yml`) |
 | `broker.compose.yml` | the shared plant-floor MQTT broker (`../broker/install/docker-compose.yml`) |
+| `kojo.compose.yml` | all of it in Docker: Fuuz Kōjō, the gateway and the broker (below) |
 | `README.md`, `fuuz.marketplace.json` | the public repo's front page and its Fuuz Marketplace manifest (`marketplace/`) |
 | `SHA256SUMS` | every file above, for `sha256sum -c` / `shasum -a 256 -c` |
 
@@ -73,6 +74,13 @@ Nothing here signs in to Fuuz or holds a token: the password goes to the gateway
 Update the gateway: `docker compose -p fuuz-sims-gateway -f gateway.compose.yml pull gateway`, then `up -d` again. The
 Fuuz gateway image is `:latest`, never pinned. The pairing lives in the gateway-data volume: `down` keeps it, `down -v`
 forgets it.
+
+## Everything in Docker (`kojo.compose.yml`)
+
+`docker compose -f kojo.compose.yml up -d` starts Fuuz Kōjō, the gateway stack and the broker from one file, instead of the
+app and the two files above. `kojo-compose.mjs` makes it from those two files, and its header says what differs. The image
+([../kojo/Dockerfile](../kojo/Dockerfile)) is the release's Linux executable on Debian; the app installs the simulators into
+its volume as it does anywhere else.
 
 ## The shared gateway (`gateway.compose.yml`, project `fuuz-sims-gateway`)
 
@@ -202,7 +210,8 @@ from another owner, `SIMS_RELEASE_TOKEN` must also be a classic token with `writ
 on ghcr.io: set it to Public once, in the package's settings. The release job stops before publishing until every image
 the compose files name can be pulled without signing in.
 
-**Where it's hosted.** The image is in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment/plant-sim-gateway-console`);
+**Where it's hosted.** The images are in the Fuuz-Deployment org (`ghcr.io/fuuz-deployment/plant-sim-gateway-console` and
+`plant-sim-kojo`);
 the release files in `Fuuz-Deployment/factory-simulation-suite` (public). To move, set the repository's Actions
 variables `SIMS_RELEASE_REPO`, `SIMS_IMAGE_OWNER` and `SIMS_REGISTRY_USER`, and change the defaults in `build.mjs` and
 the gateway compose so a local build agrees. Change `DEFAULT_RELEASE_REPO` in `binary/src/release.mjs` too: the app

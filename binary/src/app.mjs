@@ -24,7 +24,7 @@ import { serveMcp, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_
 import { SimManager, hubSettings, hubApi } from './hub.mjs';
 import { releaseInstaller, recoverInstalls, defaultReleaseSource } from './release.mjs';
 import { tenantStatus, urlChecker } from './fuuz.mjs';
-import { listenLocal } from './local.mjs';
+import { listenLocal, IN_DOCKER } from './local.mjs';
 import { trimLog } from './files.mjs';
 import { cloudManager } from './cloud.mjs';
 import CLOUD_PAGE_HTML from './cloud-page.html';
@@ -98,6 +98,7 @@ function mcpLaunch(apiPort, hubPort) {
   const dev = /app\.cjs$/.test(process.argv[1] || '');
   const args = [...(dev ? [process.argv[1]] : []), 'mcp', ...(apiPort && apiPort !== 4851 ? ['--api-port', String(apiPort)] : []), ...(hubPort && hubPort !== 4880 ? ['--hub-port', String(hubPort)] : [])];
   /* the client starts it without this shell's environment: without the home it would write plants the running app never reads */
+  if (IN_DOCKER) { return { command: 'docker', args: ['exec', '-i', 'fuuz-kojo', 'fuuz-sim', ...args] }; } /* container_name in kojo.compose.yml */
   const home = process.env.FUUZ_SIM_HOME;
   return { command: process.execPath, args, ...(home ? { env: { FUUZ_SIM_HOME: path.resolve(home) } } : {}) };
 }
