@@ -38,6 +38,8 @@ export const ACK_SUBSCRIPTION = 'sims.simsAmrFleetMqtt.steps';
 const DEVICE = 'simsAmrFleetMqtt', FLEET_TOPIC = 'acme/columbus-dc/fleet';
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
+/* Fuuz keeps the time of every node of these flows; the Missions tab shows them */
+const timed = flow => ({ nodes: flow.nodes.map(n => ({ ...n, logging: { ...LOG, executionMetrics: true } })) });
 
 const UPDATE = 'mutation($p: [SimsAmrMissionUpdatePayloadInput!]!) { updateSimsAmrMission(payload: $p) { id status } }';
 
@@ -167,7 +169,7 @@ const BACK = `( $c := $state.context; $m := simsAmrMission.edges[0].node; $retry
 const picked = (id, name = id) => ({ id, name, label: name });
 
 export function ackFlow() {
-  return { nodes: [
+  return timed({ nodes: [
     { id: 'ds', name: 'Mission Step from the Fleet Manager', type: 'deviceSubscription', logging: LOG, data: { deviceDriverType: picked('mqtt'), driver: picked('mqttClient'), device: picked('simsAmrFleetMqtt'),
       deviceGateway: picked('sims-gateway'), deviceSubscriptionType: { id: 'mqttTopics', label: 'mqttTopics' }, deviceSubscription: picked(ACK_SUBSCRIPTION), nextNodes: ['step'] } },
     { id: 'step', name: 'Read the Step', type: 'setContext', logging: LOG, data: { transform: STEP, nextNodes: ['what'] } },
@@ -182,7 +184,7 @@ export function ackFlow() {
     { id: 'back', name: 'Back to Waiting, or Rejected', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: BACK, nextNodes: [] } },
     { id: 'record', name: 'Record the Step', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: RECORD_GQL, variablesTransform: RECORD, nextNodes: ['ack'] } },
     publish('ack', 'Acknowledge to the Fleet Manager (MQTT)', '$state.context.replyTo', ACK)
-  ] };
+  ] });
 }
 
 /* ---------- a robot needs a mission ---------- */
@@ -192,15 +194,15 @@ const NEED = `(
 )`;
 const MISSION = 'id number missionType priority fromStation toStation load attempt';
 /* a robot asks when it is free, so a mission sent to it that it never confirmed did not arrive.
-   One mission at most from each, both by an index (amr-missions.mjs); nothing is counted */
+   One mission at most from each, by an index (amr-missions.mjs); nothing is counted. open: what the robot still has. */
 const FIND_GQL = `query($types: [String!], $robots: [String!], $robot: String!) {
   next: simsAmrMission(where: { status: { _eq: "WAITING" }, missionType: { _in: $types }, requestedRobot: { _in: $robots } }, orderBy: [{ field: queueAt, direction: asc }], first: 1) { edges { node { ${MISSION} } } }
   unanswered: simsAmrMission(where: { robot: { _eq: $robot }, status: { _eq: "SENT" } }, first: 1) { edges { node { ${MISSION} } } }
+  open: simsAmrMission(where: { robot: { _eq: $robot }, status: { _in: ${JSON.stringify(OPEN.filter(s => s !== 'SENT'))} } }, first: 50) { edges { node { id runId } } }
 }`;
-const PICK = '( $m := [unanswered.edges.node, next.edges.node][0]; { "mission": $exists($m) ? $m : null } )';
-/* missions this robot had in an earlier run of the simulator are lost: nobody drives them any more */
-const OPEN_GQL = `query($robot: String!) { simsAmrMission(where: { robot: { _eq: $robot }, status: { _in: ${JSON.stringify(OPEN.filter(s => s !== 'SENT'))} } }, first: 50) { edges { node { id runId } } } }`;
-const LOST = 'simsAmrMission.edges.node[$not(runId = $state.context.need.runId)]';
+/* lost: missions this robot had in an earlier run of the simulator; nobody drives them any more */
+const PICK = `( $m := [unanswered.edges.node, next.edges.node][0]; $run := $state.context.need.runId;
+  { "mission": $exists($m) ? $m : null, "lost": [open.edges.node[$not(runId = $run)].id] } )`;
 const CLAIM_GQL = 'mutation($e: [SimsAmrMissionEventCreatePayloadInput!]!) { createSimsAmrMissionEvent(payload: $e) { id } }';
 const CLAIM = `( $m := $state.context.mission; $at := $now();
   { "e": [{ "create": { "id": $m.id & "-sent-" & $string($m.attempt + 1), "simsAmrMissionId": $m.id, "phase": "SENT", "occurredAt": $at, "recordedAt": $at, "robot": $state.context.need.robot } }] } )`;
@@ -211,18 +213,17 @@ const OFFER = `( $c := $state.context; $m := $c.mission;
     "mission": $m ? { "id": $m.number, "fuuzId": $m.id, "type": $m.missionType, "from": $m.fromStation, "to": $m.toStation, "priority": $m.priority, "load": $m.load } : null } )`;
 
 export function needFlow() {
-  return { nodes: [
+  return timed({ nodes: [
     { id: 'ds', name: 'A Robot Needs a Mission', type: 'deviceSubscription', logging: LOG, data: { deviceDriverType: picked('mqtt'), driver: picked('mqttClient'), device: picked('simsAmrFleetMqtt'),
       deviceGateway: picked('sims-gateway'), deviceSubscriptionType: { id: 'mqttTopics', label: 'mqttTopics' }, deviceSubscription: picked(NEED_SUBSCRIPTION), nextNodes: ['need'] } },
     { id: 'need', name: 'Read the Request', type: 'setContext', logging: LOG, data: { transform: NEED, nextNodes: ['is'] } },
-    { id: 'is', name: 'A Robot of This Fleet?', type: 'when', logging: LOG, data: { transform: `$type($state.context.need.needId) = "string" and $state.context.need.robot in ${JSON.stringify(LISTS.robots.map(r => r.serial))} and $state.context.need.type in ${JSON.stringify(Object.keys(CAN))}`, nextNodes: ['find', 'open'] } },
+    { id: 'is', name: 'A Robot of This Fleet?', type: 'when', logging: LOG, data: { transform: `$type($state.context.need.needId) = "string" and $state.context.need.robot in ${JSON.stringify(LISTS.robots.map(r => r.serial))} and $state.context.need.type in ${JSON.stringify(Object.keys(CAN))}`, nextNodes: ['find'] } },
     { id: 'find', name: 'The Next Mission for It', type: 'query', logging: LOG, data: { api: 'Application', query: FIND_GQL,
       variablesTransform: `( $n := $state.context.need; { "types": $lookup(${JSON.stringify(CAN)}, $n.type), "robots": ["ANY", $n.robot], "robot": $n.robot } )`, nextNodes: ['pick'] } },
-    { id: 'pick', name: 'Keep the Mission', type: 'mergeContext', logging: LOG, data: { transform: PICK, nextNodes: ['any'] } },
-    { id: 'open', name: 'Missions It Has Open', type: 'query', logging: LOG, data: { api: 'Application', query: OPEN_GQL, variablesTransform: '{ "robot": $state.context.need.robot }', nextNodes: ['lost'] } },
-    { id: 'lost', name: 'Lost Missions?', type: 'when', logging: LOG, data: { transform: `$count(${LOST}) > 0`, nextNodes: ['close'] } },
+    { id: 'pick', name: 'Keep the Mission', type: 'mergeContext', logging: LOG, data: { transform: PICK, nextNodes: ['any', 'lost'] } },
+    { id: 'lost', name: 'Lost Missions?', type: 'when', logging: LOG, data: { transform: '$count($state.context.lost) > 0', nextNodes: ['close'] } },
     { id: 'close', name: 'Close the Lost Ones', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE,
-      variablesTransform: `( $at := $now(); { "p": [${LOST}.{ "where": { "id": id }, "update": { "status": "FAILED", "completedAt": $at, "result": "The simulator restarted while it was running" } }] } )`, nextNodes: [] } },
+      variablesTransform: '( $at := $now(); { "p": [$state.context.lost.{ "where": { "id": $ }, "update": { "status": "FAILED", "completedAt": $at, "result": "The simulator restarted while it was running" } }] } )', nextNodes: [] } },
     { id: 'any', name: 'Is There One?', type: 'ifElse', logging: LOG, data: { transform: '$type($state.context.mission) = "object"', onTrueNextNodes: ['try'], onFalseNextNodes: ['offer'] } },
     { id: 'try', name: 'Only for One Robot', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['claim'], catchNextNodes: ['taken'] } },
     { id: 'claim', name: 'Claim It', type: 'mutate', logging: LOG, note: 'A second event with this id is refused, so two robots never get the same mission.', data: { api: 'Application', mutation: CLAIM_GQL, variablesTransform: CLAIM, nextNodes: ['assign'] } },
@@ -230,7 +231,7 @@ export function needFlow() {
     { id: 'taken', name: 'Not This Time', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '{ "p": [{ "where": { "id": $state.context.mission.id }, "update": { "attempt": $state.context.mission.attempt + 1 } }] }', nextNodes: ['nothing'] } },
     { id: 'nothing', name: 'No Mission for Now', type: 'mergeContext', logging: LOG, data: { transform: '{ "mission": null, "reason": "The mission went to another robot, or could not be sent" }', nextNodes: ['offer'] } },
     publish('offer', 'Send It to the Robot (MQTT)', '$state.context.replyTo', OFFER)
-  ] };
+  ] });
 }
 
 /* ---------- the Missions tab ---------- */
@@ -241,12 +242,21 @@ const HISTORY_GQL = `query {
   waiting: simsAmrMission(where: { status: { _eq: "WAITING" } }, orderBy: [{ field: queueAt, direction: asc }], first: 50) { total edges { node { ${HISTORY_FIELDS} } } }
   simsAmrMissionEvent(orderBy: [{ field: occurredAt, direction: desc }], first: 1000) { edges { node { simsAmrMissionId phase occurredAt robot } } }
 }`;
+const TIMES_GQL = `query($since: DateTime!) { dataFlowExecutionMetric(where: { dataFlowId: { _in: ["${NEED_FLOW}", "${ACK_FLOW}"] }, createdAt: { _gte: $since } }, orderBy: [{ field: createdAt, direction: desc }], first: 1000) { edges { node { dataFlowId nodeId errored executionTimeMs } } } }`;
 /* rows as lists, times as numbers: a third of the size. JavaScript (ES5): JSONata is slow on this many rows. */
 const ROWS = `
 function t(x) { return x ? Date.parse(x) : 0; }
 function s(x) { return x || ""; }
 function nodes(c) { return ((c && c.edges) || []).map(function (e) { return e.node; }); }
-return { history: JSON.stringify({ at: Date.now(), waiting: $.waiting.total,
+var times = {}, order = ${JSON.stringify([[NEED_FLOW, needFlow()], [ACK_FLOW, ackFlow()]].map(([id, f]) => [id, f.nodes.map(n => [n.id, n.name])]))};
+($state.context.times || []).forEach(function (x) { if (x.errored) { return; } var k = x.dataFlowId + " " + x.nodeId; (times[k] = times[k] || []).push(x.executionTimeMs); });
+var flows = order.map(function (f) {
+  return { id: f[0], nodes: f[1].map(function (n) {
+    var l = (times[f[0] + " " + n[0]] || []).sort(function (a, b) { return a - b; });
+    return { name: n[1], runs: l.length, median: l[Math.floor(l.length / 2)], p90: l[Math.floor(0.9 * (l.length - 1))] };
+  }).filter(function (n) { return n.runs; }) };
+});
+return { history: JSON.stringify({ at: Date.now(), flows: flows, waiting: $.waiting.total,
   rows: nodes($.waiting).concat(nodes($.sent)).map(function (m) {
     return { r: [m.id, m.number, m.status, m.missionType, m.priority, s(m.robot), m.route || [m.fromStation, m.toStation].filter(Boolean).join(" \u2192 "), s(m.load), s(m.source), s(m.result),
       m.requestedRobot, t(m.dueAt), t(m.requestedAt), t(m.neededAt), t(m.sentAt), t(m.receivedAt), t(m.acknowledgedAt), t(m.startedAt), t(m.inProcessAt), t(m.completedAt)] };
@@ -260,14 +270,17 @@ export const historyHtml = () => '<!doctype html><html><head><meta charset="utf-
 const renderer = () => ['var HTML = ' + JSON.stringify(historyHtml()) + ';', 'var Q = String.fromCharCode(34);',
   'var html = HTML.split("@THEME@").join(String($state.context.theme || "").replace(/[^A-Za-z]/g, ""));',
   'var esc = html.split("&").join("&amp;").split(Q).join("&quot;");',
-  'return { markdown: "<iframe title=" + Q + "Missions" + Q + " sandbox=" + Q + "allow-scripts allow-same-origin" + Q + " style=" + Q + "width:100%;height:900px;border:0;display:block;background:transparent" + Q + " srcdoc=" + Q + esc + Q + "></iframe>" };'].join('\n');
+  'return { markdown: "<iframe title=" + Q + "Missions" + Q + " sandbox=" + Q + "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" + Q + " style=" + Q + "width:100%;height:900px;border:0;display:block;background:transparent" + Q + " srcdoc=" + Q + esc + Q + "></iframe>" };'].join('\n');
 
 export function historyFlow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Page or Data', type: 'setContext', logging: LOG, data: { transform: '{ "page": $.page = true, "theme": $exists($.theme) ? $string($.theme) : "" }', nextNodes: ['which'] } },
-    { id: 'which', name: 'The Page?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.page', onTrueNextNodes: ['render'], onFalseNextNodes: ['read'] } },
+    { id: 'which', name: 'The Page?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.page', onTrueNextNodes: ['render'], onFalseNextNodes: ['try'] } },
     { id: 'render', name: 'Render the Page', type: 'javascriptTransform', logging: LOG, data: { transform: renderer(), nextNodes: ['resp'] } },
+    { id: 'try', name: 'If the User May See Them', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['times'], catchNextNodes: ['read'] } },
+    { id: 'times', name: 'Node Times', type: 'query', logging: LOG, data: { api: 'Application', query: TIMES_GQL, variablesTransform: '{ "since": $fromMillis($millis() - 3600000) }', nextNodes: ['keep'] } },
+    { id: 'keep', name: 'Keep the Times', type: 'mergeContext', logging: LOG, data: { transform: '{ "times": [dataFlowExecutionMetric.edges.node] }', nextNodes: ['read'] } },
     { id: 'read', name: 'Missions and Their Events', type: 'query', logging: LOG, data: { api: 'Application', query: HISTORY_GQL, variablesTransform: '{}', nextNodes: ['rows'] } },
     { id: 'rows', name: 'Rows for the Page', type: 'javascriptTransform', logging: LOG, data: { transform: ROWS, nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }

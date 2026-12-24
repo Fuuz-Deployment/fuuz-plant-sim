@@ -48,7 +48,7 @@
   function onHistory(h) {
     M = {}; events = {};
     skew = h.at - Date.now(); if (Math.abs(skew) < 2000) { skew = 0; }
-    waitingTotal = h.waiting; loadedAt = h.at;
+    waitingTotal = h.waiting; loadedAt = h.at; flows(h.flows || []);
     h.rows.forEach(function (x) { var m = fromRow(x.r); M[m.id] = m; });
     h.events.forEach(function (x) { var e = x.e; (events[e[0]] = events[e[0]] || []).push({ phase: e[1], at: e[2], robot: e[3] }); });
     loaded = true; draw();
@@ -66,6 +66,7 @@
 
   root.innerHTML = '<div class="fz-hdr"><div><div class="fz-page-title">Missions</div><div class="fz-supporting" id="sub">Loading…</div></div></div>'
     + '<div class="fz-grid" id="kpis" style="--fz-min:170px;margin-top:16px"></div>'
+    + '<details class="fz-card flows" id="flows" hidden><summary></summary><div class="two"></div></details>'
     + '<div class="bar"><label>Period <select id="span"><option value="900000">15 minutes</option><option value="3600000" selected>1 hour</option><option value="14400000">4 hours</option><option value="86400000">24 hours</option><option value="604800000">7 days</option></select></label>'
     + '<label>Show <select id="status"><option value="started">Sent to a robot</option><option value="running">Running now</option><option value="COMPLETED">Completed</option><option value="bad">Failed, cancelled, rejected</option><option value="WAITING">Waiting</option></select></label>'
     + '<label>Robot <select id="robot"><option value="">All</option></select></label><span class="sp"></span>'
@@ -76,6 +77,21 @@
   $('status').onchange = function () { F.status = this.value; draw(); };
   $('robot').onchange = function () { F.robot = this.value; draw(); };
 
+  $('flows').addEventListener('toggle', function () { fit(); });
+
+  /* the time of every node of the two flows, as Fuuz measured it */
+  var FLOW = { simsAmrMissionNeed: 'A robot asks for a mission', simsAmrMissionAck: 'A step is recorded and acknowledged' };
+  function flows(l) {
+    var box = $('flows'), some = l.filter(function (f) { return f.nodes.length; });
+    box.hidden = !some.length;
+    if (!some.length) { return; }
+    var most = Math.max.apply(null, some.map(function (f) { return Math.max.apply(null, f.nodes.map(function (n) { return n.median; })); })) || 1;
+    box.querySelector('summary').textContent = 'Time in Fuuz, node by node (latest runs)';
+    box.querySelector('.two').innerHTML = some.map(function (f) {
+      return '<div><div class="fz-kpi-label">' + esc(FLOW[f.id] || f.id) + '</div><div class="fz-caption">Flow ' + esc(f.id) + '</div><table class="fz-table"><thead><tr><th>Node</th><th class="num">Runs</th><th class="num">Median</th><th class="num" title="Nine out of ten runs were faster">90 %</th><th style="width:30%"></th></tr></thead><tbody>'
+        + f.nodes.map(function (n) { return '<tr><td>' + esc(n.name) + '</td><td class="num">' + n.runs + '</td><td class="num">' + dur(n.median) + '</td><td class="num">' + dur(n.p90) + '</td><td><i class="mag" style="width:' + (100 * n.median / most) + '%"></i></td></tr>'; }).join('') + '</tbody></table></div>';
+    }).join('') + '<div class="more"><a href="/system/orchestration/dataFlowMetricsDashboard" target="_blank" rel="noopener">Open the Data Flow Metrics Dashboard of Fuuz</a> and choose one of these flows.</div>';
+  }
   function kpis() {
     var from = now() - F.span, l = list(), run = 0, done = [], bad = 0, ask = [];
     l.forEach(function (m) {
@@ -110,6 +126,12 @@
     });
     return out;
   }
+  /* the columns: what took how long; a stage that is still running counts up */
+  var TIMED = [['To robot', 'The robot asked, until the fleet manager had the mission', 'neededAt', ['receivedAt']], ['Driving', 'Driving to the first station', 'startedAt', ['inProcessAt', 'completedAt']], ['Working', 'Loading, moving, unloading', 'inProcessAt', ['completedAt']]];
+  function took(m, c) {
+    var end = c[3].map(function (k) { return m[k]; }).filter(Boolean)[0] || (OVER[m.status] || c[2] === 'neededAt' ? 0 : now());
+    return m[c[2]] && end >= m[c[2]] ? dur(end - m[c[2]]) : '—';
+  }
   var STEPS = [60000, 300000, 900000, 1800000, 3600000, 14400000, 43200000, 86400000];
   function ticks(a, b) {
     var step = STEPS.filter(function (s) { return (b - a) / s <= 7; })[0] || 86400000, off = new Date(a).getTimezoneOffset() * 60000, out = [];
@@ -134,7 +156,7 @@
     if ($('robot').innerHTML !== opts && document.activeElement !== $('robot')) { $('robot').innerHTML = opts; }
     var all = shown(), l = all.slice(0, 60), b = now(), a = b - F.span, x = function (t) { return 100 * (Math.max(a, Math.min(b, t)) - a) / (b - a); }, tk = ticks(a, b);
     rowsShown = l;
-    $('sub').textContent = (all.length > l.length ? 'newest ' + l.length + ' of ' + all.length + ' shown' : l.length + ' shown') + ' · select a row for every step';
+    $('sub').textContent = (all.length > l.length ? 'newest ' + l.length + ' of ' + all.length + ' shown' : l.length + ' shown') + ' · open a mission to see the time of every step';
     var grid = tk.at.map(function (t) { return '<i class="grid" style="left:' + x(t) + '%"></i>'; }).join('');
     var body = l.map(function (m, i) {
       var bars = m.status === 'WAITING' ? '' : stages(m).filter(function (s) { return s.to >= a; }).map(function (s) {
@@ -142,12 +164,12 @@
         return '<span class="seg ' + s.key + '" style="left:' + lf + '%;width:max(' + (s.key === 'wait' ? '0px' : '3px') + ',calc(' + w + '% - 2px));background:var(' + s.color + ')"></span>';
       }).join('');
       var isOpen = m.id === openId;
-      return '<tr tabindex="0" data-i="' + i + '" aria-expanded="' + isOpen + '"><td>' + esc(m.number) + '</td><td>' + esc(K.humanize(m.missionType)) + '</td><td title="' + esc(m.route) + '">' + (esc(m.route) || '—') + '</td><td>' + (esc(m.robot) || '—') + '</td><td>' + K.pill(K.humanize(m.status), { tone: TONE[m.status] || 'neutral', size: 'sm', dot: true }) + '</td><td class="plot">' + grid + bars + '</td><td class="num">' + (m.sentAt ? dur((m.completedAt || b) - m.sentAt) : dur(b - m.requestedAt)) + '</td></tr>'
-        + (isOpen ? '<tr class="detail"><td colspan="7">' + detail(m) + '</td></tr>' : '');
+      return '<tr tabindex="0" data-i="' + i + '" aria-expanded="' + isOpen + '"><td><i class="arrow" aria-hidden="true"></i>' + esc(m.number) + '</td><td>' + esc(K.humanize(m.missionType)) + '</td><td title="' + esc(m.route) + '">' + (esc(m.route) || '—') + '</td><td>' + (esc(m.robot) || '—') + '</td><td>' + K.pill(K.humanize(m.status), { tone: TONE[m.status] || 'neutral', size: 'sm', dot: true }) + '</td><td class="plot">' + grid + bars + '</td>' + TIMED.map(function (c) { return '<td class="num">' + took(m, c) + '</td>'; }).join('') + '<td class="num">' + (m.sentAt ? dur((m.completedAt || b) - m.sentAt) : dur(b - m.requestedAt)) + '</td></tr>'
+        + (isOpen ? '<tr class="detail"><td colspan="10">' + detail(m) + '</td></tr>' : '');
     }).join('');
     var focused = document.activeElement && document.activeElement.getAttribute('data-i');
-    $('tl').innerHTML = '<table class="fz-table"><colgroup><col style="width:92px"><col style="width:104px"><col style="width:170px"><col style="width:84px"><col style="width:132px"><col><col style="width:104px"></colgroup><thead><tr><th>Mission</th><th>Type</th><th>Route</th><th>Robot</th><th>Status</th><th class="plot">'
-      + tk.at.map(function (t) { return '<span class="tick" style="left:' + x(t) + '%">' + tk.label(t) + '</span>'; }).join('') + '</th><th class="num">' + (F.status === 'WAITING' ? 'Waiting' : 'Duration') + '</th></tr></thead><tbody>' + (body || '<tr><td colspan="7"><div class="fz-empty">No missions to show here. Add sample missions above, or send one from the Dashboard tab.</div></td></tr>') + '</tbody></table>';
+    $('tl').innerHTML = '<table class="fz-table"><colgroup><col style="width:108px"><col style="width:104px"><col style="width:170px"><col style="width:84px"><col style="width:132px"><col><col style="width:104px"><col style="width:104px"><col style="width:104px"><col style="width:104px"></colgroup><thead><tr><th>Mission</th><th>Type</th><th>Route</th><th>Robot</th><th>Status</th><th class="plot">'
+      + tk.at.map(function (t) { return '<span class="tick" style="left:' + x(t) + '%">' + tk.label(t) + '</span>'; }).join('') + '</th>' + TIMED.map(function (c) { return '<th class="num" title="' + c[1] + '">' + c[0] + '</th>'; }).join('') + '<th class="num">' + (F.status === 'WAITING' ? 'Waiting' : 'Total') + '</th></tr></thead><tbody>' + (body || '<tr><td colspan="10"><div class="fz-empty">No missions to show here. Add sample missions above, or send one from the Dashboard tab.</div></td></tr>') + '</tbody></table>';
     if (focused != null) { var f = $('tl').querySelector('tr[data-i="' + focused + '"]'); if (f) { f.focus({ preventScroll: true }); } }
     fit();
   }

@@ -12,7 +12,7 @@ import { missionAck, missionOffer } from '../../../apps/mqtt-amr-fleet/src/serve
 const plain = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
 const FIELDS = Object.fromEntries(MODELS.map(m => [m.definition.name, new Set(m.definition.fields.map(f => f.name))]));
 
-function fuuz({ fleet = () => false } = {}) {
+function fuuz({ fleet = () => false, times = null } = {}) {
   const db = { missions: [], events: [] }, calls = [];
   let n = 0;
   const known = (model, o) => { for (const k of Object.keys(o)) { assert.ok(FIELDS[model].has(k), `${model}.${k} is a field`); } return o; };
@@ -54,15 +54,19 @@ function fuuz({ fleet = () => false } = {}) {
     }
     const edges = l => ({ total: l.length, edges: l.map(node => ({ node })) }), W = db.missions.filter(m => m.status === 'WAITING');
     if (/\$need: String!/.test(statement)) { return { simsAmrMission: edges(db.missions.filter(m => m.id === v.id && m.needId === v.need && m.status === 'SENT')) }; }
+    if (/dataFlowExecutionMetric/.test(statement)) {
+      if (!times) { throw new Error('not allowed'); }
+      return { dataFlowExecutionMetric: edges(times) };
+    }
     if (/simsAmrMissionEvent/.test(statement)) { return { sent: edges(db.missions.filter(m => m.status !== 'WAITING')), waiting: edges(W), simsAmrMissionEvent: edges(db.events) }; }
     if (/unanswered:/.test(statement)) {
       assert.doesNotMatch(statement, /total/, 'nothing is counted for a robot');
-      assert.deepEqual(statement.match(/first: \d+/g), ['first: 1', 'first: 1'], 'only the next mission');
+      assert.deepEqual(statement.match(/first: \d+/g), ['first: 1', 'first: 1', 'first: 50'], 'only the next mission, and what the robot still has');
       const fits = m => v.types.includes(m.missionType) && v.robots.includes(m.requestedRobot);
       return { next: edges(W.filter(fits).sort((a, b) => Date.parse(a.queueAt) - Date.parse(b.queueAt)).slice(0, 1)),
-        unanswered: edges(db.missions.filter(m => m.status === 'SENT' && m.robot === v.robot).slice(0, 1)) };
+        unanswered: edges(db.missions.filter(m => m.status === 'SENT' && m.robot === v.robot).slice(0, 1)),
+        open: edges(db.missions.filter(m => m.robot === v.robot && ['RECEIVED', 'ACKNOWLEDGED', 'STARTED', 'IN_PROCESS'].includes(m.status))) };
     }
-    if (/\$robot: String!/.test(statement)) { return { simsAmrMission: edges(db.missions.filter(m => m.robot === v.robot && ['RECEIVED', 'ACKNOWLEDGED', 'STARTED', 'IN_PROCESS'].includes(m.status))) }; }
     return { simsAmrMission: edges(W) };
   }
   async function run(flow, input) {
@@ -277,12 +281,19 @@ test('the queries use only what Fuuz GraphQL has: no _ne, and no fragments (outp
   }
 });
 
+test('the history has the time of each flow node, and works for a user who may not see them', async () => {
+  const at = (nodeId, ...ms) => ms.map(executionTimeMs => ({ dataFlowId: 'simsAmrMissionNeed', nodeId, errored: false, executionTimeMs }));
+  const flows = async times => JSON.parse((await fuuz({ times }).history({})).history).flows;
+  assert.deepEqual((await flows([...at('find', 90, 30, 40), ...at('need', 5), { ...at('need', 900)[0], errored: true }]))[0].nodes, [{ name: 'Read the Request', runs: 1, median: 5, p90: 5 }, { name: 'The Next Mission for It', runs: 3, median: 40, p90: 40 }]);
+  assert.deepEqual((await flows(null)).map(f => f.nodes.length), [0, 0]);
+});
+
 test('the Missions page: durations, and counts that hold for missions it has no row for', async () => {
   const src = readFileSync(new URL('../../dashboards/amr-history.js', import.meta.url), 'utf8');
   const pick = (from, to) => src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
   const page = vm.runInNewContext(`(function () { var COLS = ['id', 'status', 'route', 'phase'], TIMES = ['requestedAt', 'sentAt', 'completedAt'], M = {}, events = {}, waitingTotal = 0, loaded, loadedAt = 0, skew = 0;
     function draw() {}
-    ${pick('function dur(', 'function two(')} ${pick('function fromRow(', 'function onMission(')} ${src.slice(src.indexOf('function onMission('), src.indexOf('M[m.id] = m; draw();'))} M[m.id] = m; }
+    ${pick('function dur(', 'function two(')} ${pick('function fromRow(', 'function onMission(')} function flows() {} ${src.slice(src.indexOf('function onMission('), src.indexOf('M[m.id] = m; draw();'))} M[m.id] = m; }
     return { dur, onHistory, onMission, counts: function () { return waitingTotal; } }; })()`);
   assert.deepEqual([999, 59960, 119800, 3599900, 7199000].map(page.dur), ['999 ms', '1 min 0 s', '2 min 0 s', '1 h 0 min', '2 h 0 min']);
   const T = Date.now(), iso = ms => new Date(T + ms).toISOString();
