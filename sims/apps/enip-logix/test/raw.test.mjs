@@ -7,6 +7,8 @@ import { start, RawClient, request, sym, u16, u32, sleep } from './lib.mjs';
 
 let ctx, c;
 const MR = Buffer.from([0x20, 0x02, 0x24, 0x01]);
+/* a base tag's symbol instance path */
+const inst = b => Buffer.concat([Buffer.from([0x20, 0x6B, 0x25, 0x00]), u16(b.instance)]);
 const identityGaa = () => request(0x01, Buffer.from([0x20, 0x01, 0x24, 0x01]));
 
 before(async () => {
@@ -431,4 +433,97 @@ test('a major fault stops the logic again after a config was loaded during an ea
     x.sim.raiseAlarm('MAJOR_FAULT_T04_C20');
     assert.equal(x.sim.isRunning(), false);
   } finally { await x.stop(); }
+});
+
+/* ── what Ignition's Logix driver sends ── */
+
+test('Identity Get_Attribute_List: one attribute, several, known and unknown, a short list', async () => {
+  const path = Buffer.from([0x20, 0x01, 0x24, 0x01]);
+  const get = async (...ids) => (await c.rr(request(0x03, path, Buffer.concat([u16(ids.length), ...ids.map(u16)])))).cip;
+  assert.equal((await get(4)).toString('hex'), '83000000' + '0100' + '04000000' + '210b', 'revision 33.11');
+  assert.equal((await get(1, 3)).toString('hex'), '83000000' + '0200' + '010000000100' + '03000000a600');
+  assert.equal((await get(4, 99, 1)).toString('hex'), '83000a00' + '0300' + '04000000210b' + '63001400' + '010000000100', 'an unknown attribute does not stop the others');
+  for (let a = 1; a <= 7; a++) {
+    const one = (await c.rr(request(0x0E, Buffer.concat([path, Buffer.from([0x30, a])])))).cip;
+    assert.deepEqual((await get(a)).subarray(10), one.subarray(4), `attribute ${a} as Get_Attribute_Single gives it`);
+  }
+  assert.equal((await c.rr(request(0x03, path, u16(2)))).cip[2], 0x13);
+  assert.equal((await c.rr(request(0x03, Buffer.from([0x20, 0x01, 0x24, 0x02]), Buffer.concat([u16(1), u16(4)])))).cip[2], 0x05);
+});
+
+test('members by number: every member of every structure reads as it does by name', async () => {
+  const img = ctx.server.ctl.image;
+  const read = async (p, n = 1) => (await c.rr(request(0x4C, p, u16(n)))).cip;
+  /* the logic runs between two reads, so the type and length are compared here and values below */
+  const shape = r => [r[2], r.length, r.subarray(4, 6).toString('hex')];
+  let seen = 0;
+  const walk = async (base, names, numbers, udt) => {
+    for (const [k, m] of udt.members.entries()) {
+      const byName = await read(sym(...names, m.name)), byNumber = await read(Buffer.concat([inst(base), sym(...numbers, k)]));
+      assert.equal(byName[2], 0, `${names.join('.')}.${m.name} by name`);
+      assert.deepEqual(shape(byNumber), shape(byName), `${names.join('.')}.${m.name} is member ${k}`);
+      seen++;
+      if (m.type.kind === 'struct') { await walk(base, [...names, m.name], [...numbers, k], m.type.udt); }
+    }
+  };
+  for (const name of ['Line', 'Recipe']) { await walk(img.base(null, name), [name], [], img.base(null, name).type.udt); }
+  for (const name of ['Motor', 'Conveyor']) { const b = img.base(null, name); for (const x of [0, b.dims - 1]) { await walk(b, [name, x], [x], b.type.udt); } }
+  assert.ok(seen > 60, `${seen} members`);
+});
+
+test('members by number: values of plain, BOOL, STRING and array members, single, fragmented and packed', async () => {
+  const img = ctx.server.ctl.image, Line = img.base(null, 'Line'), Motor = img.base(null, 'Motor');
+  const at = (b, ...n) => Buffer.concat([inst(b), sym(...n)]);
+  const no = (b, name) => b.type.udt.members.findIndex(m => m.name === name);
+  const read = async (p, n = 1) => (await c.rr(request(0x4C, p, u16(n)))).cip;
+  await ctx.api('PUT', '/api/tags/M0_Run', { generator: { type: 'manual', value: true } });
+  assert.equal(no(Motor, 'Run'), 1, 'after the hidden host byte');
+  for (const on of [true, false]) {
+    ctx.sim.write('M0_Run', on, 'ui');
+    const want = 'cc000000c100' + (on ? 'ff' : '00');
+    assert.equal((await read(at(Motor, 0, 1))).toString('hex'), want, 'Motor[0].Run by number');
+    assert.equal((await read(sym('Motor', 0, 'Run'))).toString('hex'), want, 'Motor[0].Run by name');
+  }
+  ctx.sim.write('M3_Name', 'Capper 3', 'ui');
+  const str = await read(at(Motor, 3, no(Motor, 'Name')));
+  assert.equal(str.toString('latin1', 12, 12 + str.readInt32LE(8)), 'Capper 3');
+  assert.equal((await read(at(Motor, 3, no(Motor, 'Name'), 0))).readInt32LE(6), 8, 'LEN of the nested STRING');
+  assert.equal((await read(at(Motor, 3, no(Motor, 'Name'), 1, 7)))[6], '3'.charCodeAt(0), 'DATA[7] of the nested STRING');
+
+  /* an array inside a structure: whole, one element, through writes */
+  const spare = no(Line, 'Spare');
+  const w = request(0x4D, at(Line, spare, 2), Buffer.concat([u16(0xC4), u16(2), u32(77), u32(88)]));
+  assert.equal((await c.rr(w)).cip[2], 0);
+  assert.equal((await read(sym('Line', 'Spare', 2), 2)).toString('hex'), 'cc000000c4004d00000058000000');
+  assert.equal((await read(at(Line, spare), 4)).length, 4 + 2 + 16);
+  const frag = (await c.rr(request(0x52, at(Line, spare), Buffer.concat([u16(4), u32(8)])))).cip;
+  assert.equal(frag.toString('hex'), 'd2000000c4004d00000058000000', 'from byte 8');
+  const bit = request(0x4D, at(Motor, 5, 3), Buffer.concat([u16(0xC1), u16(1), Buffer.from([1])]));
+  assert.equal((await c.rr(bit)).cip[2], 0, 'Motor[5].Ready');
+  assert.equal((await read(sym('Motor', 5, 'Ready')))[6], 0xFF);
+
+  /* packed as Ignition packs them */
+  const reqs = [request(0x4C, at(Motor, 5, 3), u16(1)), request(0x4C, at(Line, spare, 3), u16(1)), request(0x4C, at(Motor, 0, 99), u16(1))];
+  const offs = []; let o = 2 + reqs.length * 2;
+  for (const r of reqs) { offs.push(u16(o)); o += r.length; }
+  const m = (await c.rr(request(0x0A, MR, Buffer.concat([u16(reqs.length), ...offs, ...reqs])))).cip;
+  const part = k => m.subarray(4 + m.readUInt16LE(6 + k * 2), k + 1 < reqs.length ? 4 + m.readUInt16LE(8 + k * 2) : undefined).toString('hex');
+  assert.equal(m[2], 0x1E, 'one of them failed');
+  assert.deepEqual([part(0), part(1), part(2)], ['cc000000c100ff', 'cc000000c40058000000', 'cc000500']);
+});
+
+test('numbers that lead nowhere are refused', async () => {
+  const img = ctx.server.ctl.image;
+  const st = async p => { const r = (await c.rr(request(0x4C, p, u16(1)))).cip; return r[3] ? [r[2], r.readUInt16LE(4)] : [r[2]]; };
+  const at = (name, ...n) => Buffer.concat([inst(img.base(null, name)), sym(...n)]);
+  const members = img.base(null, 'Line').type.udt.members.length;
+  assert.deepEqual(await st(at('Line', members)), [0x05], 'one past the last member');
+  assert.deepEqual(await st(at('Line', 300)), [0x05], 'a 16-bit member number');
+  assert.deepEqual(await st(at('Line', 0, 0)), [0x05], 'a number after a simple member');
+  assert.deepEqual(await st(at('Motor', 8)), [0xFF, 0x2105], 'an index past the end');
+  assert.deepEqual(await st(at('Motor', 0, 1, 0)), [0x05], 'a number after a BOOL member');
+  assert.deepEqual(await st(at('Shift', 0)), [0x05], 'a number after a simple tag');
+  assert.deepEqual(await st(at('AI_Eng', 1, 0)), [0x05], 'a second index');
+  assert.deepEqual(await st(sym('Line', 0)), [0x05], 'a member number after a name');
+  assert.deepEqual(await st(sym('Motor', 0, 1)), [0x05], 'a member number after a name and an index');
 });
