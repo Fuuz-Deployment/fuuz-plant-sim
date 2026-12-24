@@ -15,7 +15,7 @@
       "The Factory Simulation Suite puts realistic plant equipment and business systems on your own computer, so you can build, test, demo and teach Fuuz integrations without a real plant. The simulators run in the fuuz-sim app, Fuuz Kōjō (Windows, macOS, Linux), with a setup wizard and a dashboard.",
       "Each simulator is one machine or system on its native protocol (OPC UA, EtherNet/IP, Modbus TCP, S7, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP, ZPL), with a web page to watch it and inject faults. Its Fuuz package adds devices, flows and, for most, a live dashboard to your tenant. The app shows each package's install URL.",
       "The shared Fuuz device gateway (sims-gateway) and the plant-floor MQTT broker run in Docker next to the app; you set them up once. The gateway reaches each simulator on your computer's own ports (host.docker.internal), and the MQTT simulators publish to the broker at localhost:1883.",
-      "Everything comes with this one listing. The Documentation tab lists every simulator, what it is for and its Fuuz package."
+      "Everything comes with this one listing. The suite's GitHub page lists every simulator, what it is for and its Fuuz package."
     ],
     "highlights": [
       {
