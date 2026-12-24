@@ -377,6 +377,8 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   /* the cloud tunnel: its own listener on 127.0.0.1, only while a simulator is exposed (cloud.mjs) */
   const cloud = cloudManager({ home, sims: () => manager.sims(), log, runtime, port: ports.cloud });
   const { compose: gatewayCompose, ...gatewayLink } = releasedGateway(GATEWAY_COMPOSE, VERSION);
+  /* a container's own host name is a random id that nothing else can look up */
+  const endpointUrl = () => (IN_DOCKER ? opcua.endpointUrl.replace(/\/\/[^:/]+/, '//localhost') : opcua.endpointUrl);
   const hub = {
     html: hubPage(),
     icon: () => (iconPng ??= png(64, { markOnly: true })), /* the browser tab's icon: the Fuuz mark */
@@ -389,7 +391,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
-      engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: opcua.endpointUrl, api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
+      engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: endpointUrl(), api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
         : { running: false, error: engineError, ports })
     })
   };
@@ -439,7 +441,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
 
   const consoleUrl = 'http://localhost:' + ports.console;
   const h = sim ? sim.health() : {};
-  console.log('\n  ' + APP_NAME + ' (fuuz-sim ' + VERSION + ')\n  dashboard    ' + consoleUrl + '\n  console      ' + consoleUrl + '/console\n  OPC UA       ' + (opcua ? opcua.endpointUrl : 'NOT RUNNING: ' + engineError) + '\n  control API  http://localhost:' + ports.api +
+  console.log('\n  ' + APP_NAME + ' (fuuz-sim ' + VERSION + ')\n  dashboard    ' + consoleUrl + '\n  console      ' + consoleUrl + '/console\n  OPC UA       ' + (opcua ? endpointUrl() : 'NOT RUNNING: ' + engineError) + '\n  control API  http://localhost:' + ports.api +
     '\n  plant        ' + (h.plant ? h.plant.type + ' ' + h.plant.size : 'none yet: pick one in the console') + '\n  your plants  ' + plantsDir + '\n  data         ' + home + '\n  AI assistant fuuz-sim mcp-config\n\n  Ctrl+C stops it.\n');
   if (!o['no-open']) { openBrowser(consoleUrl + (o.page ? '/#/' + o.page.replace(/^[#/]+/, '') : '')); }
 

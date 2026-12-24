@@ -292,6 +292,16 @@ jobs:
           # a pre-release gets its own tag only: :latest and :x.y stay on the last full release
           if [ "$PRERELEASE" = true ]; then { echo "tags<<EOF"; echo "$img:$V"; echo "EOF"; } >> "$GITHUB_OUTPUT"
           else { echo "tags<<EOF"; echo "$img:$V"; echo "$img:${V%.*}"; if [ "$LATEST" = true ]; then echo "$img:latest"; fi; echo "EOF"; } >> "$GITHUB_OUTPUT"; fi
+      - name: The Kōjō image starts, with the PLCs' addresses, before it is pushed
+        if: matrix.app
+        run: |
+          docker buildx build --load --platform linux/amd64 -f "sims/${{ matrix.dockerfile }}" -t kojo:check sims
+          docker network create --subnet 198.18.0.0/24 plcs
+          docker run -d --name kojo --cap-add NET_ADMIN --network plcs --ip 198.18.0.31 -p 127.0.0.1:4880:4880 kojo:check
+          for i in $(seq 60); do curl -sf http://localhost:4880/api/hub/sims >/dev/null && break; sleep 1; done
+          curl -sf http://localhost:4880/api/hub/sims >/dev/null || { docker logs kojo; exit 1; }
+          for ip in 198.18.0.31 198.18.0.32 198.18.0.92; do docker exec kojo ip -o -4 addr show | grep -q " $ip/" || { echo "::error::$ip is missing"; exit 1; }; done
+          docker rm -f kojo; docker network rm plcs
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: sims

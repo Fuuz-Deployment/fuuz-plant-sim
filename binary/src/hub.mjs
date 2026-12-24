@@ -56,6 +56,7 @@ export function simNodeOptions(env = process.env) {
 
 /* the shared MQTT broker: on this computer, or in kojo.compose.yml the container next to this one */
 const brokerHost = (inDocker = IN_DOCKER) => (inDocker ? 'mqtt-broker' : '127.0.0.1');
+export const brokerHelp = (inDocker = IN_DOCKER) => (inDocker ? { up: 'docker compose -p fuuz-kojo restart mqtt-broker', project: 'fuuz-kojo' } : { up: BROKER.up, project: BROKER.project, file: BROKER.file, rawUrl: BROKER.rawUrl });
 
 /*
  * The environment fuuz-sim starts it with. Its own page and control API (UI_HOST) answer this computer only, as the
@@ -219,7 +220,7 @@ async function setupNeeds(s) {
   const out = [];
   if ((s.needs || []).includes('broker')) {
     if (Date.now() - brokerSeen.at > 4000) { brokerSeen = { at: Date.now(), up: await canConnect(brokerHost(), BROKER.port) }; }
-    out.push({ kind: 'broker', ok: brokerSeen.up, port: BROKER.port, up: BROKER.up, project: BROKER.project, file: BROKER.file, rawUrl: BROKER.rawUrl });
+    out.push({ kind: 'broker', ok: brokerSeen.up, port: BROKER.port, ...brokerHelp() });
   }
   for (const ip of missingLoopback(s.env)) { out.push({ kind: 'loopback', ok: false, ip, ...loopbackCommands(ip) }); }
   return out;

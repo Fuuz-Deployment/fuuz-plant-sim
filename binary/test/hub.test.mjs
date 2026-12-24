@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
-import { findSims, startCommand, simEnv, PAGE_READ_BY_FUUZ, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
+import { findSims, startCommand, simEnv, brokerHelp, PAGE_READ_BY_FUUZ, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { GATEWAY, COMMANDS, releasedGateway, dockerEnv, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
@@ -62,6 +62,8 @@ test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz pa
   assert.deepEqual([docker.UI_HOST, docker.FUUZ_GATEWAY_PROBE, docker.FUUZ_GATEWAY_URL], ['0.0.0.0', 'http://sims-gateway:5990', 'http://localhost:5990'], 'in the Kōjō container');
   const mqtt = { ui: 1, env: { BROKER_URL: 'mqtt://localhost:1883' } };
   assert.deepEqual([simEnv(mqtt, '/d', {}).BROKER_URL, simEnv(mqtt, '/d', {}, true).BROKER_URL], ['mqtt://localhost:1883', 'mqtt://mqtt-broker:1883']);
+  assert.match(brokerHelp(false).up, /broker\.compose\.yml/);
+  assert.deepEqual(brokerHelp(true), { up: 'docker compose -p fuuz-kojo restart mqtt-broker', project: 'fuuz-kojo' }, 'never a second broker next to kojo.compose.yml\'s');
   const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), reads = [];
   for (const id of fs.readdirSync(apps).filter(n => !n.startsWith('_') && fs.existsSync(path.join(apps, n, 'install', 'sim.json')))) {
     const sim = JSON.parse(fs.readFileSync(path.join(apps, id, 'install', 'sim.json'), 'utf8'));
