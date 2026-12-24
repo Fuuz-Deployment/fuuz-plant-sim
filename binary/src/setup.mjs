@@ -7,10 +7,12 @@
 import { execFile } from 'node:child_process';
 import os from 'node:os';
 import { DEFAULT_RELEASE_REPO } from './release.mjs';
+import { IN_DOCKER } from './local.mjs';
 
 export const GATEWAY = {
   name: 'sims-gateway',
-  project: 'fuuz-sims-gateway',
+  project: IN_DOCKER ? 'fuuz-kojo' : 'fuuz-sims-gateway', /* kojo.compose.yml holds the gateway too */
+  inDocker: IN_DOCKER,
   ui: 5990,
   network: 'plant-floor',
   subnet: '172.30.0.0/24',
@@ -46,8 +48,16 @@ const run = (cmd, args, ms = 8000) => new Promise(resolve => {
   execFile(cmd, args, { timeout: ms, windowsHide: true, env: dockerEnv() }, (err, stdout, stderr) => resolve({ ok: !err, code: err?.code ?? 0, out: String(stdout || '').trim(), err: String(stderr || '').trim() }));
 });
 
-/* Docker, the plant-floor network, the gateway container and its UI. Each part says what failed. */
-export async function gatewayCheck({ exec = run, fetch = globalThis.fetch, uiUrl = 'http://127.0.0.1:' + GATEWAY.ui } = {}) {
+/* where this process reaches the gateway's page: in kojo.compose.yml it is the container next to this one */
+export const gatewayProbe = (inDocker = IN_DOCKER) => 'http://' + (inDocker ? GATEWAY.name : '127.0.0.1') + ':' + GATEWAY.ui;
+
+/* Docker, the plant-floor network, the gateway container and its UI. Each part says what failed. In the Kōjō container there
+   is no docker command, and compose made the network: whether the gateway's page answers says the rest. */
+export async function gatewayCheck({ exec = run, fetch = globalThis.fetch, inDocker = IN_DOCKER, uiUrl = gatewayProbe(inDocker) } = {}) {
+  if (inDocker) {
+    const ui = await pageUp(uiUrl, fetch);
+    return { docker: { installed: true, running: true }, network: true, container: { status: ui.up ? 'running' : 'not answering', running: ui.up }, ui };
+  }
   const v = await exec('docker', ['version', '--format', '{{.Server.Version}}']);
   const docker = v.ok ? { installed: true, running: true, version: v.out } : v.code === 'ENOENT' ? { installed: false, running: false } : { installed: true, running: false, error: (v.err || v.out).split('\n')[0].slice(0, 300) };
   const out = { docker, network: null, container: null, ui: null };
@@ -63,11 +73,14 @@ export async function gatewayCheck({ exec = run, fetch = globalThis.fetch, uiUrl
       } catch { out.container = { id: id.slice(0, 12), status: 'unknown', running: false }; }
     } else { out.container = { status: 'missing', running: false }; }
   }
-  try {
-    const r = await fetch(uiUrl, { signal: AbortSignal.timeout(2500), redirect: 'manual' });
-    out.ui = { up: true, status: r.status };
-  } catch (e) { out.ui = { up: false, error: e.cause?.code || e.name || 'unreachable' }; }
+  out.ui = await pageUp(uiUrl, fetch);
   return out;
+}
+async function pageUp(url, fetch) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(2500), redirect: 'manual' });
+    return { up: true, status: r.status };
+  } catch (e) { return { up: false, error: e.cause?.code || e.name || 'unreachable' }; }
 }
 
 /* the check, at most every few seconds however often the page asks */

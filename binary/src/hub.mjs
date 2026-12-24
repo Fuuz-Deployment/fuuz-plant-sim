@@ -18,7 +18,8 @@ import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
-import { localHost } from './local.mjs';
+import { localHost, IN_DOCKER } from './local.mjs';
+import { gatewayProbe } from './setup.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, defaultReleaseSource, BROKER } from './release.mjs';
@@ -53,6 +54,9 @@ export function simNodeOptions(env = process.env) {
   return /--max-semi-space-size/.test(own) ? own : [own, SIM_NODE_OPTIONS].filter(Boolean).join(' ');
 }
 
+/* the shared MQTT broker: on this computer, or in kojo.compose.yml the container next to this one */
+const brokerHost = (inDocker = IN_DOCKER) => (inDocker ? 'mqtt-broker' : '127.0.0.1');
+
 /*
  * The environment fuuz-sim starts it with. Its own page and control API (UI_HOST) answer this computer only, as the
  * dashboard does; its protocol ports stay open, for the Fuuz gateway in Docker and other clients. The simulators in
@@ -60,15 +64,16 @@ export function simNodeOptions(env = process.env) {
  * sim.json, so it also holds for a simulator installed from an earlier release. UI_HOST in sim.json env wins.
  */
 export const PAGE_READ_BY_FUUZ = new Set(['weigh-scale']);
-export function simEnv(sim, dataDir, base = process.env) {
+export function simEnv(sim, dataDir, base = process.env, inDocker = IN_DOCKER) {
   const f = sim.fuuz || {};
   const fuuz = Object.fromEntries(Object.entries({
     FUUZ_PACKAGE_NAME: f.package, FUUZ_PACKAGE_VERSION: f.packageVersion, FUUZ_DASHBOARD_ROUTE: f.dashboardRoute, FUUZ_ROLE: f.role, FUUZ_DEVICES: (f.devices || []).join(',') || undefined,
     /* the shared sims gateway (setup.mjs GATEWAY): the simulator's own Connect to Fuuz guide and GET /api/fuuz/status */
-    ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: 'http://127.0.0.1:5990' } : {})
+    ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: gatewayProbe(inDocker) } : {})
   }).filter(([, v]) => v));
   const nodeOptions = simNodeOptions(base);
-  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), UI_HOST: PAGE_READ_BY_FUUZ.has(sim.id) ? '0.0.0.0' : '127.0.0.1', ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
+  const env = inDocker && sim.env?.BROKER_URL ? { ...sim.env, BROKER_URL: sim.env.BROKER_URL.replace('//localhost:', '//' + brokerHost(true) + ':') } : sim.env || {};
+  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), UI_HOST: inDocker || PAGE_READ_BY_FUUZ.has(sim.id) ? '0.0.0.0' : '127.0.0.1', ...env, UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
 
 function readSim(dir, suite = null) {
@@ -213,7 +218,7 @@ let brokerSeen = { at: 0, up: false };
 async function setupNeeds(s) {
   const out = [];
   if ((s.needs || []).includes('broker')) {
-    if (Date.now() - brokerSeen.at > 4000) { brokerSeen = { at: Date.now(), up: await canConnect('127.0.0.1', BROKER.port) }; }
+    if (Date.now() - brokerSeen.at > 4000) { brokerSeen = { at: Date.now(), up: await canConnect(brokerHost(), BROKER.port) }; }
     out.push({ kind: 'broker', ok: brokerSeen.up, port: BROKER.port, up: BROKER.up, project: BROKER.project, file: BROKER.file, rawUrl: BROKER.rawUrl });
   }
   for (const ip of missingLoopback(s.env)) { out.push({ kind: 'loopback', ok: false, ip, ...loopbackCommands(ip) }); }

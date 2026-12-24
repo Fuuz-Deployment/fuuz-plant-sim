@@ -33,3 +33,13 @@ test('listenLocal: loopback addresses only, this computer in Host, a local page 
   assert.equal(await call(port, { path: '/bad' }), 400, 'a bad path gets an answer');
   await assert.rejects(listenLocal(http.createServer(), port), { code: 'EADDRINUSE' });
 });
+
+test('listenLocal in the Kōjō container: every address, with the same Host and Origin checks', async t => {
+  const port = await freePort();
+  const front = await listenLocal(http.createServer((q, s) => s.end('ok')), port, { inDocker: true });
+  t.after(() => front.close());
+  assert.deepEqual(front.addresses.map(a => a.address), ['0.0.0.0']);
+  assert.equal(await call(port), 200);
+  assert.equal(await call(port, { host: '192.168.1.5:' + port }), 403);
+  assert.equal(await call(port, { method: 'POST', origin: 'https://evil.example' }), 403);
+});

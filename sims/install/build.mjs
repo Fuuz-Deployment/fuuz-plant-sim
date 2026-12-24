@@ -7,6 +7,7 @@
  *
  *   gateway.compose.yml                           the shared Fuuz device gateway stack (gateway/install), in Docker
  *   broker.compose.yml                            the shared plant-floor MQTT broker (broker/install), in Docker
+ *   kojo.compose.yml                              all of it in Docker: Fuuz Kōjō, the gateway and the broker (kojo-compose.mjs)
  *   README.md, fuuz.marketplace.json              the public repo's front page and its Fuuz Marketplace manifest
  *                                                 (install/marketplace; the release workflow commits them there)
  *   SHA256SUMS                                    every file above, for `sha256sum -c` / `shasum -a 256 -c`
@@ -14,18 +15,20 @@
  *   node install/build.mjs --sums     only SHA256SUMS, again, over every file now in dist/ (after the simulators and apps)
  *   node install/build.mjs            (from sims/)
  *   node install/build.mjs --list     the simulator ids (sources.json), as JSON
- *   node install/build.mjs --images   the images the release builds, as JSON [{ name, dockerfile }] (paths from sims/)
+ *   node install/build.mjs --images   the images the release builds, as JSON [{ name, dockerfile, app }] (paths from sims/; app: it holds
+ *                                    the Linux fuuz-sim executables, put in sims/ first)
  *
  * Where it is published:
  *   SIMS_RELEASE_REPO     owner/name of the public repo                       (default Fuuz-Deployment/factory-simulation-suite)
- *   SIMS_IMAGE_REGISTRY   where the gateway console image is, e.g. ghcr.io/fuuz-deployment  (default: its compose's)
- *   SIMS_IMAGE_TAG        the image tag the gateway compose pins, e.g. 1.0.0  (default: its compose's)
+ *   SIMS_IMAGE_REGISTRY   where the gateway console and Kōjō images are, e.g. ghcr.io/fuuz-deployment  (default: the gateway compose's)
+ *   SIMS_IMAGE_TAG        the image tag the compose files pin, e.g. 1.0.0  (default: the gateway compose's)
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appPackage, packageProblems } from './fuuz-packages.mjs';
+import { kojoCompose } from './kojo-compose.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'dist');
@@ -45,7 +48,7 @@ for (const k of ['short']) {
 }
 if (process.argv.includes('--list')) { console.log(JSON.stringify(sims.map(s => s.id))); process.exit(0); }
 if (process.argv.includes('--images')) {
-  console.log(JSON.stringify([{ name: 'gateway-console', dockerfile: 'gateway/console/Dockerfile' }]));
+  console.log(JSON.stringify([{ name: 'gateway-console', dockerfile: 'gateway/console/Dockerfile' }, { name: 'kojo', dockerfile: 'kojo/Dockerfile', app: true }]));
   process.exit(0);
 }
 
@@ -94,9 +97,11 @@ let gw = fs.readFileSync(path.join(here, '..', 'gateway', 'install', 'docker-com
 const ci = gw.match(CONSOLE);
 if (!ci) { throw new Error('gateway compose: the console image must be ${CONSOLE_IMAGE:-<registry>/plant-sim-gateway-console:<tag>}'); }
 if (/device-gateway-server:(?!latest\})/.test(gw)) { throw new Error('gateway compose: the Fuuz gateway image must stay :latest (never pin a gateway version)'); }
-gw = gw.replace(CONSOLE, `$1${process.env.SIMS_IMAGE_REGISTRY || ci[2]}/plant-sim-gateway-console:${process.env.SIMS_IMAGE_TAG || ci[3]}}`);
+const registry = process.env.SIMS_IMAGE_REGISTRY || ci[2], tag = process.env.SIMS_IMAGE_TAG || ci[3];
+gw = gw.replace(CONSOLE, `$1${registry}/plant-sim-gateway-console:${tag}}`);
 fs.writeFileSync(path.join(out, 'gateway.compose.yml'), gw);
 /* the shared MQTT broker, for the simulators with Needs = 'broker' */
 fs.copyFileSync(path.join(here, '..', 'broker', 'install', 'docker-compose.yml'), path.join(out, 'broker.compose.yml'));
+fs.writeFileSync(path.join(out, 'kojo.compose.yml'), kojoCompose({ gateway: gw.replaceAll('\r\n', '\n'), image: `${registry}/plant-sim-kojo`, tag }));
 writeSums();
 console.log(`dist (${baseUrl}): ${fs.readdirSync(out).join(', ')}`);

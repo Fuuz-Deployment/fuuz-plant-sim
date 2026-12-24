@@ -26,7 +26,7 @@ pushes a few facts to the MES in real time through store-and-forward, and the re
   settings go in `docker/.env` (gitignored).
 
 ## Run
-The engine (`sim/`) runs on this computer, not in Docker. The fuuz-sim app for Windows, macOS and Linux has it built in
+The engine (`sim/`) runs on this computer. The fuuz-sim app for Windows, macOS and Linux has it built in
 and starts it with the app; pick a plant in its console.
 
 From source (Node 22 or later):
@@ -39,7 +39,7 @@ It reads `OPCUA_PORT` (4850), `CONTROL_PORT` (4851), `STATE_FILE` (the saved pla
 the OPC UA endpoint advertises, comma list), `QDB_HTTP` (QuestDB's HTTP address, e.g. `http://localhost:9000`, for
 sim_truth and backfill) and `SIM_HOST_LABEL` / `SIM_HOST_DESCRIPTION` (the console's host banner).
 
-The edge stack around it stays in Docker and reaches the engine at `host.docker.internal`:
+The edge stack around it runs in Docker and reaches the engine at `host.docker.internal`:
 ```bash
 cd docker && cp .env.example .env
 docker compose up -d                           # QuestDB :9000/:8812, console :8085, harness :4853

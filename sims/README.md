@@ -6,7 +6,7 @@ ships them all: each simulator built as compiled JavaScript with its own product
 (Fuuz Kōjō). The `Fuuz-Deployment/factory-sim-*` repos they used to be released from are retired.
 They run on the user's computer in the **fuuz-sim** app (Windows, macOS, Linux: a dashboard to install and run them,
 and an MCP server). The Fuuz
-device gateway (`sims-gateway`) and the plant-floor MQTT broker stay in Docker next to them, and the gateway reaches each
+device gateway (`sims-gateway`) and the plant-floor MQTT broker run in Docker next to them, and the gateway reaches each
 simulator at `host.docker.internal:<host port>`, except the EtherNet/IP PLCs, which have fixed addresses of their own on
 the computer (198.18.0.31, .32 and .92, port 44818: [install/README.md](install/README.md)). This folder holds what ships around them:
 
@@ -24,7 +24,6 @@ the computer (198.18.0.31, .32 and .92, port 44818: [install/README.md](install/
 | `tools/` | sims-e2e.mjs (below), the Fuuz wiring scripts |
 
 **What each simulator is and why to use it:** [install/marketplace/README.md](install/marketplace/README.md).
-Plan and history: [PLAN.md](PLAN.md).
 
 ## The simulators' source
 

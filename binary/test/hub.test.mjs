@@ -58,6 +58,10 @@ test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz pa
   assert.equal(simEnv({ ui: 1 }, '/d', {}).UI_HOST, '127.0.0.1');
   assert.equal(simEnv({ id: 'weigh-scale', ui: 7141, env: { PRESET: 'platform-scale-60kg' } }, '/d', {}).UI_HOST, '0.0.0.0', 'one installed from an earlier release too');
   assert.equal(simEnv({ ui: 1, env: { UI_HOST: '0.0.0.0' } }, '/d', {}).UI_HOST, '0.0.0.0', 'sim.json can say otherwise');
+  const docker = simEnv({ ui: 1, fuuz: { package: 'P' } }, '/d', {}, true);
+  assert.deepEqual([docker.UI_HOST, docker.FUUZ_GATEWAY_PROBE, docker.FUUZ_GATEWAY_URL], ['0.0.0.0', 'http://sims-gateway:5990', 'http://localhost:5990'], 'in the Kōjō container');
+  const mqtt = { ui: 1, env: { BROKER_URL: 'mqtt://localhost:1883' } };
+  assert.deepEqual([simEnv(mqtt, '/d', {}).BROKER_URL, simEnv(mqtt, '/d', {}, true).BROKER_URL], ['mqtt://localhost:1883', 'mqtt://mqtt-broker:1883']);
   const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), reads = [];
   for (const id of fs.readdirSync(apps).filter(n => !n.startsWith('_') && fs.existsSync(path.join(apps, n, 'install', 'sim.json')))) {
     const sim = JSON.parse(fs.readFileSync(path.join(apps, id, 'install', 'sim.json'), 'utf8'));
@@ -402,6 +406,9 @@ test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status 
   assert.deepEqual(none.ui, { up: false, error: 'ECONNREFUSED' });
   const stopped = await gatewayCheck({ exec: async () => ({ ok: false, code: 1, err: 'Cannot connect to the Docker daemon\nmore' }), fetch: up });
   assert.deepEqual(stopped.docker, { installed: true, running: false, error: 'Cannot connect to the Docker daemon' });
+  const urls = [];
+  const inDocker = await gatewayCheck({ inDocker: true, exec: async () => assert.fail('no docker command in the container'), fetch: async u => { urls.push(u); return new Response('ok'); } });
+  assert.deepEqual([inDocker.container.running, inDocker.ui.up, urls], [true, true, ['http://sims-gateway:5990']]);
   let n = 0;
   const c = cachedCheck(async () => ++n);
   assert.deepEqual([await c(), await c(), await c({ refresh: true })], [1, 1, 2]);

@@ -1,5 +1,5 @@
 /*
- * mtconnect-cnc — one CNC machine per process, as an MTConnect agent (PLAN.md §4.3); src/launch.ts runs several.
+ * mtconnect-cnc — one CNC machine per process, as an MTConnect agent; src/launch.ts runs several.
  *
  * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT   agent HTTP port (default: the preset's settings.port, 5000 FANUC / Mori, 8082 Haas)
