@@ -99,6 +99,12 @@ It starts Fuuz Kōjō (http://localhost:4880), the gateway (http://localhost:599
 networks. Do not run it next to the app or the two files above: they use the same ports. `down` keeps the simulators and the
 pairing, `down -v` deletes them. After a restart, turn the simulators on again in Kōjō.
 
+To update: `docker compose -f kojo.compose.yml down`, download the new file over the old one, then
+`docker compose -f kojo.compose.yml pull` and `docker compose -f kojo.compose.yml up -d`.
+
+If Docker says a port is already in use, delete that port's line under `kojo:` in the file: the gateway still reaches the
+simulator.
+
 ### Connect to Fuuz
 
 1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
@@ -107,8 +113,8 @@ pairing, `down -v` deletes them. After a restart, turn the simulators on again i
 2. Open a simulator's page from the fuuz-sim dashboard. Its **Connect to Fuuz** steps link to its Fuuz package, the
    role to give yourself and its dashboard.
 
-To update the gateway: `docker compose -p fuuz-sims-gateway -f gateway.compose.yml pull gateway && docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d`.
-The pairing lives in the gateway's data volume: `down` keeps it, `down -v` forgets it.
+To update the gateway next to the app: `docker compose -p fuuz-sims-gateway -f gateway.compose.yml pull gateway && docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d`.
+The pairing lives in the gateway's data volume: `down` keeps it. Kōjō's Help › Connecting a gateway has the command that forgets it.
 
 ### The gateway on each computer
 
@@ -120,7 +126,8 @@ The pairing lives in the gateway's data volume: `down` keeps it, `down -v` forge
 | Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. With Docker Engine inside WSL instead of Docker Desktop, that name is the WSL VM, not Windows: run fuuz-sim inside WSL there | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
 
 On a Linux machine without a desktop (a server you reach over SSH) no browser opens: forward the ports and open them
-on your own computer, e.g. `ssh -L 5990:localhost:5990 -L 4860:localhost:4860 <server>`.
+on your own computer, e.g. `ssh -L 4880:localhost:4880 -L 5990:localhost:5990 -L 4860:localhost:4860 <server>`. Add one `-L` for each simulator
+page you want to open; its port is on the simulator's page in Kōjō.
 
 ## Bundles
 

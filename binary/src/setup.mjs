@@ -33,7 +33,9 @@ export const COMMANDS = {
   up: 'docker compose -p ' + GATEWAY.project + ' -f docker-compose.yml up -d',
   restart: 'docker compose -p ' + GATEWAY.project + ' restart gateway',
   logs: 'docker compose -p ' + GATEWAY.project + ' logs --tail 100 gateway',
-  status: 'docker compose -p ' + GATEWAY.project + ' ps'
+  status: 'docker compose -p ' + GATEWAY.project + ' ps',
+  /* forget the pairing. In kojo.compose.yml `down -v` would delete the simulators and Kōjō's settings too */
+  forget: IN_DOCKER ? 'docker compose -p fuuz-kojo rm -sf console gateway init\ndocker volume rm fuuz-kojo_gateway-data\ndocker compose -f kojo.compose.yml up -d' : 'docker compose -p ' + GATEWAY.project + ' down -v'
 };
 
 /* A Mac app started from its icon gets only the system's PATH, not the shell's, so the docker command is not found even

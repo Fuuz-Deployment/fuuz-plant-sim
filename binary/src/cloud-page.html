@@ -87,9 +87,9 @@
         '<p><b>Today you bring your own tunnel.</b> The Fuuz tunnel service, which will hand out a hostname and a connector token, is not available yet. Until then:</p><ol>' +
         '<li>In Cloudflare, on a zone (domain) you own: Zero Trust › Networks › Tunnels › <b>Create a tunnel</b> (cloudflared). Copy its token.</li>' +
         '<li>Give the tunnel a <b>public hostname</b>, for example <code>kojo.example.com</code>, with the service <code>http://127.0.0.1:' + esc(st.port || 4895) + '</code>.</li>' +
-        '<li>Download cloudflared yourself (' + esc(APP) + ' does not). On the <a href="#/cloud/tunnel">Tunnel</a> tab choose <b>cloudflared</b> and give its full path, the token and the hostname.</li>' +
+        '<li>Download cloudflared yourself (' + esc(APP) + ' does not)' + (G().inDocker ? ', the Linux build, and copy it into the container: <code>docker cp cloudflared fuuz-kojo:/data/cloudflared</code>. Its full path there is <code>/data/cloudflared</code>' : '') + '. On the <a href="#/cloud/tunnel">Tunnel</a> tab choose <b>cloudflared</b> and give its full path, the token and the hostname.</li>' +
         '<li>In the zone\'s Security › Bots, turn off <b>Bot Fight Mode</b>. Fuuz calls from AWS with a non-browser client, and with it on Cloudflare answers with a "Just a moment..." challenge that never reaches ' + esc(APP) + '.</li></ol>' +
-        '<p class="sub2">Local only answers at <code>http://127.0.0.1:' + esc(st.port || 4895) + '</code> on this computer: good for trying these steps, but Fuuz cloud cannot reach it.</p>' +
+        '<p class="sub2">Local only answers at <code>http://127.0.0.1:' + esc(st.port || 4895) + '</code> ' + (G().inDocker ? 'inside the Kōjō container' : 'on this computer') + ': good for trying these steps, but Fuuz cloud cannot reach it.</p>' +
         '<p><a class="btn small" href="#/cloud/tunnel">Open the Tunnel tab</a></p>';
     },
     expose(g) {
@@ -193,7 +193,7 @@
         '<span>This install</span><span><code>' + esc(d.install?.installId) + '</code> <span class="sub2">(keys start kojo_' + esc(d.install?.installId) + '_)</span></span></div>' +
         '<form class="settings" id="cloudsetform" data-own autocomplete="off" style="margin-top:16px">' +
         '<label for="cpv">Provider</label><select id="cpv"><option value="local"' + (st.provider === 'local' ? ' selected' : '') + '>Local only (this computer)</option><option value="cloudflared"' + (st.provider === 'cloudflared' ? ' selected' : '') + '>cloudflared</option></select>' +
-        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared" value="' + esc(st.cloudflaredPath || '') + '"><div class="formhelp">Kōjō does not download it. Its full path.</div>' +
+        '<label for="cbin">cloudflared binary</label><input type="text" id="cbin" placeholder="' + (G().inDocker ? '/data/cloudflared' : 'C:\\Tools\\cloudflared.exe or /opt/homebrew/bin/cloudflared') + '" value="' + esc(st.cloudflaredPath || '') + '"><div class="formhelp">Kōjō does not download it. Its full path.</div>' +
         '<label for="ctok">Connector token</label><input type="password" id="ctok" placeholder="' + (st.hasToken ? 'saved (paste a new one to replace it)' : 'your Cloudflare tunnel\'s token') + '"><div class="formhelp">Today: the token of a tunnel in your own Cloudflare account (Zero Trust › Networks › Tunnels); later, from the Fuuz tunnel service. Kept in a file only your user can read; never shown again.</div>' +
         '<label for="chost">Hostname</label><input type="text" id="chost" placeholder="kojo.example.com" value="' + esc(st.hostname || '') + '"><div class="formhelp">The tunnel\'s public hostname, routed in Cloudflare to http://127.0.0.1:' + esc(st.port) + '. Fuuz calls https://&lt;hostname&gt;/s/&lt;simulator&gt;/&lt;face&gt;/.</div>' +
         '<label for="cport">Listener port</label><input type="number" id="cport" min="1024" max="65535" value="' + esc(st.port) + '">' +
