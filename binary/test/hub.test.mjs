@@ -57,6 +57,7 @@ test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () =>
 test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz package reads that port from the gateway', () => {
   assert.equal(simEnv({ ui: 1 }, '/d', {}).UI_HOST, '127.0.0.1');
   assert.equal(simEnv({ id: 'weigh-scale', ui: 7141, env: { PRESET: 'platform-scale-60kg' } }, '/d', {}).UI_HOST, '0.0.0.0', 'one installed from an earlier release too');
+  assert.equal(simEnv({ id: 'opcua-mes', ui: 7012 }, '/d', {}).UI_HOST, '0.0.0.0', 'Bootcamp 301 reads its REST API from the gateway');
   assert.equal(simEnv({ ui: 1, env: { UI_HOST: '0.0.0.0' } }, '/d', {}).UI_HOST, '0.0.0.0', 'sim.json can say otherwise');
   const docker = simEnv({ ui: 1, fuuz: { package: 'P' } }, '/d', {}, true);
   assert.deepEqual([docker.UI_HOST, docker.FUUZ_GATEWAY_PROBE, docker.FUUZ_GATEWAY_URL], ['0.0.0.0', 'http://sims-gateway:5990', 'http://localhost:5990'], 'in the Kōjō container');
