@@ -77,6 +77,8 @@ test('speed, pause and resume set params; bad factors are usage errors', async (
   assert.equal((await cli('resume')).doc.data.paused, false);
   const before = calls.length;
   assert.equal((await cli('speed', '9000')).code, EXIT.USAGE);
+  assert.equal((await cli('speed', '')).code, EXIT.USAGE);
+  assert.equal((await cli('start', 'food-beverage', '--seed', '1.5')).code, EXIT.USAGE);
   assert.equal(calls.length, before, 'nothing is sent on a usage error');
 });
 

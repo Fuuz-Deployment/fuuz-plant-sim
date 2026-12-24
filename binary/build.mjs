@@ -18,6 +18,7 @@ import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { removeSignature, sign, verify } from './macho.mjs';
+import { packageDir, productionPackages, thirdPartyNotices } from './notices.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..');
@@ -102,12 +103,12 @@ async function pack() {
   }
 
   log('bundle app.cjs, version ' + VERSION);
-  const common = { bundle: true, platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'none',
+  const common = { bundle: true, platform: 'node', target: 'node22', logLevel: 'warning', legalComments: 'none', metafile: true, absWorkingDir: REPO,
     /* optional providers node-opcua's deps import only when configured; not installed, not used */
     external: ['proper-lockfile'], plugins: [importMetaPlugin], loader: { '.html': 'text', '.svg': 'text', '.yml': 'text' }, nodePaths: [path.join(REPO, 'sim', 'node_modules'), path.join(REPO, 'contracts', 'node_modules')] };
-  await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), define: { 'process.env.FUUZ_SIM_BUILD_VERSION': JSON.stringify(VERSION) }, banner: { js: 'var __rtRoot = __dirname;' } });
+  const app = await esbuild.build({ ...common, entryPoints: [path.join(HERE, 'src', 'app.mjs')], format: 'cjs', outfile: path.join(RUNTIME, 'app.cjs'), define: { 'process.env.FUUZ_SIM_BUILD_VERSION': JSON.stringify(VERSION) }, banner: { js: 'var __rtRoot = __dirname;' } });
   log('bundle the backfill worker');
-  await esbuild.build({
+  const worker = await esbuild.build({
     ...common, entryPoints: [path.join(REPO, 'sim', 'src', 'backfill-worker.mjs')], format: 'esm', outfile: path.join(RUNTIME, 'sim', 'src', 'backfill-worker.mjs'),
     banner: { js: 'import { createRequire as __cr } from "node:module"; import { fileURLToPath as __fu } from "node:url"; const require = __cr(import.meta.url); const __rtRoot = __fu(new URL("../../", import.meta.url));' }
   });
@@ -117,16 +118,23 @@ async function pack() {
   copyDir(path.join(REPO, 'hierarchy'), path.join(RUNTIME, 'hierarchy'));
   /* the MCP server's skills (cli/src/mcp.mjs reads <runtime>/.claude/skills) */
   copyDir(path.join(REPO, '.claude', 'skills'), path.join(RUNTIME, '.claude', 'skills'));
-  for (const f of fs.readdirSync(path.join(REPO, 'contracts')).filter(f => f.endsWith('.schema.json') || f === 'questdb.sql')) {
+  for (const f of fs.readdirSync(path.join(REPO, 'contracts')).filter(f => f.endsWith('.schema.json') || ['questdb.sql', 'profile.md'].includes(f))) {
     fs.mkdirSync(path.join(RUNTIME, 'contracts'), { recursive: true });
     fs.copyFileSync(path.join(REPO, 'contracts', f), path.join(RUNTIME, 'contracts', f));
   }
+  copyDir(path.join(REPO, 'contracts', 'fixtures', 'profiles', 'example'), path.join(RUNTIME, 'contracts', 'fixtures', 'profiles', 'example'));
   fs.mkdirSync(path.join(RUNTIME, 'sim'), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'sim', 'package.json'), path.join(RUNTIME, 'sim', 'package.json'));
   copyDir(path.join(REPO, 'ui', 'dist'), path.join(RUNTIME, 'ui'));
   copyDir(path.join(REPO, 'sim', 'node_modules', 'node-opcua-nodesets', 'nodesets'), path.join(RUNTIME, 'sim', 'node_modules', 'node-opcua-nodesets', 'nodesets'));
   for (const f of packageJsons) { const d = path.join(RUNTIME, repoRel(f)); fs.mkdirSync(path.dirname(d), { recursive: true }); fs.copyFileSync(f, d); }
   log(packageJsons.size + ' package.json files for packages that find themselves');
+
+  const packages = new Set([app, worker].flatMap(r => Object.keys(r.metafile.inputs)).map(f => packageDir(path.resolve(REPO, f))).filter(Boolean));
+  for (const d of [...productionPackages(path.join(REPO, 'ui')), path.join(REPO, 'sim', 'node_modules', 'node-opcua-nodesets')]) { packages.add(d); }
+  fs.writeFileSync(path.join(RUNTIME, 'THIRD_PARTY_NOTICES.txt'), thirdPartyNotices(packages, { node: { version: process.version, text: await nodeLicence() } }));
+  fs.writeFileSync(path.join(RUNTIME, 'LICENSE.txt'), ['NOTICE', 'LICENSE'].map(f => fs.readFileSync(path.join(REPO, f), 'utf8').trim()).join('\n\n\n') + '\n');
+  log('third-party notices: ' + packages.size + ' packages and Node.js');
 
   /* the pack: gzip( uint32 headerLength | header | bytes ), read by launcher.cjs */
   const files = [];
@@ -145,6 +153,17 @@ async function pack() {
   fs.writeFileSync(path.join(OUT, 'runtime.id'), id);
   fs.copyFileSync(path.join(HERE, 'src', 'launcher.cjs'), path.join(OUT, 'launcher.cjs'));
   log('runtime ' + id + ': ' + files.length + ' files, ' + (body.length / 1e6).toFixed(1) + ' MB, packed ' + (gz.length / 1e6).toFixed(1) + ' MB');
+}
+
+/* Node's licence: next to the Node that runs this, else (a packaged Node without it) from its release */
+async function nodeLicence() {
+  const bin = path.dirname(process.execPath);
+  const file = [path.join(bin, 'LICENSE'), path.join(bin, '..', 'LICENSE')].find(f => fs.existsSync(f) && fs.readFileSync(f, 'utf8').startsWith('Node.js is licensed'));
+  if (file) { return fs.readFileSync(file, 'utf8'); }
+  const url = `https://raw.githubusercontent.com/nodejs/node/${process.version}/LICENSE`;
+  const res = await fetch(url);
+  if (!res.ok) { throw new Error('no Node.js licence: ' + res.status + ' ' + url); }
+  return res.text();
 }
 
 /* ── exe ── */

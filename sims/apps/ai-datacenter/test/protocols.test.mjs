@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import ModbusRTU from 'modbus-serial';
 import { main } from '../src/main.ts';
 import { BLOCKS, allPoints } from '../src/points.ts';
@@ -68,6 +70,9 @@ test('Modbus writes: FC6 setpoint, range check (exception 03), read-only (except
     await c.writeRegisters(1000, [315]);
     assert.equal(ctx.sim.get('SP_CduASupplySP').value, 31.5);
     await c.writeRegisters(1000, [300]); await c.writeRegister(1005, 1200);
+    /* CDU-A and CDU-B supply setpoints: the second is out of range, so neither is written */
+    await assert.rejects(c.writeRegisters(1000, [310, 9990]), e => e.modbusCode === 3);
+    assert.equal(ctx.sim.get('SP_CduASupplySP').value, 30, 'a refused request writes nothing');
   } finally { c.close(() => {}); }
 });
 
@@ -109,6 +114,15 @@ test('Prometheus API: selectors, regex on __name__, aggregation, topk, errors', 
   assert.equal(r.j.data.result[0].value[1], '288');
   r = await q('rate(DCGM_FI_DEV_TOTAL_ENERGY_CONSUMPTION[5m])');
   assert.equal(r.status, 400); assert.equal(r.j.errorType, 'bad_data');
+  const t0 = Date.now();
+  r = await q('{__name__=~"(([A-Z_]+)+)+x"}');
+  assert.deepEqual([r.status, r.j.errorType], [503, 'timeout'], 'a catastrophic regex is cut off');
+  assert.ok(Date.now() - t0 < 2000);
+  r = await q('sum by (constructor) (slurm_gpus_total)');
+  assert.deepEqual(r.j.data.result[0].metric, {}, 'a label nobody has');
+  const at = async t => fetch(`http://127.0.0.1:${P.prom}/api/v1/query?query=slurm_gpus_total&time=${t}`).then(async x => ({ status: x.status, j: await x.json() }));
+  assert.equal((await at('2026-01-15T08:00:00Z')).j.data.result[0].value[0], 1768464000);
+  assert.equal((await at('soon')).status, 400);
   r = await fetch(`http://127.0.0.1:${P.prom}/api/v1/query`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'query=up%7Bjob%3D%22slurm%22%7D' }).then(x => x.json());
   assert.equal(r.data.result.length, 1);
   const root = await fetch(`http://127.0.0.1:${P.prom}/`, { redirect: 'manual' });
@@ -170,4 +184,36 @@ test('device faults reach every face: protocol error → 503, power off closes t
   await api('DELETE', '/api/faults/' + f.id);
   await sleep(300);
   assert.equal((await fetch(`http://127.0.0.1:${P.prom}/-/ready`)).status, 200);
+});
+
+for (const face of ['modbus', 'prom']) {
+  test(`${face}: a port taken while the power is off is tried again until it is free`, async () => {
+    const taken = net.createServer(), port = face === 'modbus' ? ctx.server.port : P.prom;
+    const seq0 = ctx.sim.log.seq, errors = () => ctx.sim.log.entries.filter(e => e.seq > seq0 && e.dir === 'error' && /trying again/.test(e.summary)).length;
+    const answers = () => new Promise(r => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+    const f = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+    try {
+      await sleep(300);
+      await new Promise((r, j) => taken.once('error', j).listen(port, '0.0.0.0', r));
+      ctx.sim.clearFault(f.id);
+      await sleep(300);
+      assert.equal(errors(), 1);
+    } finally { await new Promise(r => taken.close(r)); }
+    await sleep(2500);
+    assert.equal(await answers(), true);
+  });
+}
+
+test('a port taken at the first start stops the program', async () => {
+  const taken = net.createServer();
+  await new Promise(r => taken.listen(0, '0.0.0.0', r));
+  const env = { ...process.env, STATE_FILE: path.join(tmp, 'first.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PROTOCOL_PORT: '0', DCGM_PORT: '0', PROM_PORT: String(taken.address().port), REDFISH_PORT: '0', SLURM_PORT: '0' };
+  const p = spawn(process.execPath, [fileURLToPath(new URL('../src/main.ts', import.meta.url))], { env });
+  let err = '';
+  p.stderr.on('data', d => { err += d; });
+  const timer = setTimeout(() => p.kill(), 15000);
+  const code = await new Promise(r => p.on('close', r));
+  clearTimeout(timer); taken.close();
+  assert.equal(code, 1, err);
+  assert.match(err, /EADDRINUSE/);
 });

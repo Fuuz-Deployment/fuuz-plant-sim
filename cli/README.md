@@ -21,11 +21,15 @@ Needs Node 22 and `npm install` in `contracts/` (ajv). It has no dependencies of
 | `lint [--profile id] [--strict]` | validate plus advice: size S under ~150 tags, every size under the sim's 2000 OPC UA sessions (the Fuuz gateway opens one per point). `--strict` fails on warnings. |
 | `new plant <id> [--from <plantType>] [--name ".."]` | a starter plant (utilities area: compressor + chiller) or a copy of a shipped one, in `profiles/<id>/profile.json` |
 | `new archetype <id> --from <archetype>` | a copy of an archetype to edit, in `profiles/_archetypes/<id>.json` |
-| `profile <plantType>` | one plant type's profile document |
+| `profile <plantType>` | one plant type's profile document. `save` takes this output, with or without `--json`. |
 | `save plant\|archetype <file.json\|->` | write a whole document under its id, then validate it. An invalid document is still saved, and the result lists why it will not run. |
-| `delete plant\|archetype <id>` | remove one; an archetype a plant still uses is refused |
+| `delete plant\|archetype <id>` | remove one of your own; an archetype a plant still uses is refused |
 
 `new` never overwrites without `--force`. `--root <dir>` (or `PLANT_SIM_ROOT`) points at another checkout.
+
+**Shipped plants and archetypes are read-only** for `new --force`, `save` and `delete` (`READ_ONLY`). In a checkout those
+are the ones git tracks (without git: the list in `src/shipped.json`; its test says when to update it). To change one, edit
+its file, or pass `--shipped`. Over MCP they are always read-only.
 
 ### Custom plants (the fuuz-sim binary)
 In the binary the catalogue is two folders: the shipped plants, then the user's own
@@ -40,7 +44,8 @@ folder. `contracts/lib/resolve.mjs` `loadCatalog` takes the list of folders.
 `authoring_reference`, `list_archetypes`, `get_plant`, `create_plant`, `save_plant`,
 `validate_plant`, `preview_plant`, `start_plant`, `inject_failure`, `get_machine` and the rest
 (`src/mcp.mjs` `TOOLS`). Each tool returns the `--json` document of its command, so the CLI and the
-tools cannot drift apart. The server's instructions carry the authoring workflow, so a client needs
+tools cannot drift apart. Arguments are checked against each tool's schema first (`USAGE`), and calls run one at a
+time in order. `plant-sim mcp` takes `--root` and `--api`. The server's instructions carry the authoring workflow, so a client needs
 no skill file. `save_plant` takes the whole profile document, so a client without file access can
 build a plant.
 

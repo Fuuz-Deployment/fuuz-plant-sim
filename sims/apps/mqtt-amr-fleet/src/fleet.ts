@@ -53,28 +53,37 @@ export interface Mission {
   source: string; types: RobotKind[]; phase: string; times: Record<string, string>;
   /* requested missions only (a template mission has no pinned key: the WMS may re-slot it) */
   pinned?: string | null; load?: string | null; requestId?: string | null;
+  /* its record in Fuuz, when a robot got it by asking (server/fuuz-missions.ts) */
+  fuuzId?: string;
   doneAt?: number;
+  /* the robot whose order for it was canceled: not that one again for a while */
+  avoid?: { robot: string; until: number };
 }
 export interface DoneMission {
-  id: string; type: string; name: string; robot: string; result: string; durationS: number; onTime: boolean; doneAt: string; stops: string[];
-  phase: string; source: string; requestId: string | null; load: string | null; times: Record<string, string>;
+  id: string; type: string; name: string; robot: string | null; result: string; durationS: number; onTime: boolean; doneAt: string; stops: string[];
+  phase: string; source: string; requestId: string | null; load: string | null; times: Record<string, string>; requested: boolean;
 }
 export type OrderActionType = 'pick' | 'drop' | 'startCharging';
 /* a robot's task: drive to dest and run action there */
 export type Task =
   | { kind: 'mission'; mission: Mission; dest: string; action: StopAction }
   | { kind: 'charge' | 'park'; dest: string; action: 'startCharging' | null }
-  | { kind: 'order'; orderId: string; dest: string; action: OrderActionType | null; actionId: string | number | null | undefined };
-export interface OrderAction { actionId: string | number; actionType: OrderActionType; nodeId: string; status: string; blockingType: 'HARD' }
+  /* a master control's order: drive to its node idx (dest); the order holds the actions */
+  | { kind: 'order'; orderId: string; dest: string; idx: number; action: null };
+export interface OrderAction { actionId: string | number; actionType: OrderActionType; nodeId: string; status: string; blockingType: 'HARD'; seq?: number; result?: string }
 export interface Order {
-  orderId: string; orderUpdateId: number; baseSeq: number;
-  nodes: Array<{ nodeId: string; sequenceId: number }>;
+  orderId: string; orderUpdateId: number; key: string;
+  nodes: Array<{ nodeId: string; sequenceId: number; released?: boolean }>;
   edges: Array<{ edgeId: string | undefined; sequenceId: number; startNodeId: string; endNodeId: string }>;
   actions: OrderAction[]; done: boolean;
+  /* a master control's order: the index of its last node reached (-1 = none yet), and whether it was canceled */
+  master?: { pos: number; canceled: boolean };
 }
 export interface Segment { from: string; to: string; len: number; s: number }
 export type Wait =
   | { since: number; for: 'station' | 'route'; what: string; reslotted?: boolean }
+  /* at the end of a master order's released nodes */
+  | { since: number; for: 'base'; what: string }
   | { since: number; for: 'traffic'; what: string; by: string | undefined; step: number };
 export interface Load { loadId: string; loadType: LoadType; weight: number }
 export interface InstantState { actionId: string; actionType: string; actionStatus: string; resultDescription?: string | undefined }
@@ -93,13 +102,20 @@ export interface Robot {
   next: { estop: number; obstacle: number; lost: number; fault: number };
   locScore: number; avoid: Map<string, number>;
   offLane?: boolean;
+  /* pulled over next to an aisle node: 0 = on the node, 1 = clear of the intersection, in one of its four corners */
+  pull: number; corner: number;
+  masterOrder: Order | null;
+  /* sent to a charger by a request: it charges to the target before it takes other work */
+  chargeFull: boolean;
+  canceling: InstantState | null;
   orderError?: { errorType: string; text: string; orderId: string; until: number } | null;
 }
 export interface FleetEvent { timestamp: string; level: string; type: string; robot: string | null; missionId: string | null | undefined; text: string }
 export interface VdaError { errorType: string; errorLevel: string; errorDescription: string; errorReferences: Array<{ referenceKey: string; referenceValue: string | undefined }> }
 export type MissionRequestResult =
   | { accepted: true; missionId: string; requestId: string | null; mission: ReturnType<FleetRuntime['missionView']> }
-  | { accepted: false; reason: string; requestId: unknown };
+  /* retry: the mission is fine, but not for this robot or not now */
+  | { accepted: false; reason: string; requestId: unknown; retry?: boolean };
 /* what the runtime tells its listeners (the publisher): an event, a robot worth a VDA state now, a mission change */
 export type FleetSignal = ['event', FleetEvent] | ['robot', Robot] | ['mission', Mission];
 export type FleetListener = (...a: FleetSignal) => void;
@@ -111,6 +127,11 @@ const num = (v: unknown, d: number): number => (v !== '' && v !== null && v !== 
 interface XY { x: number; y: number }
 const dist = (a: XY, b: XY): number => Math.hypot(a.x - b.x, a.y - b.y);
 const ang = (a: XY, b: XY): number => Math.atan2(b.y - a.y, b.x - a.x);
+/* a key of a lookup table, not of Object.prototype */
+const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined);
+/* where a robot without a route waits: this far (m, on x and y) from its aisle node, clear of robots crossing it */
+const PULL_M = 1.8, PULL_SPEED = 0.8;
+const CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 /* a node of the site graph (ids from the graph itself, or checked against it) */
 const nd = (id: string): SiteNode => nodeById[id]!;
@@ -171,6 +192,7 @@ export class FleetRuntime {
   stats!: Stats;
   robots!: Robot[];
   nextGen!: Record<string, number>;
+  demand!: number;
   nextAisle!: number;
   nextCharger!: number;
   shift!: { serial: number; letter: string | undefined; inShift: number; start: string };
@@ -229,8 +251,9 @@ export class FleetRuntime {
     this.blocked = new Map();    /* edgeId -> { reason, until } */
     this.chargerDown = new Map(); /* stationId -> until */
     this.queue = []; this.active = new Map(); this.done = []; this.events = this.events || [];
-    this.mSeq = 1000 + Math.floor(this.rng.next() * 8000);
-    this.oSeq = 1;
+    /* ids go on from the clock (one per 10 s), so a restart does not use an id again */
+    this.mSeq = Math.max(this.mSeq || 0, 1000, Math.floor(((this.sim.clock?.() ?? Date.now()) - Date.UTC(2026, 0, 1)) / 10000));
+    this.oSeq = Math.max(this.oSeq || 0, this.mSeq);
     this.stats = {
       completed: 0, failed: 0, late: 0, distance: 0, energyKwh: 0, trafficWaits: 0,
       mph: new Rate(3600, 110), waitsPh: new Rate(3600, 8), onTime: new Mean(0.95, 0.05), missionS: new Mean(205), queueS: new Mean(45), util: 0.55
@@ -244,13 +267,14 @@ export class FleetRuntime {
         estop: null, obstacle: null, lost: null, fault: null, paused: false, mode: 'AUTOMATIC', lowWarned: false,
         distance: 0, busyS: 0, missionsDone: 0, idleSince: 0, state: 'IDLE', stateSince: 0,
         next: { estop: this.exp(c.estopMtbfS), obstacle: this.exp(c.obstacleMtbfS), lost: this.exp(c.locLossMtbfS), fault: this.exp(c.driveFaultMtbfS) },
-        locScore: r3(this.uni(0.86, 0.97)), avoid: new Map()
+        locScore: r3(this.uni(0.86, 0.97)), avoid: new Map(), pull: 0, corner: 0, masterOrder: null, canceling: null, chargeFull: false
       };
       this.claims.set(d.home, d.serial);
       return r;
     });
     /* robots that start on a charger and need it are charging */
     for (const r of this.robots) { if (stationById[r.node]?.kind === 'charger' && r.battery < c.chargeTargetPct) { r.charging = true; } }
+    this.demand = this.demandNow();
     this.nextGen = Object.fromEntries(Object.keys(MISSIONS).map(k => [k, this.genGap(k)]));
     this.nextAisle = this.exp(c.aisleBlockMtbfS);
     this.nextCharger = this.exp(c.chargerFaultMtbfS);
@@ -287,15 +311,13 @@ export class FleetRuntime {
     s.distance = h * 10 * 0.55 * 1.3 * 3600; s.energyKwh = h * 10 * 0.45; s.trafficWaits = Math.floor(h * 8);
   }
 
-  genGap(k: string): number {
-    const c = this.cfg, t = MISSIONS[k]!;
-    /* settings.fleet.demandPct x the Sim_DemandPct control (both % of the templates' ratePerH) */
-    const rate = (t.ratePerH * (Math.max(0, num(c.demandPct, 100)) / 100) * Math.max(0, num(this.controlValue('DemandPct', 100), 100))) / 100;
-    return rate > 0 ? this.exp(3600 / rate) : 1e9;
-  }
+  /* seconds to the next mission of a type at 100 % demand; step() runs it down at the demand of the moment */
+  genGap(k: string): number { return this.exp(3600 / MISSIONS[k]!.ratePerH); }
+  /* settings.fleet.demandPct x the Sim_DemandPct control (both % of the templates' ratePerH), as a factor */
+  demandNow(): number { return (Math.max(0, num(this.cfg.demandPct, 100)) * Math.max(0, num(this.controlValue('DemandPct', 100), 100))) / 10000; }
 
   newMission(k: string, opts: { priority?: number; source?: string } = {}): Mission | null {
-    const t = MISSIONS[k];
+    const t = own(MISSIONS, k);
     if (!t) { return null; }
     if (this.queue.length >= this.cfg.maxQueue) { return null; }
     const stops = t.stops.map(([opts_, action]): Stop => ({ station: opts_[Math.floor(this.rng.next() * opts_.length)]!, action }));
@@ -327,29 +349,31 @@ export class FleetRuntime {
   /* A mission request from a user (dashboard through Fuuz, REST, MQTT): validated, then queued for the dispatcher.
      req { type, from, to, robot ('any' or a serial), priority 1-3, load, requestId }. Returns { accepted, missionId, mission }
      or { accepted: false, reason }. */
-  requestMission(body: unknown = {}, source = 'REST'): MissionRequestResult {
+  requestMission(body: unknown = {}, source = 'REST', fuuz?: { id: string; fuuzId: string }): MissionRequestResult {
     const c = this.cfg;
     const raw = body && typeof body === 'object' ? (body as { requestId?: unknown }).requestId : undefined;
-    const reject = (reason: string): MissionRequestResult => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: raw || null }; };
+    const reject = (reason: string, retry = false): MissionRequestResult => { this.event('WARNING', 'request', `Mission request from ${source} rejected: ${reason}`); return { accepted: false, reason, requestId: raw || null, ...(retry ? { retry } : {}) }; };
     const decoded = missionRequest(body);
     if (!decoded.ok) { return reject(decoded.error); }
     const req = decoded.value;
     const str = (v: unknown): string => (v === undefined || v === null ? '' : String(v).trim());
-    const type = str(req.type), def: MissionDef | undefined = REQUEST_TYPES[type] || MISSIONS[type];
+    const type = str(req.type), def: MissionDef | undefined = own<MissionDef>(REQUEST_TYPES, type) || own<MissionDef>(MISSIONS, type);
     if (!def) { return reject(`unknown mission type "${type}"; one of ${[...Object.keys(REQUEST_TYPES), ...Object.keys(MISSIONS)].join(', ')}`); }
     let priority = def.priority;
     if (str(req.priority)) { priority = Number(req.priority); if (![1, 2, 3].includes(priority)) { return reject('priority must be 1, 2 or 3'); } }
     const load = str(req.load);
     if (load && (load.length > 40 || !/^[A-Za-z0-9 ._/()-]+$/.test(load))) { return reject('load: up to 40 letters, digits, spaces and . _ / ( ) -'); }
-    if (this.queue.length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`); }
+    /* the fleet's own demand must not lock users out */
+    if (this.queue.filter(m => 'pinned' in m).length >= c.maxQueue) { return reject(`the mission queue is full (${c.maxQueue})`, true); }
     const rs = str(req.robot);
     let robot: Robot | null = null;
     if (rs && rs.toLowerCase() !== 'any') {
       robot = this.robots.find(r => r.serial === rs.toUpperCase()) ?? null;
       if (!robot) { return reject(`unknown robot ${rs}`); }
-      if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`); }
-      if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`); }
-      if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`); }
+      if (!def.types.includes(robot.type)) { return reject(`${robot.serial} is a ${robot.type} robot; a ${def.name} needs a ${def.types.join(' or ')} robot`, true); }
+      if (robot.fault || robot.estop || robot.lost) { return reject(`${robot.serial} is not available: ${robot.fault ? 'faulted (' + robot.fault.code + ')' : robot.estop ? 'emergency stop' : 'localization lost'}`, true); }
+      if (robot.loads.length && !robot.mission && type !== 'charge' && type !== 'park') { return reject(`${robot.serial} still carries a load from a master control order; it must be dropped first`, true); }
+      if (type !== 'charge' && robot.battery < c.lowBatteryPct + 3) { return reject(`${robot.serial} battery is low (${Math.round(robot.battery)} %); send it to a charger first`, true); }
     } else if (def.needs?.includes('robot')) { return reject(`choose a robot to ${type === 'charge' ? 'charge' : 'park'}`); }
     else if (!this.robots.some(r => def.types.includes(r.type) && !r.fault && !r.estop && !r.lost)) { return reject(`no ${def.types.join(' or ')} robot is available (all faulted, e-stopped or lost)`); }
     const station = (v: unknown, kinds: StationKind[], what: string): { err: string; id?: undefined } | { id: string; err?: undefined } => {
@@ -372,16 +396,16 @@ export class FleetRuntime {
       if (to) {
         const b = station(to, [kind], type === 'charge' ? 'charger' : 'parking spot');
         if (b.err !== undefined) { return reject(b.err); }
-        if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`); }
+        if (type === 'charge' && this.chargerDown.has(to)) { return reject(`${to} is out of service`, true); }
       } else {
         to = this.freeSpot(robot, kind);
-        if (!to) { return reject(`no free ${type === 'charge' ? 'charger' : 'parking spot'}`); }
+        if (!to) { return reject(`no free ${type === 'charge' ? 'charger' : 'parking spot'}`, true); }
       }
       stops = [{ station: to, action: type === 'charge' ? 'startCharging' : null }];
     } else {
       stops = (def.stops || []).map(([o, action]): Stop => ({ station: o[Math.floor(this.rng.next() * o.length)]!, action }));
     }
-    const m: Mission = { id: 'M-' + this.mSeq++, type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
+    const m: Mission = { id: fuuz?.id ?? 'M-' + this.mSeq++, ...(fuuz ? { fuuzId: fuuz.fuuzId } : {}), type, name: def.name, priority, stops, created: this.now, due: this.now + def.slaS, robot: null, leg: 0, state: 'QUEUED',
       assignedAt: null, startedAt: null, attempts: 0, source, types: def.types, pinned: robot?.serial || null, load: load || null, requestId: str(req.requestId) || null,
       phase: 'QUEUED', times: { QUEUED: this.iso() } };
     this.queue.push(m);
@@ -389,6 +413,9 @@ export class FleetRuntime {
     this.emit('mission', m);
     return { accepted: true, missionId: m.id, requestId: m.requestId ?? null, mission: this.missionView(m) };
   }
+
+  /* a mission that waits, runs or ended lately */
+  mission(id: string): Mission | DoneMission | undefined { return this.queue.find(m => m.id === id) ?? this.active.get(id) ?? this.done.find(m => m.id === id); }
 
   /* ── controls (scenarios, tests) ── */
   robotOf(v: unknown): Robot | null {
@@ -470,21 +497,33 @@ export class FleetRuntime {
     const m = r.mission;
     if (!m) { return; }
     m.robot = null; m.state = 'QUEUED'; m.leg = 0; m.attempts++;
+    const first = m.times['QUEUED']!;
     this.setPhase(m, 'QUEUED');
+    m.times = { QUEUED: first };   /* the steps start over */
     this.active.delete(m.id);
     this.queue.unshift(m);
     this.event('WARNING', 'mission', `${m.id} re-queued: ${why}`, r, m.id);
-    r.mission = null;
+    r.mission = null; r.handling = null;
     this.setTask(r, null);
   }
+  /* an aisle as "M050-M060", "N040-PARK-1" or an edge id; null when it is not on the map */
+  aisleOf(spec: string): string | null {
+    const s = spec.trim().toUpperCase().replace(/^E-/, '');
+    for (let i = 1; i < s.length; i++) {
+      if (!'-–>'.includes(s[i]!)) { continue; }
+      const e = edgeId(s.slice(0, i).trim(), s.slice(i).replace(/^[-–>]+/, '').trim());
+      if (e) { return e; }
+    }
+    return null;
+  }
   blockAisle(spec: string): void {
-    let e: string | null | undefined = null;
-    const m = /^([A-Z0-9-]+)\s*[-–>]\s*([A-Z0-9-]+)$/i.exec(spec.trim());
-    const pair = m ? [m[1]!.toUpperCase(), m[2]!.toUpperCase()] as const : null;
-    if (pair) { e = edgeId(pair[0], pair[1]); }
-    if (!e) {
+    let e: string | null | undefined;
+    if (/^(random|true|1)$/i.test(spec.trim())) {
       const aisle = SITE.edges.filter(x => !nd(x.a).station && !nd(x.b).station && !this.blocked.has(x.id) && !/W\d/.test(x.id));
       e = aisle[Math.floor(this.rng.next() * aisle.length)]?.id;
+    } else {
+      e = this.aisleOf(spec);
+      if (!e) { this.event('WARNING', 'aisle', `No aisle ${spec.trim().slice(0, 40)} on the map: nothing closed`); }
     }
     if (!e) { return; }
     const reason = AISLE_REASONS[Math.floor(this.rng.next() * AISLE_REASONS.length)]!;
@@ -496,7 +535,19 @@ export class FleetRuntime {
     if (this.chargerDown.has(ch)) { return; }
     this.chargerDown.set(ch, this.now + this.range(this.cfg.chargerRepairS));
     this.event('WARNING', 'charger', `${ch}: charger fault (no output), out of service`);
-    for (const r of this.robots) { if (r.node === ch && r.charging) { r.charging = false; this.setTask(r, null); } else if (r.task?.dest === ch) { this.setTask(r, null); } }
+    for (const r of this.robots) {
+      if (r.node === ch && r.charging) { r.charging = false; if (!r.mission && r.task?.kind !== 'order') { this.setTask(r, null); } }
+      else if (r.task?.dest === ch && r.task.kind === 'mission') { this.otherCharger(r); }
+      else if (r.task?.dest === ch && r.task.kind === 'charge') { this.setTask(r, null); }
+      /* a master order goes on: its startCharging fails on arrival */
+    }
+  }
+  /* the charger of a requested charge mission is out of service: another free one, else the mission fails */
+  otherCharger(r: Robot): void {
+    const m = r.mission!, ch = this.freeSpot(r, 'charger');
+    if (ch) { m.stops[m.leg]!.station = ch; this.startLeg(r); return; }
+    this.setTask(r, null);
+    this.completeMission(r, m, 'FAILED');
   }
   routeUses(r: Robot, e: string): boolean {
     let prev = r.seg ? r.seg.to : r.node;
@@ -529,48 +580,96 @@ export class FleetRuntime {
   }
   pathLen(from: string, path: string[]): number { let d = 0, p = nd(from); for (const n of path) { d += dist(p, nd(n)); p = nd(n); } return d; }
 
-  /* start (or change) a robot's task: { kind: mission|charge|park|order, dest, action, actionId } */
+  /* start (or change) a robot's task: { kind: mission|charge|park, dest, action }, or the next stretch of a master order */
   setTask(r: Robot, task: Task | null): void {
-    if (r.task?.dest && this.claims.get(r.task.dest) === r.serial && r.task.dest !== r.node) { this.claims.delete(r.task.dest); }
+    if (r.task) { this.unclaim(r, r.task.dest); }
+    /* asking again for the same thing goes on waiting: the time waited counts from the first time */
+    const was = r.wait;
+    const wait = (why: 'station' | 'route', what: string): void => {
+      r.wait = was && was.for !== 'traffic' && was.for !== 'base' && was.what === what ? { ...was, for: why } : { since: this.now, for: why, what };
+      this.newOrder(r, null);
+    };
     r.task = task;
     r.wait = null;
     r.route = r.seg ? [r.seg.to] : [];
-    if (!task) { r.order = r.order && { ...r.order, done: true }; return; }
+    if (!task) { this.closeOrder(r); return; }
     const start = r.seg ? r.seg.to : r.node;
-    if (task.dest === start && !r.seg) { this.newOrder(r, []); this.arrive(r); return; }
+    if (!r.seg && this.atDest(r)) { this.newOrder(r, []); this.arrive(r); return; }
     const owner = this.claims.get(task.dest);
-    if (owner && owner !== r.serial) { r.wait = { since: this.now, for: 'station', what: task.dest }; this.newOrder(r, null); return; }
+    if (owner && owner !== r.serial) { wait('station', task.dest); return; }
     this.claims.set(task.dest, r.serial);
-    const path = this.plan(r, start, task.dest);
-    if (!path) { r.wait = { since: this.now, for: 'route', what: task.dest }; this.newOrder(r, null); return; }
+    const path = this.pathFrom(r, start, task);
+    if (!path) { wait('route', task.dest); return; }
     r.route = r.seg ? [r.seg.to, ...path] : path;
     this.newOrder(r, path);
     this.emit('robot', r);
   }
+  /* give up a station it was heading for; not one it stands in or is driving into or out of: it keeps that until it has left */
+  unclaim(r: Robot, id: string): void { if (this.claims.get(id) === r.serial && r.node !== id && r.seg?.to !== id && r.seg?.from !== id) { this.claims.delete(id); } }
+  /* the same task again: its station or its route may be free now */
+  retry(r: Robot): void { const t = r.task; r.task = null; this.setTask(r, t); }
+  /* at the node its task ends at (a master order can pass that node before it ends there) */
+  atDest(r: Robot): boolean {
+    const t = r.task!;
+    if (t.kind !== 'order') { return r.node === t.dest; }
+    return r.order!.nodes.slice(r.order!.master!.pos + 1, t.idx + 1).every(n => n.nodeId === r.node);
+  }
+  /* the way from a node to the end of a task: a master order's by way of its nodes */
+  pathFrom(r: Robot, from: string, t: Task, avoid: Set<string> = new Set()): string[] | null {
+    if (t.kind !== 'order') { return this.plan(r, from, t.dest, avoid); }
+    const path: string[] = [];
+    let at = from;
+    for (const n of r.order!.nodes.slice(r.order!.master!.pos + 1, t.idx + 1)) {
+      const p = this.plan(r, at, n.nodeId, avoid);
+      if (!p) { return null; }
+      path.push(...p); at = n.nodeId;
+    }
+    return path;
+  }
 
-  /* VDA 5050 order for the robot's current task (path null = not yet routable: an order with the base node only) */
+  /* VDA 5050 order for the robot's current task (path null = not yet routable: an order with the base node only). A
+     master control's order is its own. The same task again keeps the order id; a change of its nodes is a new update */
   newOrder(r: Robot, path: string[] | null): void {
     const t = r.task!;
-    const id = t.kind === 'mission' ? `${t.mission.id}-${t.mission.leg + 1}` : t.kind === 'order' ? t.orderId : `${t.kind.toUpperCase()}-${r.serial}-${this.oSeq++}`;
-    const actionId = t.kind === 'order' ? t.actionId : undefined;
-    const actions: OrderAction[] = t.action ? [{ actionId: actionId || `${id}-${t.action}`, actionType: t.action, nodeId: t.dest, status: 'WAITING', blockingType: 'HARD' }] : [];
-    r.order = { orderId: id, orderUpdateId: 0, baseSeq: r.seq, nodes: [], edges: [], actions, done: false };
+    if (t.kind === 'order') { return; }
+    const key = t.kind === 'mission' ? `${t.mission.id}-${t.mission.leg + 1}${t.mission.attempts ? '-r' + t.mission.attempts : ''}` : `${t.kind}:${t.dest}`;
+    const was = r.order && !r.order.master && r.order.key === key && (t.kind === 'mission' || !r.order.done) ? r.order : null;
+    const id = t.kind === 'mission' ? key : was ? was.orderId : `${t.kind.toUpperCase()}-${r.serial}-${this.oSeq++}`;
+    const actions: OrderAction[] = t.action ? [{ actionId: `${id}-${t.action}`, actionType: t.action, nodeId: t.dest, status: 'WAITING', blockingType: 'HARD' }] : [];
+    r.order = { orderId: id, orderUpdateId: was ? was.orderUpdateId : 0, key, nodes: [], edges: [], actions, done: false };
     this.orderPath(r, path || []);
+    const left = (o: Order): string => JSON.stringify([o.nodes.filter(n => n.sequenceId >= r.seq), o.actions.map(a => a.nodeId)]);
+    if (was && (was.done || left(was) !== left(r.order))) { r.order.orderUpdateId++; }
+  }
+  /* no task any more: what its order had not done yet failed */
+  closeOrder(r: Robot): void {
+    if (!r.order || r.order.done) { return; }
+    for (const a of r.order.actions) { if (a.status !== 'FINISHED') { a.status = 'FAILED'; } }
+    r.order.done = true;
   }
   orderPath(r: Robot, path: string[]): void {
     const o = r.order!;
     const start = r.seg ? r.seg.to : r.node;
-    const nodes = r.seg ? [r.seg.from, start, ...path] : [start, ...path];
+    /* the first node is the last one reached: after turning back that is not where the edge began */
+    const nodes = r.seg ? [r.node, start, ...path] : [start, ...path];
+    const from = (k: number): string => (k === 0 && r.seg ? r.seg.from : nodes[k]!);
     o.nodes = nodes.map((n, k) => ({ nodeId: n, sequenceId: r.seq + 2 * k }));
-    o.edges = nodes.slice(1).map((n, k) => ({ edgeId: edgeId(nodes[k]!, n), sequenceId: r.seq + 2 * k + 1, startNodeId: nodes[k]!, endNodeId: n }));
+    o.edges = nodes.slice(1).map((n, k) => ({ edgeId: edgeId(from(k), n), sequenceId: r.seq + 2 * k + 1, startNodeId: from(k), endNodeId: n }));
+  }
+  /* another way for the current order: a new update (a master control's order keeps its nodes) */
+  reroute(r: Robot, path: string[]): void {
+    if (!r.order || r.order.master || r.order.done) { return; }
+    r.order.orderUpdateId++;
+    this.orderPath(r, path);
   }
   replan(r: Robot, why: string, avoid: Set<string> = new Set()): boolean {
     if (!r.task) { return false; }
     const start = r.seg ? r.seg.to : r.node;
-    const path = this.plan(r, start, r.task.dest, avoid);
+    /* on its way to a holding spot: stop at the next node and decide there */
+    const path = this.claims.get(r.task.dest) === r.serial ? this.pathFrom(r, start, r.task, avoid) : [];
     if (!path) { return false; }
     r.route = r.seg ? [r.seg.to, ...path] : path;
-    if (r.order) { r.order.orderUpdateId++; this.orderPath(r, path); }
+    this.reroute(r, path);
     if (why && this.sim.log.on) { this.sim.log.add({ dir: 'info', summary: `fleet: ${r.serial} re-routed (${why})` }); }
     this.emit('robot', r);
     return true;
@@ -587,7 +686,7 @@ export class FleetRuntime {
   /* the WMS re-slots a stop to a free alternative location of the same kind when its station stays busy */
   reslot(r: Robot): boolean {
     const m = r.mission!, stop = m.stops[m.leg]!;
-    if (r.wait && r.wait.for !== 'traffic') { r.wait.reslotted = true; }
+    if (r.wait?.for === 'station' || r.wait?.for === 'route') { r.wait.reslotted = true; }
     /* a requested mission keeps the stations the user chose */
     const tpl = MISSIONS[m.type];
     if (!tpl || 'pinned' in m) { return false; }
@@ -601,22 +700,30 @@ export class FleetRuntime {
   }
 
   /* ── dispatcher ── */
+  /* the fleet makes up missions of its own */
+  ownDemand = true;
+  /* a robot that asks Fuuz for a mission, or is about to: not for other missions meanwhile */
+  wanted: ((r: Robot) => boolean) | null = null;
   available(r: Robot, m: Mission | null = null): boolean {
     const c = this.cfg;
-    const ready = !r.mission && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order';
+    const ready = !r.mission && !r.handling && !r.canceling && !r.fault && !r.estop && !r.lost && !r.paused && r.mode === 'AUTOMATIC' && r.task?.kind !== 'order';
     /* a charge or park request takes its robot whatever its battery; a pinned request takes it off a charger */
     if (m && (m.type === 'charge' || m.type === 'park')) { return ready; }
-    return ready && r.battery >= c.lowBatteryPct + 3 && (!r.charging || r.battery >= c.releaseMinPct || (m?.pinned === r.serial && r.battery >= c.lowBatteryPct + 10));
+    /* a load a master order left on the robot stays until a master order drops it */
+    return ready && !r.loads.length && r.battery >= c.lowBatteryPct + 3 && (!r.charging || (r.battery >= c.releaseMinPct && !r.chargeFull) || (m?.pinned === r.serial && r.battery >= c.lowBatteryPct + 10));
   }
   dispatch(): void {
     if (!this.queue.length) { return; }
-    this.queue.sort((a, b) => a.priority - b.priority || a.created - b.created);
+    /* half an hour of waiting counts as one priority level, so a low priority is served in the end too */
+    /* a mission a robot asked for goes first: that robot was kept free for it */
+    const rank = (m: Mission): number => (m.fuuzId ? 0 : 1e12) + m.priority * 1800 + m.created;
+    this.queue.sort((a, b) => rank(a) - rank(b));
     for (const m of [...this.queue]) {
       const types = m.types || MISSIONS[m.type]!.types;
       const first = stationById[m.stops[0]!.station]!;
       let best: Robot | null = null, bd = Infinity;
       for (const r of this.robots) {
-        if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m)) { continue; }
+        if (!types.includes(r.type) || (m.pinned && r.serial !== m.pinned) || !this.available(r, m) || (!m.fuuzId && this.wanted?.(r)) || (m.avoid?.robot === r.serial && this.now < m.avoid.until)) { continue; }
         const d = Math.abs(r.x - first.x) + Math.abs(r.y - first.y) + (r.charging ? 25 : 0);
         if (d < bd) { bd = d; best = r; }
       }
@@ -625,7 +732,7 @@ export class FleetRuntime {
       m.robot = best.serial; m.state = 'ASSIGNED'; m.assignedAt = this.now; m.startedAt ??= this.now;
       this.active.set(m.id, m);
       this.stats.queueS.add(this.now - m.created);
-      best.mission = m; best.charging = false;
+      best.mission = m; best.charging = false; best.chargeFull = false;
       this.setPhase(m, 'ASSIGNED');
       this.event('INFO', 'mission', `${m.id} ${m.name} assigned to ${best.serial} (${m.stops.map(s => s.station).join(' → ')})`, best, m.id);
       this.startLeg(best);
@@ -633,6 +740,7 @@ export class FleetRuntime {
   }
   startLeg(r: Robot): void {
     const m = r.mission!, s = m.stops[m.leg]!;
+    if (s.action === 'startCharging' && this.chargerDown.has(s.station)) { this.otherCharger(r); return; }
     m.state = 'ACTIVE';
     this.setPhase(m, s.action === 'pick' ? 'TO_SOURCE' : s.action === 'drop' ? 'TO_DESTINATION' : s.action === 'startCharging' ? 'TO_CHARGER' : 'TO_PARKING');
     this.setTask(r, { kind: 'mission', mission: m, dest: s.station, action: s.action });
@@ -641,7 +749,7 @@ export class FleetRuntime {
   /* what an idle robot does: charge when low, opportunity-charge, else park */
   idlePolicy(r: Robot): void {
     const c = this.cfg;
-    if (r.task || r.mission || r.fault || r.estop || r.lost || r.paused || r.mode !== 'AUTOMATIC') { return; }
+    if (r.task || r.mission || r.canceling || r.fault || r.estop || r.lost || r.paused || r.mode !== 'AUTOMATIC') { return; }
     /* linger a few seconds after finishing, so the master control sees the finished order before the next one */
     if (this.now - r.idleSince < 4) { return; }
     const here = stationById[r.node]?.kind;
@@ -653,7 +761,7 @@ export class FleetRuntime {
     if (wantCharge) {
       const ch = this.freeSpot(r, 'charger');
       if (ch) { this.setTask(r, { kind: 'charge', dest: ch, action: 'startCharging' }); return; }
-      if (r.battery < c.lowBatteryPct) { this.bumpCharger(); }
+      if (r.battery < c.lowBatteryPct) { this.bump(); }
     }
     if (here === 'park') { return; }
     if (here === 'charger') { return; }
@@ -671,14 +779,15 @@ export class FleetRuntime {
     }
     return best;
   }
-  /* no charger free for a robot that needs one: send a full robot sitting on a charger to park */
-  bumpCharger(): void {
+  /* no charger free for a robot that needs one: send a full robot sitting on a charger to park. At a given station
+     (somebody was sent there): the idle robot that sits on it */
+  bump(at?: string): void {
     const c = this.cfg;
-    const occ = this.robots.filter(x => stationById[x.node]?.kind === 'charger' && !x.task && !x.mission && x.battery >= c.releaseMinPct && !x.fault && !x.estop && !x.lost)
+    const occ = this.robots.filter(x => (at ? x.node === at : stationById[x.node]?.kind === 'charger') && !x.task && !x.mission && (!x.charging || x.battery >= c.releaseMinPct) && !(x.charging && x.chargeFull) && !x.fault && !x.estop && !x.lost)
       .sort((a, b) => b.battery - a.battery)[0];
     if (!occ) { return; }
     const p = this.freeSpot(occ, 'park');
-    if (p) { occ.charging = false; this.setTask(occ, { kind: 'park', dest: p, action: null }); }
+    if (p && p !== occ.node) { occ.charging = false; this.setTask(occ, { kind: 'park', dest: p, action: null }); }
   }
 
   /* ── loop ── */
@@ -692,6 +801,7 @@ export class FleetRuntime {
     this.lastSim = this.sim.simT;
     if (!this.sim.isRunning() || dt <= 0) { return; }
     dt = Math.min(dt, 2 * 3600);
+    this.demand = this.demandNow();
     const n = Math.min(40000, Math.ceil(dt / 0.25));
     const h = dt / n;
     for (let i = 0; i < n; i++) { this.step(h); }
@@ -703,8 +813,8 @@ export class FleetRuntime {
     this.now += dt;
     this.clock();
     /* demand */
-    for (const k of Object.keys(MISSIONS)) {
-      const left = this.nextGen[k]! - dt;
+    for (const k of this.ownDemand ? Object.keys(MISSIONS) : []) {
+      const left = this.nextGen[k]! - dt * this.demand;
       this.nextGen[k] = left;
       if (left <= 0) { this.nextGen[k] = this.genGap(k); this.newMission(k); }
     }
@@ -742,7 +852,7 @@ export class FleetRuntime {
     if (r.lost && r.mode === 'AUTOMATIC') { r.mode = 'MANUAL'; }
     if (r.obstacle) {
       if (this.now >= r.obstacle.until) { r.obstacle = null; this.emit('robot', r); }
-      else if (!r.obstacle.replanned && this.now - r.obstacle.since > c.obstacleReplanS && r.seg) {
+      else if (!r.obstacle.replanned && this.now - r.obstacle.since > c.obstacleReplanS && r.seg && this.laneClear(r)) {
         r.obstacle.replanned = true;
         if (this.turnBack(r, edgeId(r.seg.from, r.seg.to), `path blocked on ${r.obstacle.edge}`)) { r.obstacle = null; }
       }
@@ -753,11 +863,12 @@ export class FleetRuntime {
       r.offLane = true;
       for (const [n, o] of [...this.locks]) { if (o === r.serial) { this.locks.delete(n); } }
       /* and gives up the station it was heading for, so others can use it meanwhile */
-      if (r.task?.dest && r.node !== r.task.dest && this.claims.get(r.task.dest) === r.serial) { this.claims.delete(r.task.dest); }
+      if (r.task) { this.unclaim(r, r.task.dest); }
       r.wait = null;
       this.event('INFO', 'traffic', `${r.serial}: moved clear of the aisle by service`, r);
     }
-    if (r.offLane && !r.fault && !r.lost) { r.offLane = false; if (r.task) { const t = r.task; r.task = null; this.setTask(r, t); } }
+    /* back into the lane once nobody is in that place */
+    if (r.offLane && !r.fault && !r.lost && this.backInLane(r)) { r.offLane = false; if (r.task && !r.handling) { this.retry(r); } }
     /* battery */
     const loaded = r.loads.length > 0;
     let pctH = T.drainIdlePctH + (T.drainDrivePctH - T.drainIdlePctH) * Math.min(1, r.v / T.speedMax) * (1 + (loaded ? T.loadFactor : 0));
@@ -767,7 +878,7 @@ export class FleetRuntime {
       const gain = (T.chargePctMin * 60 * taper) * dt / 3600;
       r.battery = Math.min(100, r.battery + gain);
       this.stats.energyKwh += (gain / 100) * T.batteryKwh / 0.92;
-      if (r.battery >= c.chargeTargetPct) { r.charging = false; r.cycles++; this.event('INFO', 'charge', `${r.serial}: charged to ${Math.round(r.battery)} %`, r); this.emit('robot', r); }
+      if (r.battery >= c.chargeTargetPct) { r.charging = false; r.chargeFull = false; r.cycles++; this.event('INFO', 'charge', `${r.serial}: charged to ${Math.round(r.battery)} %`, r); this.emit('robot', r); }
     } else {
       const loss = pctH * dt / 3600;
       r.battery = Math.max(0, r.battery - loss);
@@ -779,7 +890,7 @@ export class FleetRuntime {
     if (r.fault && r.fault.code === 'BAT-001' && this.now + 1 >= r.fault.until) { r.battery = 35; }
 
     /* handling (pick / drop / charging start) */
-    if (r.handling && !r.estop && !r.fault) {
+    if (r.handling && !r.estop && !r.fault && !r.paused) {
       r.handling.left -= dt;
       if (r.handling.left <= 0) { this.finishHandling(r); }
     }
@@ -788,23 +899,26 @@ export class FleetRuntime {
     if (r.task && r.wait && (r.wait.for === 'station' || r.wait.for === 'route') && !r.seg) {
       const owner = this.claims.get(r.task.dest);
       const waited = this.now - r.wait.since;
-      if (!owner || owner === r.serial) { const t = r.task; r.task = null; this.setTask(r, t); }
-      else if ((r.task.kind === 'charge' || r.task.kind === 'park') && waited > 20) { this.setTask(r, null); }
+      if ((r.task.kind === 'charge' || r.task.kind === 'park') && waited > 20) { this.setTask(r, null); r.idleSince = this.now; }
+      else if (!owner || owner === r.serial) { this.retry(r); }
+      else if (waited > 30 && (r.task.kind === 'order' || r.mission?.type === 'charge')) { this.bump(r.task.dest); }
+      else if (r.task.kind === 'mission' && waited > 30 && r.mission?.type === 'park' && this.freeSpot(r, 'park')) { r.mission.stops[r.mission.leg]!.station = this.freeSpot(r, 'park')!; this.startLeg(r); }
       else if (r.task.kind === 'mission' && waited > 30 && !r.wait.reslotted && this.reslot(r)) { /* re-slotted to a free alternative */ }
       else if (waited > 5 && !r.route.length && stationById[r.node] && !['park', 'charger'].includes(stationById[r.node]!.kind)) {
         /* don't wait on a station others need: pull into the nearest free holding spot */
         const h = this.holdSpot(r);
-        if (h) { const path = this.plan(r, r.node, h); if (path) { r.route = path; } }
+        if (h) { const path = this.plan(r, r.node, h); if (path?.length) { r.route = path; this.reroute(r, path); } }
       }
     }
     /* stalled (a give-way or turn-back whose onward route failed): route again from here */
-    if (r.task && !r.seg && !r.route.length && !r.wait && !r.handling && r.node !== r.task.dest && !this.halted(r)) { const t = r.task; r.task = null; this.setTask(r, t); }
+    if (r.task && !r.seg && !r.route.length && !r.wait && !r.handling && !this.halted(r)) { this.retry(r); }
     this.move(r, dt);
+    if (r.canceling && !r.seg && r.v === 0 && (nd(r.node).station || r.pull >= 1)) { r.canceling.actionStatus = 'FINISHED'; r.canceling = null; this.emit('robot', r); }
     if (r.mission) { r.busyS += dt; }
     this.updateState(r);
   }
 
-  halted(r: Robot): unknown { return r.estop || r.lost || r.fault || r.paused || r.obstacle || r.handling; }
+  halted(r: Robot): unknown { return r.offLane || r.estop || r.lost || r.fault || r.paused || r.obstacle || r.handling; }
 
   move(r: Robot, dt: number): void {
     const T = r.T;
@@ -815,11 +929,20 @@ export class FleetRuntime {
       return;
     }
     if (!r.seg) {
-      /* no route: pulled over, off the intersection */
-      if (!r.route.length) { r.v = 0; this.unlock(r, r.node); return; }
+      /* no route: pull over, off the intersection, then let others cross it */
+      if (!r.route.length) {
+        r.v = 0;
+        if (nd(r.node).station || r.pull >= 1 || r.task && !r.wait) { this.unlock(r, r.node); return; }
+        if (!this.lock(r, r.node)) { return; }
+        if (!r.pull) { r.corner = this.freeCorner(r); }
+        this.pullTo(r, 1, dt);
+        return;
+      }
       /* leaving an aisle node crosses its intersection: lock it first */
       if (!this.lock(r, r.node)) { this.trafficWait(r, r.node); r.v = 0; return; }
       if (r.wait?.for === 'traffic') { r.wait = null; }
+      if (r.pull) { this.pullTo(r, 0, dt); return; }
+      r.charging = false;
       const a = nd(r.node), b = nd(r.route[0]!);
       r.seg = { from: r.node, to: r.route[0]!, len: dist(a, b), s: 0 };
       r.theta = r3(ang(a, b));
@@ -857,6 +980,22 @@ export class FleetRuntime {
     this.advance(r, r.v * dt);
   }
 
+  /* a corner of the intersection no other pulled-over robot is in */
+  freeCorner(r: Robot): number {
+    const used = this.robots.filter(x => x !== r && !x.seg && x.node === r.node && x.pull > 0).map(x => x.corner);
+    return Math.max(0, CORNERS.findIndex((_, i) => !used.includes(i)));
+  }
+  /* pull over (to 1) or back onto the node (to 0) */
+  pullTo(r: Robot, to: 0 | 1, dt: number): void {
+    const full = PULL_M * Math.SQRT2, step = (PULL_SPEED * dt) / full, n = nd(r.node), [cx, cy] = CORNERS[r.corner]!;
+    r.pull = to ? Math.min(1, r.pull + step) : Math.max(0, r.pull - step);
+    if (r.pull < 1e-9) { r.pull = 0; }
+    r.theta = r3(to ? Math.atan2(cy, cx) : Math.atan2(-cy, -cx));
+    r.x = r2(n.x + cx * PULL_M * r.pull); r.y = r2(n.y + cy * PULL_M * r.pull);
+    r.v = r.pull === to ? 0 : Math.min(PULL_SPEED, r.T.cornerSpeed);
+    if (r.pull === to) { this.emit('robot', r); }
+  }
+
   /* intersection locks: one robot at a time inside an aisle node's zone (2.5 m approach, 1.5 m exit) */
   lock(r: Robot, n: string): boolean { if (nd(n).station || r.offLane) { return true; } const o = this.locks.get(n); if (o && o !== r.serial) { return false; } this.locks.set(n, r.serial); return true; }
   unlock(r: Robot, n: string): void { if (this.locks.get(n) === r.serial) { this.locks.delete(n); } }
@@ -879,24 +1018,43 @@ export class FleetRuntime {
     r.seg = null; r.node = to; r.seq += 2; r.route.shift();
     const B = nd(to); r.x = B.x; r.y = B.y;
     this.unlock(r, from);
-    if (stationById[from] && this.claims.get(from) === r.serial) { this.claims.delete(from); }
-    if (r.task && to === r.task.dest) { r.v = 0; this.arrive(r); }
-    if (!r.route.length) { r.v = 0; this.unlock(r, to); }
+    /* it has left that station, unless it only turned back on the way and still goes there */
+    if (this.claims.get(from) === r.serial && r.task?.dest !== from) { this.claims.delete(from); }
+    if (r.task?.kind === 'order') {
+      const o = r.order!, k = o.master!.pos + 1;
+      if (k <= r.task.idx && o.nodes[k]!.nodeId === to) { if (k === r.task.idx) { r.v = 0; this.arrive(r); } else { o.master!.pos = k; } }
+    } else if (r.task && to === r.task.dest) { r.v = 0; this.arrive(r); }
+    /* it keeps the intersection until it has pulled over (move) */
+    if (!r.route.length) { r.v = 0; }
     this.emit('robot', r);
   }
 
+  /* from beside the aisle back to its place: when nobody is there, with the lock of an intersection it stands in */
+  backInLane(r: Robot): boolean {
+    if (this.robots.some(o => o !== r && !o.offLane && dist(o, r) < 1.2)) { return false; }
+    const s = r.seg, zones = (s ? [s.s < 1.5 ? s.from : '', s.len - s.s < 2.2 ? s.to : ''] : [r.node]).filter(n => n && !nd(n).station);
+    if (zones.some(n => (this.locks.get(n) ?? r.serial) !== r.serial)) { return false; }
+    for (const n of zones) { this.locks.set(n, r.serial); }
+    return true;
+  }
+  /* room in the other lane to turn round into */
+  laneClear(r: Robot): boolean {
+    const s = r.seg!;
+    return !this.robots.some(o => o !== r && !o.offLane && o.seg?.from === s.to && o.seg.to === s.from && Math.abs(o.seg.s - (s.len - s.s)) < 2.6);
+  }
   /* reverse along the current edge and route on from its start, avoiding `avoid` (an edge id or a node id) */
   turnBack(r: Robot, avoid: string | undefined, why: string): boolean {
     const s = r.seg!;
     const e = edgeId(s.from, s.to);
     const avoidNodes = new Set<string>();
     if (avoid === e && e) { r.avoid.set(e, this.now + 120); } else if (avoid) { avoidNodes.add(avoid); }
-    const rest = r.task ? this.plan(r, s.from, r.task.dest, avoidNodes) : [];
+    /* it does not hold the station it is to go to: back to the node, and decide there */
+    const rest = r.task && this.claims.get(r.task.dest) === r.serial ? this.pathFrom(r, s.from, r.task, avoidNodes) : [];
     if (r.task && !rest) { return false; }
     r.seg = { from: s.to, to: s.from, len: s.len, s: s.len - s.s };
     r.theta = r3(wrap(r.theta + Math.PI)); r.v = 0;
     r.route = [s.from, ...(rest || [])];
-    if (r.order) { r.order.orderUpdateId++; this.orderPath(r, rest || []); }
+    this.reroute(r, rest || []);
     this.event('WARNING', 'traffic', `${r.serial}: ${why}, turning back and re-routing`, r, r.mission?.id);
     return true;
   }
@@ -917,7 +1075,8 @@ export class FleetRuntime {
       w.step = 2;
       const blocker = this.robots.find(x => x.serial === w.by);
       const stuck = blocker && (blocker.estop || blocker.lost || blocker.fault || blocker.obstacle || blocker.wait);
-      if (r.seg && r.task && stuck) {
+      if (r.seg && r.task && stuck && !this.laneClear(r)) { w.step = 1; }
+      else if (r.seg && r.task && stuck) {
         const avoid = nodeById[what] ? what : r.seg.to;
         if (avoid !== r.task.dest && this.turnBack(r, avoid, `blocked by ${w.by} at ${avoid}`)) { r.wait = null; return; }
       }
@@ -933,14 +1092,15 @@ export class FleetRuntime {
 
   arrive(r: Robot): void {
     const t = r.task!;
+    if (t.kind === 'order') { r.order!.master!.pos = t.idx; this.runOrderActions(r); return; }
     const a = r.order?.actions.find(x => x.nodeId === r.node && x.status === 'WAITING');
     if (t.action === 'startCharging') {
-      if (a) { a.status = 'FINISHED'; }
       r.charging = !this.chargerDown.has(r.node);
+      if (a) { a.status = r.charging ? 'FINISHED' : 'FAILED'; }
       if (r.charging) { this.event('INFO', 'charge', `${r.serial}: charging at ${r.node} (${Math.round(r.battery)} %)`, r); }
       r.task = null; r.idleSince = this.now;
       if (r.order) { r.order.done = true; }
-      if (r.mission && t.kind === 'mission') { this.completeMission(r, r.mission, 'COMPLETED'); }
+      if (r.mission && t.kind === 'mission') { r.chargeFull = r.charging; this.completeMission(r, r.mission, r.charging ? 'COMPLETED' : 'FAILED'); }
       return;
     }
     if (t.action === 'pick' || t.action === 'drop') {
@@ -968,8 +1128,9 @@ export class FleetRuntime {
           weight: Math.round(r.T.loadType === 'EPAL' ? this.uni(180, 950) : r.T.loadType === 'CART' ? this.uni(60, 320) : this.uni(150, 450)) });
       }
     } else if (h.action === 'drop') {
-      if (m?.type === 'milkrun') { r.loads.shift(); } else { r.loads = []; }
+      if (m?.type === 'milkrun' || r.task?.kind === 'order') { r.loads.shift(); } else { r.loads = []; }
     }
+    if (r.task?.kind === 'order') { this.runOrderActions(r); this.emit('robot', r); return; }
     if (r.order) { r.order.done = true; }
     r.task = null; r.idleSince = this.now;
     if (m) {
@@ -980,49 +1141,149 @@ export class FleetRuntime {
     this.emit('robot', r);
   }
 
+  /* a mission that ended, for fleet/missions (recent) and GET /missions/<id> */
+  record(m: Mission, robot: string | null, result: string): void {
+    m.state = result; m.doneAt = this.now;
+    this.setPhase(m, result === 'COMPLETED' ? 'DONE' : result);
+    this.active.delete(m.id);
+    this.done.unshift({ id: m.id, type: m.type, name: m.name, robot, result, durationS: Math.round(this.now - m.created), onTime: result === 'COMPLETED' && this.now <= m.due, doneAt: this.iso(), stops: m.stops.map(s => s.station),
+      phase: m.phase, source: m.source, requestId: m.requestId || null, load: m.load || null, times: m.times, requested: 'pinned' in m });
+    /* the last 20, and the last 20 somebody asked for: those they still look up */
+    let fleet = 0, asked = 0;
+    this.done = this.done.filter(d => (d.requested ? ++asked : ++fleet) <= 20);
+  }
+  /* cancel a queued mission; null when it is not in the queue */
+  cancelQueued(id: string, by: string): Mission | null {
+    const i = this.queue.findIndex(m => m.id === id);
+    if (i < 0) { return null; }
+    const m = this.queue.splice(i, 1)[0]!;
+    this.record(m, null, 'CANCELLED');
+    this.event('INFO', 'mission', `${m.id} canceled over ${by}`, null, m.id);
+    return m;
+  }
+
   completeMission(r: Robot, m: Mission, result: string): void {
     const durS = this.now - m.created, onTime = this.now <= m.due;
-    m.state = result; m.doneAt = this.now;
-    this.setPhase(m, result === 'COMPLETED' ? 'DONE' : 'FAILED');
-    this.active.delete(m.id);
-    this.done.unshift({ id: m.id, type: m.type, name: m.name, robot: r.serial, result, durationS: Math.round(durS), onTime, doneAt: this.iso(), stops: m.stops.map(s => s.station),
-      phase: m.phase, source: m.source, requestId: m.requestId || null, load: m.load || null, times: m.times });
-    if (this.done.length > 20) { this.done.pop(); }
-    r.mission = null; r.loads = []; r.missionsDone++; r.idleSince = this.now;
+    this.record(m, r.serial, result);
+    r.mission = null; r.idleSince = this.now;
     if (result === 'COMPLETED') {
+      r.missionsDone++;
       this.stats.completed++; this.stats.mph.add(); this.stats.onTime.add(onTime ? 1 : 0); this.stats.missionS.add(durS);
       if (!onTime) { this.stats.late++; }
       this.event(onTime ? 'INFO' : 'WARNING', 'mission', `${m.id} ${m.name} completed by ${r.serial} in ${Math.round(durS)} s${onTime ? '' : ' (late)'}`, r, m.id);
     } else {
-      this.stats.failed++;
+      if (result === 'FAILED') { this.stats.failed++; }
       this.event('WARNING', 'mission', `${m.id} ${m.name} ${result.toLowerCase()} on ${r.serial}`, r, m.id);
     }
   }
 
-  /* a VDA 5050 order from a master control (MQTT .../order): drive to its last node, run that node's pick / drop /
-     startCharging action. Returns null, or the reason it was rejected (reported in state.errors for 60 s). */
+  /* a VDA 5050 order, or an update of one, from a master control (MQTT .../order). The robot drives the released nodes
+     in their order (between two nodes that are not neighbours it finds its own way) and runs each node's pick / drop /
+     startCharging. Returns null, or the reason it was rejected (reported in state.errors for 60 s). */
   acceptOrder(r: Robot, msg: VdaOrder): string | null {
-    const nodes = msg.nodes;
-    const last = nodes[nodes.length - 1];
     const reject = (type: string, text: string): string => this.rejectOrder(r, msg.orderId, text, type);
-    if (!msg?.orderId || !last) { return reject('validationError', 'order has no orderId or no nodes'); }
-    const bad = nodes.find(n => !nodeById[String(n.nodeId)]);
-    if (bad) { return reject('validationError', `unknown nodeId ${String(bad.nodeId)} on map ${SITE.mapId}`); }
-    if (r.task?.kind === 'order' && r.order?.orderId === msg.orderId) {
-      if (!r.order.done) { r.order.orderUpdateId = Number(msg.orderUpdateId) || r.order.orderUpdateId; }
+    if (!msg?.orderId || !msg.nodes.length) { return reject('validationError', 'order has no orderId or no nodes'); }
+    const orderId = String(msg.orderId), update = Number(msg.orderUpdateId ?? 0);
+    if (!Number.isInteger(update) || update < 0) { return reject('validationError', 'orderUpdateId must be a whole number'); }
+    const p = this.readOrder(msg, orderId);
+    if ('error' in p) { return reject(p.type, p.error); }
+
+    const known = r.masterOrder;
+    if (known?.orderId === orderId) {
+      if (update === known.orderUpdateId) { return null; }   /* sent again: nothing to do */
+      if (update < known.orderUpdateId) { return reject('orderUpdateError', `orderUpdateId ${update} is older than ${known.orderUpdateId}`); }
+      const base = known.nodes.findLastIndex(n => n.released);
+      const waits = !r.task && !r.mission && !r.seg && r.node === known.nodes[known.nodes.length - 1]!.nodeId;
+      if (r.order !== known || known.master!.canceled || (known.done && !waits)) { return reject('orderUpdateError', `order ${orderId} is no longer active`); }
+      const at = known.nodes[base]!, first = p.nodes[0]!;
+      if (first.nodeId !== at.nodeId || first.sequenceId !== at.sequenceId) { return reject('orderUpdateError', `the update must start at the last released node ${at.nodeId} (sequenceId ${at.sequenceId})`); }
+      known.nodes = [...known.nodes.slice(0, base + 1), ...p.nodes.slice(1)];
+      known.edges = [...known.edges.filter(e => e.sequenceId < at.sequenceId), ...p.edges];
+      known.actions = [...known.actions.filter(a => a.seq! <= at.sequenceId), ...p.actions.filter(a => a.seq! > at.sequenceId)];
+      known.orderUpdateId = update; known.done = false; r.orderError = null;
+      this.event('INFO', 'order', `${r.serial}: order ${orderId} update ${update} accepted`, r);
+      if (!r.handling) { this.nextStretch(r); }
       return null;
     }
     if (r.mission || r.handling) { return reject('orderError', `busy with mission ${r.mission?.id || ''}`.trim()); }
+    if (r.task?.kind === 'order') { return reject('orderError', `order ${r.task.orderId} is still active: cancel it first`); }
     if (r.fault || r.estop || r.lost) { return reject('orderError', 'robot not ready (error active)'); }
-    const isOrderAction = (x: unknown): x is OrderActionType => x === 'pick' || x === 'drop' || x === 'startCharging';
-    const act = (last.actions || []).find(a => isOrderAction(a.actionType));
-    const at = act?.actionType;
-    const actionType = isOrderAction(at) ? at : null;
     r.charging = false; r.orderError = null;
-    this.setTask(r, { kind: 'order', orderId: String(msg.orderId), dest: String(last.nodeId), action: actionType, actionId: act?.actionId });
-    if (r.order) { r.order.orderUpdateId = Number(msg.orderUpdateId) || 0; }
-    this.event('INFO', 'order', `${r.serial}: order ${msg.orderId} accepted (to ${last.nodeId}${act ? ', ' + act.actionType : ''})`, r);
+    if (r.canceling) { r.canceling.actionStatus = 'FINISHED'; r.canceling = null; }
+    const first = p.nodes[0]!, here = first.nodeId === r.node && (!r.seg || !p.actions.some(a => a.seq === first.sequenceId));
+    r.masterOrder = r.order = { orderId, orderUpdateId: update, key: '', nodes: p.nodes, edges: p.edges, actions: p.actions, done: false, master: { pos: here ? 0 : -1, canceled: false } };
+    this.event('INFO', 'order', `${r.serial}: order ${orderId} accepted (to ${p.nodes[p.nodes.length - 1]!.nodeId}${p.actions.length ? ', ' + p.actions.map(a => a.actionType).join(', ') : ''})`, r);
+    this.runOrderActions(r);
     return null;
+  }
+  /* the nodes, edges and actions of an order message, or why it cannot be driven */
+  readOrder(msg: VdaOrder, orderId: string): { nodes: Array<{ nodeId: string; sequenceId: number; released: boolean }>; edges: Order['edges']; actions: OrderAction[] } | { type: string; error: string } {
+    const invalid = (error: string) => ({ type: 'validationError', error });
+    if (msg.nodes.length > 64) { return invalid('an order has at most 64 nodes'); }
+    const nodes: Array<{ nodeId: string; sequenceId: number; released: boolean }> = [], actions: OrderAction[] = [];
+    for (const [k, n] of msg.nodes.entries()) {
+      const nodeId = String(n.nodeId), node = nodeById[nodeId];
+      if (!node) { return invalid(`unknown nodeId ${nodeId} on map ${SITE.mapId}`); }
+      const sequenceId = Number(n.sequenceId ?? 2 * k), released = n.released !== false, last = nodes[k - 1];
+      if (!Number.isInteger(sequenceId) || sequenceId < 0 || (last && sequenceId <= last.sequenceId)) { return invalid('sequenceId of the nodes must be whole numbers that go up'); }
+      if (released && last && !last.released) { return invalid(`node ${nodeId} is released after one that is not`); }
+      if (!released && !k) { return invalid('the first node must be released'); }
+      nodes.push({ nodeId, sequenceId, released });
+      for (const [i, a] of (n.actions || []).entries()) {
+        const t = a.actionType;
+        if (t !== 'pick' && t !== 'drop' && t !== 'startCharging') { return { type: 'orderError', error: `action ${String(t)} is not supported on a node` }; }
+        if (t === 'startCharging' && stationById[nodeId]?.kind !== 'charger') { return { type: 'orderError', error: `startCharging: ${nodeId} is not a charger` }; }
+        actions.push({ actionId: a.actionId || `${orderId}-${sequenceId}-${i + 1}`, actionType: t, nodeId, status: 'WAITING', blockingType: 'HARD', seq: sequenceId });
+      }
+    }
+    const given = msg.edges || [];
+    if (given.length && given.length !== nodes.length - 1) { return invalid(`${nodes.length} nodes need ${nodes.length - 1} edges, not ${given.length}`); }
+    const edges: Order['edges'] = [];
+    for (const [k, n] of nodes.slice(1).entries()) {
+      const a = nodes[k]!, e = given[k];
+      if (e && ((e.startNodeId && e.startNodeId !== a.nodeId) || (e.endNodeId && e.endNodeId !== n.nodeId))) { return invalid(`edge ${String(e.edgeId ?? k + 1)} does not join ${a.nodeId} and ${n.nodeId}`); }
+      if (e?.actions?.length) { return { type: 'orderError', error: 'actions on an edge are not supported' }; }
+      edges.push({ edgeId: e?.edgeId ? String(e.edgeId) : edgeId(a.nodeId, n.nodeId) || `${a.nodeId}-${n.nodeId}`, sequenceId: Number(e?.sequenceId ?? n.sequenceId - 1), startNodeId: a.nodeId, endNodeId: n.nodeId });
+    }
+    return { nodes, edges, actions };
+  }
+  /* the next action of the node a master order is at; none left: on to the next stretch */
+  runOrderActions(r: Robot): void {
+    const o = r.order!;
+    for (;;) {
+      const at = o.nodes[o.master!.pos], a = at && o.actions.find(x => x.seq === at.sequenceId && x.status === 'WAITING');
+      if (!a) { this.nextStretch(r); return; }
+      if (a.actionType === 'startCharging') {
+        r.charging = !this.chargerDown.has(r.node);
+        a.status = r.charging ? 'FINISHED' : 'FAILED';
+        if (r.charging) { this.event('INFO', 'charge', `${r.serial}: charging at ${r.node} (${Math.round(r.battery)} %)`, r); } else { a.result = 'charger out of service'; }
+      } else if (a.actionType === 'pick' && r.loads.length >= (r.type === 'tugger' ? 3 : 1)) {
+        a.status = 'FAILED'; a.result = 'already loaded';
+      } else {
+        a.status = 'RUNNING';
+        r.task = { kind: 'order', orderId: o.orderId, dest: r.node, idx: o.master!.pos, action: null };
+        r.handling = { action: a.actionType, left: r.T.handleS[a.actionType] * this.uni(0.85, 1.3), actionId: a.actionId };
+        this.emit('robot', r);
+        return;
+      }
+    }
+  }
+  /* drive a master order on, up to the next node with something to do there (or a station, or its last released node);
+     at its last node it is done, at the end of its released nodes the robot waits for an update */
+  nextStretch(r: Robot): void {
+    const o = r.order!, pos = o.master!.pos;
+    let idx = -1;
+    for (let i = pos + 1; i < o.nodes.length && o.nodes[i]!.released; i++) {
+      idx = i;
+      if (stationById[o.nodes[i]!.nodeId] || o.actions.some(a => a.seq === o.nodes[i]!.sequenceId)) { break; }
+    }
+    if (idx >= 0) { this.setTask(r, { kind: 'order', orderId: o.orderId, dest: o.nodes[idx]!.nodeId, idx, action: null }); return; }
+    const end = pos === o.nodes.length - 1;
+    if (end) { o.done = true; }
+    this.setTask(r, null);
+    r.idleSince = this.now;
+    if (!end) { o.done = false; r.task = { kind: 'order', orderId: o.orderId, dest: o.nodes[pos]!.nodeId, idx: pos, action: null }; r.wait = { since: this.now, for: 'base', what: o.orderId }; }
+    this.emit('robot', r);
   }
 
   /* an order rejected: the reason is reported in state.errors for 60 s (also for a payload that is not a VDA 5050 order) */
@@ -1032,10 +1293,26 @@ export class FleetRuntime {
     return text;
   }
 
-  cancelOrder(r: Robot): void {
-    if (r.mission) { this.requeue(r, 'order canceled by master control'); }
-    else { this.setTask(r, null); }
+  /* cancelOrder: what the order had not done fails and the robot stops at the next node (the action is RUNNING until
+     then). A fleet mission goes to another robot; once loaded, or asked for on this robot, it is canceled (its load is
+     taken off). False when there is no order. */
+  cancelOrder(r: Robot, action: InstantState | null = null): boolean {
+    if (!r.task && !r.mission) { return false; }
+    const m = r.mission;
     r.handling = null;
+    if (r.order?.master) { r.order.master.canceled = true; }
+    if (m && (r.loads.length || m.pinned)) {
+      this.setTask(r, null);
+      r.loads = [];
+      this.completeMission(r, m, 'CANCELLED');
+    } else if (m) {
+      m.avoid = { robot: r.serial, until: this.now + 120 };
+      this.requeue(r, 'order canceled by master control');
+    } else { this.setTask(r, null); }
+    r.idleSince = this.now;
+    if (action) { action.actionStatus = 'RUNNING'; r.canceling = action; }
+    this.emit('robot', r);
+    return true;
   }
 
   updateState(r: Robot): void {
@@ -1094,8 +1371,8 @@ export class FleetRuntime {
       phase: m.phase, times: m.times, requestId: m.requestId || null, load: m.load || null, pinned: m.pinned || null };
   }
   missions() {
-    return { timestamp: this.iso(), queued: this.queue.slice(0, 20).map(m => this.missionView(m)), queueLength: this.queue.length,
-      active: [...this.active.values()].map(m => this.missionView(m)), recent: this.done.slice(0, 15) };
+    return { timestamp: this.iso(), queued: this.queue.filter((m, i) => i < 20 || 'pinned' in m).map(m => this.missionView(m)), queueLength: this.queue.length,
+      active: [...this.active.values()].map(m => this.missionView(m)), recent: this.done.filter((d, i) => i < 15 || d.requested) };
   }
 
   /* VDA 5050 errors of a robot (errorType / errorLevel per the standard; types are vendor-defined) */

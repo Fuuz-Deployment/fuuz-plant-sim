@@ -32,6 +32,7 @@ eq(ev('1.5e2'), 150, 'scientific notation');
 eq(ev('true + true'), 2, 'booleans are 1/0');
 throws(() => parse('speed +'), 'trailing operator rejected');
 throws(() => parse('foo(1)'), 'unknown function rejected');
+for (const src of ['constructor(1)', 'toString()', 'hasOwnProperty(1)', '1 constructor 2']) { throws(() => parse(src), 'inherited Object method rejected: ' + src); }
 throws(() => parse('a = 1'), 'assignment rejected');
 throws(() => compile('rand()')({}), 'rand without a seeded rng refuses to run');
 eq(ev('constructor.name + 0'), 0, 'prototype properties are not reachable');

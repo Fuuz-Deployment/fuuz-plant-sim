@@ -86,7 +86,7 @@ npm test                                              # the 2 cppagent tests run
 npm start                                             # node src/launch.ts: the machines named in INSTANCES
 ```
 
-`npm ci` first (Node.js 22 or newer). Environment: `PROTOCOL_PORT` (agent port, default the preset's), `AGENT_BACKEND`
+`npm ci` first (Node.js 22.18 or newer). Environment: `PROTOCOL_PORT` (agent port, default the preset's), `AGENT_BACKEND`
 (`auto`, `node`, `cppagent`), `MTCAGENT_BIN`, `AGENT_DIR`, `SHDR_PORT`, `CPPAGENT_PORT`, `ADVERTISE_HOST` /
 `ADVERTISE_PORT`, plus the core's `UI_PORT`, `PRESET`, `STATE_FILE`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR`.
 

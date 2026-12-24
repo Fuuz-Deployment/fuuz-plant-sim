@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import dgram from 'node:dgram';
+import net from 'node:net';
 import { start, RawClient, request, sym, u16, u32, sleep } from './lib.mjs';
 
 let ctx, c;
@@ -330,4 +331,81 @@ test('clients and the protocol log are visible through the control API', async (
   const log = await ctx.api('GET', '/api/log');
   assert.ok(log.json.some(e => /Forward Open ok/.test(e.summary)));
   assert.ok(log.json.some(e => /Read_Tag/.test(e.summary)));
+});
+
+const msp = reqs => {
+  const head = Buffer.alloc(2 + reqs.length * 2); head.writeUInt16LE(reqs.length, 0);
+  let o = head.length;
+  reqs.forEach((r, k) => { head.writeUInt16LE(o, 2 + k * 2); o += r.length; });
+  return request(0x0A, MR, Buffer.concat([head, ...reqs]));
+};
+
+test('Multiple Service Packet: one inside another is refused (0x08); replies past the reply size → 0x11', async () => {
+  await c.open({ large: true, size: 4000, serial: 201 });
+  const heartbeat = request(0x4C, sym('Heartbeat'), u16(1));
+  const nested = (await c.unit(msp([msp([heartbeat]), heartbeat]))).cip;
+  assert.equal(nested[2], 0x1E, 'embedded error');
+  const at = k => nested.subarray(4 + nested.readUInt16LE(4 + 2 + k * 2));
+  assert.deepEqual([at(0)[0], at(0)[2]], [0x8A, 0x08]);
+  assert.deepEqual([at(1)[0], at(1)[2]], [0xCC, 0]);
+  const big = (await c.unit(msp(Array(200).fill(request(0x4C, sym('AI_Eng'), u16(4)))))).cip;
+  assert.deepEqual([big[0], big[2]], [0x8A, 0x11]);
+});
+
+test('attribute lists: fewer ids than counted → 0x13; a clock value no date can hold → 0x09, not stored', async () => {
+  const st = async (svc, path, data) => (await c.unit(request(svc, Buffer.from(path), data))).cip;
+  assert.equal((await st(0x55, [0x20, 0x6B, 0x25, 0, 0, 0], Buffer.concat([u16(5), u16(1)])))[2], 0x13);
+  assert.equal((await st(0x03, [0x20, 0x8B, 0x24, 1], Buffer.concat([u16(5), u16(6)])))[2], 0x13);
+  assert.equal((await st(0x04, [0x20, 0x8B, 0x24, 1], u16(1)))[2], 0x13);
+  const bad = await st(0x04, [0x20, 0x8B, 0x24, 1], Buffer.concat([u16(1), u16(6), Buffer.alloc(8, 0xFF)]));
+  assert.equal(bad[2], 0x0A);
+  assert.deepEqual([bad.readUInt16LE(4), bad.readUInt16LE(6), bad.readUInt16LE(8)], [1, 6, 0x09]);
+  const clk = await st(0x03, [0x20, 0x8B, 0x24, 1], Buffer.concat([u16(2), u16(5), u16(6)]));
+  assert.equal(clk[2], 0);
+  assert.equal(clk.readInt32LE(10), new Date().getUTCFullYear());
+});
+
+test('a value the core refuses (NaN in a REAL) → 0x03, the tag keeps its value', async () => {
+  const before = ctx.sim.get('Line_SpeedSP').value;
+  const nan = Buffer.alloc(4); nan.writeFloatLE(NaN);
+  const w = (await c.unit(request(0x4D, sym('Line', 'SpeedSP'), Buffer.concat([u16(0xCA), u16(1), nan])))).cip;
+  assert.deepEqual([w[0], w[2]], [0xCD, 0x03]);
+  assert.equal(ctx.sim.get('Line_SpeedSP').value, before);
+  assert.equal((await c.unit(request(0x4C, sym('Line', 'SpeedSP'), u16(1)))).cip.readFloatLE(6), Math.fround(before));
+});
+
+test('a download moves the change counters when it happens, not at the next request', () => {
+  const n = ctx.server.ctl.changeCounters.edits;
+  ctx.sim.write('SIM_Download', true, 'ui'); ctx.sim.write('SIM_Download', false, 'ui');
+  assert.equal(ctx.server.ctl.changeCounters.edits, (n + 1) & 0xFFFF);
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const x = await start({ udp: false });
+  const taken = net.createServer();
+  try {
+    const f = x.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await sleep(200);
+    await new Promise((r, j) => taken.once('error', j).listen(x.port, '127.0.0.1', r));
+    x.sim.clearFault(f.id);
+    await sleep(300);
+    assert.ok(x.sim.log.since(0).some(e => e.dir === 'error' && /trying again/.test(e.summary)));
+    await new Promise(r => taken.close(r));
+    await sleep(2500);
+    const r = await new RawClient(x.port).connect(); await r.register();
+    assert.equal((await r.rr(identityGaa())).cip[2], 0);
+    r.close();
+  } finally { taken.close(); await x.stop(); }
+});
+
+test('a major fault stops the logic again after a config was loaded during an earlier one', async () => {
+  const x = await start({ udp: false });
+  try {
+    x.sim.raiseAlarm('MAJOR_FAULT_T04_C20');
+    assert.equal(x.sim.isRunning(), false);
+    x.sim.load(structuredClone(x.sim.cfg));
+    assert.equal(x.sim.isRunning(), true);
+    x.sim.raiseAlarm('MAJOR_FAULT_T04_C20');
+    assert.equal(x.sim.isRunning(), false);
+  } finally { await x.stop(); }
 });

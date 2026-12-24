@@ -4,16 +4,18 @@
  *
  * ctx.roots is the catalogue: [the repo] when run from a checkout, or [the built-in plants, the user's
  * own plants folder] in the fuuz-sim binary (contracts/lib/resolve.mjs loadCatalog). New and saved
- * files go to ctx.writeRoot; a shipped plant or archetype is never written over. Paths, codes and counts come only from
+ * files go to ctx.writeRoot; a shipped plant or archetype is never written over (guardShipped). Paths, codes and counts come only from
  * contracts/lib/resolve.mjs, and checks only from contracts/validate.mjs (README.md rule 3).
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { loadCatalog, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
 import { FUNCTIONS } from '../../contracts/lib/expr.mjs';
 import { validateAll, CONTEXT_ROOTS } from '../../contracts/validate.mjs';
 import { SENSOR_FAULTS, OPCUA_LIMITS } from '../../sim/src/util.mjs';
 import { EXIT, CliError, usageError } from './errors.mjs';
+import SHIPPED from './shipped.json' with { type: 'json' };
 
 export { SENSOR_FAULTS };
 
@@ -42,6 +44,25 @@ function catalog(ctx) {
   try { return loadCatalog(ctx.roots); } catch (e) { throw new CliError('CATALOG', EXIT.IO, 'catalogue did not load: ' + e.message); }
 }
 const contracts = ctx => path.join(ctx.roots[0], 'contracts');
+
+/*
+ * The ids that ship with the simulator. With a folder of the user's own that is everything outside it; in a
+ * checkout, what git tracks. Without git (a downloaded copy), shipped.json: the list of the same folders at
+ * the last commit that changed them (test/author.test.mjs checks it).
+ */
+function shippedIds(ctx) {
+  const r = spawnSync('git', ['-C', ctx.roots[0], 'ls-files', '--', 'profiles'], { encoding: 'utf8', windowsHide: true });
+  const files = r.status === 0 ? r.stdout.split('\n') : [];
+  const ids = re => files.map(f => re.exec(f)?.[1]).filter(Boolean);
+  const plants = ids(/^profiles\/([^/]+)\/profile\.json$/), archetypes = ids(/^profiles\/_archetypes\/([^/]+)\.json$/);
+  return plants.length || archetypes.length ? { plants, archetypes } : SHIPPED;
+}
+/* entry => is it the user's own? */
+function customTest(ctx, what) {
+  if (ctx.writeRoot !== ctx.roots[0]) { return e => !!e._custom; }
+  const ids = new Set(shippedIds(ctx)[what + 's']);
+  return e => !ids.has(e.id);
+}
 
 function needProfile(cat, id) {
   if (!id) { throw usageError('plant type id required'); }
@@ -76,12 +97,14 @@ const variants = def => (def?.oneOf || []).filter(v => v.properties?.type?.const
 }));
 
 export async function ref(ctx) {
+  /* the binary's contracts are in its runtime folder, not in the user's: say where */
+  const at = f => (ctx.roots.length > 1 ? path.join(ctx.roots[0], f) : f);
   const archSchema = readJson(path.join(contracts(ctx), SCHEMAS.archetype));
   const profSchema = readJson(path.join(contracts(ctx), SCHEMAS.profile));
   const data = {
     files: {
       archetype: 'profiles/_archetypes/<id>.json', profile: 'profiles/<plantType>/profile.json', binding: 'hierarchy/bindings/<plantType>.json',
-      semantics: 'contracts/profile.md', example: 'contracts/fixtures/profiles/example/profile.json'
+      semantics: at('contracts/profile.md'), example: at('contracts/fixtures/profiles/example/profile.json')
     },
     levels: { machine: [...MACHINE_LEVELS], module: [...MODULE_LEVELS], all: profSchema.$defs?.level?.enum || [] },
     states: STATES,
@@ -120,12 +143,12 @@ export async function schema(ctx) {
 
 export async function archetypes(ctx) {
   const { opts } = ctx;
-  const cat = catalog(ctx);
+  const cat = catalog(ctx), custom = customTest(ctx, 'archetype');
   const data = [...cat.archetypes.values()]
     .filter(a => !opts.kind || a.kind === opts.kind)
     .filter(a => !opts.industry || (a.industries || []).includes(opts.industry))
     .map(a => ({
-      id: a.id, kind: a.kind, name: a.name, industries: a.industries || [], file: rel(ctx, a._file), custom: !!a._custom,
+      id: a.id, kind: a.kind, name: a.name, industries: a.industries || [], file: rel(ctx, a._file), custom: custom(a),
       params: Object.keys(a.params || {}), signals: (a.signals || []).map(s => s.name),
       failureModes: (a.failureModes || []).map(f => f.id), description: a.description || ''
     }));
@@ -139,7 +162,7 @@ export async function archetype(ctx) {
   const cat = catalog(ctx);
   const a = cat.archetypes.get(args[0]);
   if (!a) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown archetype ' + args[0]); }
-  const data = { file: rel(ctx, a._file), custom: !!a._custom, ...strip(a) };
+  const data = { file: rel(ctx, a._file), custom: customTest(ctx, 'archetype')(a), ...strip(a) };
   return { data, text: JSON.stringify(data, null, 2) };
 }
 
@@ -154,9 +177,9 @@ function countsBySize(cat, p) {
 }
 
 export async function types(ctx) {
-  const cat = catalog(ctx);
+  const cat = catalog(ctx), custom = customTest(ctx, 'plant');
   const data = [...cat.profiles.values()].map(p => ({
-    id: p.id, name: p.name, version: p.version, file: rel(ctx, p._file), custom: !!p._custom, bound: cat.bindings.has(p.id),
+    id: p.id, name: p.name, version: p.version, file: rel(ctx, p._file), custom: custom(p), bound: cat.bindings.has(p.id),
     unitOfWork: p.unitOfWork?.kind, sizes: countsBySize(cat, p)
   }));
   const text = data.map(t => t.id.padEnd(20) + (t.custom ? 'custom ' : t.bound ? 'bound  ' : 'UNBOUND') + '  ' +
@@ -167,7 +190,7 @@ export async function types(ctx) {
 export async function profile(ctx) {
   const cat = catalog(ctx);
   const p = needProfile(cat, ctx.args[0]);
-  const data = { file: rel(ctx, p._file), custom: !!p._custom, profile: strip(p) };
+  const data = { file: rel(ctx, p._file), custom: customTest(ctx, 'plant')(p), profile: strip(p) };
   return { data, text: JSON.stringify(data.profile, null, 2) };
 }
 
@@ -252,18 +275,22 @@ export function starterProfile(id, name) {
   };
 }
 
-function writeNew(ctx, file, obj, force) {
-  if (fs.existsSync(file) && !force) { throw new CliError('EXISTS', EXIT.IO, rel(ctx, file) + ' already exists (--force to overwrite)'); }
+/* over MCP there is no --force: an existing one is changed with its save tool */
+const exists = (ctx, what, id) => new CliError('EXISTS', EXIT.IO, what + ' ' + id + ' already exists (' + (ctx.mcp ? 'change it with save_' + what : '--force to overwrite') + ')');
+
+function writeNew(ctx, file, obj) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(obj, null, 2) + '\n');
   return rel(ctx, file);
 }
 
-/* a shipped entry (from the first root, while there is a separate write root) is read-only */
+/* a shipped entry is read-only; --shipped lets the author of a checkout change one, never over MCP */
 function guardShipped(ctx, entry, what, id) {
-  if (entry && !entry._custom && ctx.writeRoot !== ctx.roots[0]) {
-    throw new CliError('READ_ONLY', EXIT.USAGE, what + ' ' + id + ' ships with fuuz-sim and cannot be changed: copy it under a new id (new ' + what + ' <id> --from ' + id + ')');
-  }
+  if (!entry || customTest(ctx, what)(entry)) { return; }
+  const checkout = ctx.writeRoot === ctx.roots[0] && !ctx.mcp;
+  if (checkout && ctx.opts.shipped) { return; }
+  throw new CliError('READ_ONLY', EXIT.USAGE, what + ' ' + id + ' ships with fuuz-sim and cannot be changed: copy it under a new id (' +
+    (ctx.mcp ? 'create_' + what + ' with from ' + id : 'new ' + what + ' <id> --from ' + id) + ')' + (checkout ? ', or pass --shipped to change it in this checkout' : ''));
 }
 const profileFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', id, 'profile.json');
 const archetypeFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', '_archetypes', id + '.json');
@@ -276,14 +303,14 @@ export async function scaffold(ctx) {
   const cat = catalog(ctx);
   if (what === 'plant') {
     guardShipped(ctx, cat.profiles.get(id), 'plant', id);
-    if (cat.profiles.has(id) && !opts.force) { throw new CliError('EXISTS', EXIT.IO, 'plant type ' + id + ' already exists (--force to overwrite)'); }
+    if (cat.profiles.has(id) && !opts.force) { throw exists(ctx, 'plant', id); }
     let prof;
     if (opts.from) {
       const src = needProfile(cat, opts.from);
       prof = { ...strip(src), id, name: opts.name || src.name + ' (copy)', version: '0.1.0' };
       prof.$schema = '../../contracts/profile.schema.json';
     } else { prof = starterProfile(id, opts.name); }
-    const file = writeNew(ctx, profileFile(ctx, id), prof, opts.force);
+    const file = writeNew(ctx, profileFile(ctx, id), prof);
     const prog = ctx.prog || 'plant-sim';
     const next = [prog + ' validate --profile ' + id + ' --json', prog + ' preview ' + id + ' --size S', prog + ' start ' + id + ' --size S'];
     return { data: { created: [file], plantType: id, from: opts.from || 'starter', next }, text: 'created ' + file + '\nnext:\n  ' + next.join('\n  ') };
@@ -292,9 +319,9 @@ export async function scaffold(ctx) {
   const src = cat.archetypes.get(opts.from);
   if (!src) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown archetype ' + opts.from); }
   guardShipped(ctx, cat.archetypes.get(id), 'archetype', id);
-  if (cat.archetypes.has(id) && !opts.force) { throw new CliError('EXISTS', EXIT.IO, 'archetype ' + id + ' already exists (--force to overwrite)'); }
+  if (cat.archetypes.has(id) && !opts.force) { throw exists(ctx, 'archetype', id); }
   const arch = { ...strip(src), id, name: opts.name || src.name + ' (copy)' };
-  const file = writeNew(ctx, archetypeFile(ctx, id), arch, opts.force);
+  const file = writeNew(ctx, archetypeFile(ctx, id), arch);
   return { data: { created: [file], archetype: id, from: opts.from }, text: 'created ' + file };
 }
 
@@ -310,6 +337,17 @@ async function readDoc(ctx, fileArg) {
   try { return JSON.parse(text); } catch (e) { throw new CliError('INVALID_JSON', EXIT.INVALID, fileArg + ' is not JSON: ' + e.message); }
 }
 
+/* a document as `profile`, `archetype` and get_plant give it, with or without the --json envelope, or on its own */
+function unwrap(what, raw) {
+  const doc = raw?.ok === true && raw.data ? raw.data : raw;
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) { throw new CliError('INVALID', EXIT.INVALID, 'the ' + what + ' must be a JSON object'); }
+  if (what === 'plant') { return !doc.id && doc.profile ? doc.profile : doc; }
+  const { file, custom, ...archetype } = doc;
+  return archetype;
+}
+/* the plant types with a machine or module of this archetype */
+const usersOf = (cat, id) => [...cat.profiles.values()].filter(p => JSON.stringify(p.tree || []).includes('"archetype":"' + id + '"')).map(p => p.id);
+
 /*
  * save plant|archetype: write the whole document under its id, then validate. An invalid document
  * is still saved (so it can be fixed step by step) and the result says why it will not run.
@@ -317,8 +355,7 @@ async function readDoc(ctx, fileArg) {
 export async function save(ctx) {
   const what = ctx.args[0];
   if (!['plant', 'archetype'].includes(what)) { throw usageError('save <plant|archetype> <file.json|->'); }
-  const doc = await readDoc(ctx, ctx.args[1]);
-  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) { throw new CliError('INVALID', EXIT.INVALID, 'the ' + what + ' must be a JSON object'); }
+  const doc = unwrap(what, await readDoc(ctx, ctx.args[1]));
   const id = doc.id;
   if (typeof id !== 'string' || !ID_RE.test(id)) { throw usageError('the ' + what + ' needs an id that starts with a lower-case letter and uses letters, digits and -'); }
   const cat = catalog(ctx);
@@ -327,10 +364,12 @@ export async function save(ctx) {
   const body = strip(doc);
   body.$schema = what === 'plant' ? '../../contracts/profile.schema.json' : '../../../contracts/archetype.schema.json';
   const file = what === 'plant' ? profileFile(ctx, id) : archetypeFile(ctx, id);
-  writeNew(ctx, file, body, true);
-  /* a plant is checked on its own; an archetype by every plant (only plants exercise archetypes) */
+  writeNew(ctx, file, body);
+  /* a plant is checked on its own; an archetype with every plant that uses it (only plants exercise archetypes) */
   const checked = check(ctx, what === 'plant' ? id : null);
-  const mine = what === 'plant' ? checked.data.errors : checked.data.errors.filter(e => e.where.includes(id));
+  const users = what === 'archetype' ? usersOf(cat, id) : [];
+  const about = where => { const [kind, name] = where.split(' '); return kind === 'archetype' ? name === id : users.includes(name); };
+  const mine = what === 'plant' ? checked.data.errors : checked.data.errors.filter(e => about(e.where));
   const data = { saved: rel(ctx, file), [what === 'plant' ? 'plantType' : 'archetype']: id, replaced: !!existing, valid: mine.length === 0, errors: mine, warnings: what === 'plant' ? checked.data.warnings : [], plantTypes: what === 'plant' ? checked.data.plantTypes : undefined };
   const text = 'saved ' + data.saved + (mine.length ? '\n' + mine.map(e => 'ERROR ' + (e.where ? e.where + ': ' : '') + e.message).join('\n') : '\nvalid');
   return { data, text, exit: mine.length ? EXIT.INVALID : EXIT.OK, ...(mine.length ? { error: { code: 'INVALID', message: mine.length + ' error(s); the file is saved, fix and save again' } } : {}) };
@@ -344,7 +383,7 @@ export async function remove(ctx) {
   if (!entry) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown ' + what + ' ' + id); }
   guardShipped(ctx, entry, what, id);
   if (what === 'archetype') {
-    const users = [...cat.profiles.values()].filter(p => JSON.stringify(p.tree || []).includes('"archetype":"' + id + '"')).map(p => p.id);
+    const users = usersOf(cat, id);
     if (users.length) { throw new CliError('IN_USE', EXIT.USAGE, 'archetype ' + id + ' is used by ' + users.join(', ')); }
     fs.rmSync(entry._file);
   } else {

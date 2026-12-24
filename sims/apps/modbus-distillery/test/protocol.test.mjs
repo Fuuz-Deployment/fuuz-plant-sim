@@ -1,6 +1,7 @@
 /* Modbus TCP end to end with modbus-serial's client (and raw PDUs): blocks, encodings, writes, exceptions, unit ids, faults. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { startApp, sleep, until, f32, f32hi, u32, toF32, str, raw, BLOCKS, readBlock, fuuzPoints } from './lib.mjs';
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} vs ${b}`);
@@ -167,4 +168,18 @@ test('device faults: protocol error → 04, power off closes the port, connectio
     const log = (await app.api('GET', '/api/log')).body;
     assert.ok(log.some(e => e.summary.includes('power off')));
   } finally { await app.stop(); }
+});
+
+test('power on while another program holds the port: logged and tried again, then it listens', async () => {
+  const app = await startApp();
+  const { port } = app.server;
+  const squatter = net.createServer();
+  try {
+    const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(port, '127.0.0.1', () => r(true)); }));
+    app.sim.clearFault(f.id);
+    await until(() => app.sim.log.entries.some(e => /cannot listen on .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(() => new Promise(r => { const s = net.connect(port, '127.0.0.1', () => { s.destroy(); r(true); }); s.once('error', () => r(false)); }));
+  } finally { squatter.close(); await app.stop(); }
 });

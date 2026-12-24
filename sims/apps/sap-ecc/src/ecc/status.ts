@@ -22,13 +22,12 @@ export const STATUS = {
 } as const;
 export type StatusCode = keyof typeof STATUS;
 const ORDER: readonly StatusCode[] = ['CRTD', 'REL', 'PCNF', 'CNF', 'PDLV', 'DLV', 'TECO', 'CLSD', 'DLFL', 'GMPS', 'MACM', 'PRC', 'SETC'];
-const BY_ISTAT: Readonly<Record<string, StatusCode>> = Object.fromEntries(Object.entries(STATUS).map(([k, v]) => [v.istat, k as StatusCode]));
 
 export const orderObjnr = (aufnr: string): string => 'OR' + aufnr;
 export const opObjnr = (aufpl: string, aplzl: string): string => 'OV' + aufpl + aplzl;
 
 export function orderStatus(luw: Luw, objnr: string): StatusCode[] {
-  return luw.select('JEST', r => r.OBJNR === objnr && r.INACT !== 'X').map(r => BY_ISTAT[r.STAT]).filter((c): c is StatusCode => !!c).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b));
+  return ORDER.filter(c => luw.get('JEST', { OBJNR: objnr, STAT: STATUS[c].istat })?.INACT === '');
 }
 export function setStatus(luw: Luw, objnr: string, code: StatusCode, on = true): void {
   const istat = STATUS[code].istat;

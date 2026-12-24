@@ -75,7 +75,7 @@ export function validateScenario(x) {
     const w = 'steps[' + i + ']';
     if (!isObj(s)) { e(w, 'must be an object'); return null; }
     const kind = ACTIONS[s.action];
-    if (!(s.action in ACTIONS)) { e(w + '.action', 'one of ' + Object.keys(ACTIONS).join(', ') + (s.action !== undefined ? ' (not ' + JSON.stringify(s.action) + ')' : '')); return null; }
+    if (!Object.hasOwn(ACTIONS, s.action ?? '')) { e(w + '.action', 'one of ' + Object.keys(ACTIONS).join(', ') + (s.action !== undefined ? ' (not ' + JSON.stringify(s.action) + ')' : '')); return null; }
     if (!isNum(s.at) || s.at < 0 || s.at > MAX_S) { e(w + '.at', 'seconds from the start, 0 to ' + MAX_S); }
     if (s.label !== undefined && (typeof s.label !== 'string' || s.label.length > 200)) { e(w + '.label', 'text, up to 200 characters'); }
     const str = (k, re = null) => { if (typeof s[k] !== 'string' || !s[k] || s[k].length > 200 || (re && !re.test(s[k]))) { e(w + '.' + k, 'required text' + (re ? ' (letters, digits, . _ -)' : '')); } };

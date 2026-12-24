@@ -18,7 +18,7 @@ import type { Controller, Identity } from '../controller.ts';
 
 export const S = {
   OK: 0x00, CONN_FAILURE: 0x01, RESOURCE: 0x02, BAD_PARAM: 0x03, PATH_SYNTAX: 0x04, PATH_UNKNOWN: 0x05, PARTIAL: 0x06,
-  NOT_SUPPORTED: 0x08, ATTR_LIST: 0x0A, PRIVILEGE: 0x0F, STATE_CONFLICT: 0x10, TOO_LARGE: 0x11, NOT_ENOUGH: 0x13,
+  NOT_SUPPORTED: 0x08, BAD_VALUE: 0x09, ATTR_LIST: 0x0A, PRIVILEGE: 0x0F, STATE_CONFLICT: 0x10, TOO_LARGE: 0x11, NOT_ENOUGH: 0x13,
   ATTR_NOT_SUPPORTED: 0x14, TOO_MUCH: 0x15, EMBEDDED: 0x1E, PATH_SIZE: 0x26, GENERAL: 0xFF
 } as const;
 export const EXT = { OFFSET_BEYOND: 0x2104, BEYOND_END: 0x2105, TYPE_MISMATCH: 0x2107 } as const;
@@ -189,6 +189,7 @@ export function handleMR(ctl: Controller, buf: Buffer, ctx: MrContext): Buffer {
     /* Multiple Service Packet on the Message Router */
     if (service === 0x0A) {
       if (!(head?.t === 'class' && head.v === 0x02)) { return reply(service, S.PATH_UNKNOWN); }
+      if (ctx.inMsp) { return reply(service, S.NOT_SUPPORTED); }   /* one inside another would nest without end */
       return msp(ctl, data, ctx);
     }
     /* tag services on symbolic / instance paths */
@@ -223,20 +224,20 @@ function msp(ctl: Controller, data: Buffer, ctx: MrContext): Buffer {
   const offs: number[] = [];
   for (let k = 0; k < n; k++) { offs.push(data.readUInt16LE(2 + k * 2)); }
   const replies: Buffer[] = [];
-  let anyErr = false;
+  let anyErr = false, size = 4 + 2 + n * 2;
   for (let k = 0; k < n; k++) {
     const end = k + 1 < n ? offs[k + 1] : data.length;
     const r = handleMR(ctl, data.subarray(offs[k], end), { ...ctx, cap: ctx.cap, inMsp: true });
     if (r[2] !== 0 && r[2] !== S.PARTIAL) { anyErr = true; }
+    size += r.length;
+    if (size > ctx.cap) { return reply(0x0A, S.TOO_LARGE); }
     replies.push(r);
   }
   const hdr = Buffer.alloc(2 + n * 2);
   hdr.writeUInt16LE(n, 0);
   let o = hdr.length;
   replies.forEach((r, k) => { hdr.writeUInt16LE(o, 2 + k * 2); o += r.length; });
-  const body = Buffer.concat([hdr, ...replies]);
-  if (body.length + 4 > ctx.cap) { return reply(0x0A, S.TOO_LARGE); }
-  return reply(0x0A, anyErr ? S.EMBEDDED : 0, [], body);
+  return reply(0x0A, anyErr ? S.EMBEDDED : 0, [], Buffer.concat([hdr, ...replies]));
 }
 
 /* ── tag services ───────────────────────────────────────────────────────────────────────── */
@@ -321,8 +322,7 @@ function writeTag(ctl: Controller, tgt: Target, data: Buffer, frag: boolean): Bu
     if (n !== 1 || payload.length < 1) { return reply(service, S.NOT_ENOUGH); }
     const b = tgt.base.buf;
     b[tgt.offset] = payload[0] ? b[tgt.offset]! | (1 << tgt.bit) : b[tgt.offset]! & ~(1 << tgt.bit);
-    ctl.memoryWritten(tgt.base, tgt.offset, tgt.offset + 1);
-    return reply(service);
+    return reply(service, ctl.memoryWritten(tgt.base, tgt.offset, tgt.offset + 1) ? S.OK : S.BAD_PARAM);
   }
   const es = sizeOf(tgt.type);
   const total = n * es;
@@ -336,8 +336,7 @@ function writeTag(ctl: Controller, tgt: Target, data: Buffer, frag: boolean): Bu
   } else {
     payload.copy(tgt.base.buf, start);
   }
-  ctl.memoryWritten(tgt.base, start, start + payload.length);
-  return reply(service);
+  return reply(service, ctl.memoryWritten(tgt.base, start, start + payload.length) ? S.OK : S.BAD_PARAM);
 }
 
 function rmw(ctl: Controller, tgt: Target, data: Buffer): Buffer {
@@ -354,8 +353,7 @@ function rmw(ctl: Controller, tgt: Target, data: Buffer): Buffer {
   const or = data.subarray(2, 2 + size), and = data.subarray(2 + size, 2 + size * 2);
   const b = tgt.base.buf;
   for (let k = 0; k < size; k++) { b[off + k] = (b[off + k]! | or[k]!) & and[k]!; }
-  ctl.memoryWritten(tgt.base, off, off + size);
-  return reply(0x4E);
+  return reply(0x4E, ctl.memoryWritten(tgt.base, off, off + size) ? S.OK : S.BAD_PARAM);
 }
 
 /* ── Symbol object 0x6B: Get Instance Attribute List ────────────────────────────────────── */
@@ -386,10 +384,7 @@ function encodeSymbolAttr(x: SymbolEntry, a: number): Buffer {
 }
 
 function listSymbols(ctl: Controller, scope: string | null, start: number, data: Buffer, ctx: MrContext): Buffer {
-  if (data.length < 2) { return reply(0x55, S.NOT_ENOUGH); }
-  const n = data.readUInt16LE(0);
-  const attrs: number[] = [];
-  for (let k = 0; k < n; k++) { attrs.push(data.readUInt16LE(2 + k * 2)); }
+  const attrs = attrIds(data);
   if (attrs.some(a => !SYM_ATTRS.has(a))) { return reply(0x55, S.ATTR_NOT_SUPPORTED); }
   const syms = ctl.image.symbols(scope).filter(x => x.instance >= start);
   const room = Math.min(ctx.cap, 4000) - 8;
@@ -405,15 +400,20 @@ function listSymbols(ctl: Controller, scope: string | null, start: number, data:
 const u32 = (v: number): Buffer => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
 const u16 = (v: number): Buffer => { const b = Buffer.alloc(2); b.writeUInt16LE(v & 0xFFFF); return b; };
 
-/* ── Get Attribute List helper ──────────────────────────────────────────────────────────── */
+/* ── Get Attribute List helpers ─────────────────────────────────────────────────────────── */
+
+/* the attribute ids a request lists: a count, then that many ids */
+function attrIds(data: Buffer): number[] {
+  const n = data.length < 2 ? 0 : data.readUInt16LE(0);
+  if (data.length < 2 + n * 2) { throw cipErr(S.NOT_ENOUGH); }
+  return Array.from({ length: n }, (_, k) => data.readUInt16LE(2 + k * 2));
+}
 
 function attrList(service: number, data: Buffer, encode: (id: number) => Buffer | null): Buffer {
-  if (data.length < 2) { return reply(service, S.NOT_ENOUGH); }
-  const n = data.readUInt16LE(0);
-  const parts = [u16(n)];
+  const ids = attrIds(data);
+  const parts = [u16(ids.length)];
   let bad = false;
-  for (let k = 0; k < n; k++) {
-    const id = data.readUInt16LE(2 + k * 2);
+  for (const id of ids) {
     const v = encode(id);
     if (v === null) { parts.push(u16(id), u16(S.ATTR_NOT_SUPPORTED)); bad = true; } else { parts.push(u16(id), u16(0), v); }
   }
@@ -502,6 +502,8 @@ function changeCounters(ctl: Controller, service: number, inst: number | null, d
   });
 }
 
+const MAX_CLOCK_MS = Date.UTC(10000, 0);   /* the clock's year has four digits */
+
 function wallClock(ctl: Controller, service: number, inst: number | null, data: Buffer): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   const nowMs = Date.now() + ctl.clockOffsetMs;
@@ -524,16 +526,23 @@ function wallClock(ctl: Controller, service: number, inst: number | null, data: 
     const n = data.readUInt16LE(0);
     let o = 2;
     const parts = [u16(n)];
+    let bad = false;
+    const set = (id: number, ms: number): void => {
+      const ok = ms >= 0 && ms < MAX_CLOCK_MS;   /* false for NaN too */
+      if (ok) { ctl.clockOffsetMs = ms - Date.now(); } else { bad = true; }
+      parts.push(u16(id), u16(ok ? S.OK : S.BAD_VALUE));
+    };
     for (let k = 0; k < n; k++) {
+      if (o + 2 > data.length) { return reply(service, S.NOT_ENOUGH); }
       const id = data.readUInt16LE(o); o += 2;
-      if (id === 6 && o + 8 <= data.length) { ctl.clockOffsetMs = Number(data.readBigUInt64LE(o) / 1000n) - Date.now(); o += 8; parts.push(u16(id), u16(0)); }
+      if (id === 6 && o + 8 <= data.length) { set(id, Number(data.readBigUInt64LE(o) / 1000n)); o += 8; }
       else if (id === 0x0A && o + 1 <= data.length) { o += 1; parts.push(u16(id), u16(0)); }
       else if (id === 5 && o + 28 <= data.length) {
         const v = (k2: number): number => data.readInt32LE(o + k2 * 4);
-        ctl.clockOffsetMs = Date.UTC(v(0), v(1) - 1, v(2), v(3), v(4), v(5), Math.floor(v(6) / 1000)) - Date.now(); o += 28; parts.push(u16(id), u16(0));
+        set(id, Date.UTC(v(0), v(1) - 1, v(2), v(3), v(4), v(5), Math.floor(v(6) / 1000))); o += 28;
       } else { parts.push(u16(id), u16(S.ATTR_NOT_SUPPORTED)); return reply(service, S.ATTR_LIST, [], Buffer.concat(parts)); }
     }
-    return reply(service, 0, [], Buffer.concat(parts));
+    return reply(service, bad ? S.ATTR_LIST : S.OK, [], Buffer.concat(parts));
   }
   return reply(service, S.NOT_SUPPORTED);
 }

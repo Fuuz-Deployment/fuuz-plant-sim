@@ -86,6 +86,6 @@ export async function simFuuzStatus(sim, { fetch = globalThis.fetch } = {}) {
     const r = await fetch('http://127.0.0.1:' + sim.ui + '/api/fuuz/status', { signal: AbortSignal.timeout(4000) });
     if (!r.ok) { return { answered: false, status: r.status, error: (await r.json().catch(() => ({}))).error || 'HTTP ' + r.status }; }
     const b = await r.json();
-    return { answered: true, gateway: b.gateway || null, clients: Number(b.clients) || 0, streaming: Number(b.clients) > 0 };
+    return { answered: true, gateway: b.gateway || null, clients: Number(b.clients) || 0, publisher: !!b.publisher, streaming: Number(b.clients) > 0 };
   } catch (e) { return { answered: false, error: e.cause?.code || e.name || 'unreachable' }; }
 }

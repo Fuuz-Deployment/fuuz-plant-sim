@@ -1,6 +1,11 @@
 /* i3X 1.0 end to end over HTTP: discovery, values, history, writes, envelopes, faults, auth, live edits. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/main.ts';
 import { startApp, client, request, sleep, vqtProblems } from './lib.mjs';
 
 let app, c;
@@ -155,19 +160,26 @@ test('objects/history: newest first, time range, compositions, required times', 
   assert.deepEqual(empty.body.results[0].result.values, []);
   assert.equal((await c.post('/objects/history', { elementIds: [SPEED] })).status, 400);
   /* history writes go into this server's own history: create, replace, validate */
-  const at = '2026-01-15T08:00:00Z';
+  const iso = msAgo => new Date(Date.now() - msAgo).toISOString();
+  const at = iso(30 * 60000);
   const put = await c.put('/objects/history', { updates: [
     { elementId: SPEED, value: { value: 512.5, quality: 'Good', timestamp: at } },
     { elementId: SPEED, value: { value: 513, quality: 'Good', timestamp: at } },
     { elementId: SPEED, value: { value: null, quality: 'Good', timestamp: at } },
     { elementId: SPEED, value: { value: 1, quality: 'Good', timestamp: '2026-01-15 08:00' } },
+    { elementId: SPEED, value: { value: 1, quality: 'Good', timestamp: iso(3 * 3600000) } },
+    { elementId: SPEED, value: { value: 1, quality: 'Good', timestamp: iso(-5 * 60000) } },
+    { elementId: SPEED, value: { value: 400, quality: 'Good', timestamp: iso(40 * 60000) } },
     { elementId: 'cbus', value: { value: 1, quality: 'Good', timestamp: at } },
     { elementId: 'nope', value: { value: 1, quality: 'Good', timestamp: at } }
   ] });
-  assert.deepEqual(put.body.results.map(x => x.success), [true, true, false, false, false, false]);
-  assert.deepEqual(put.body.results.slice(2).map(x => x.responseDetail.status), [400, 400, 403, 404]);
-  const back = (await c.post('/objects/history', { elementIds: [SPEED], startTime: '2026-01-15T07:00:00Z', endTime: '2026-01-15T09:00:00Z' })).body.results[0].result.values;
-  assert.deepEqual(back, [{ value: 513, quality: 'Good', timestamp: at }], 'the second write replaced the first');
+  assert.deepEqual(put.body.results.map(x => x.success), [true, true, false, false, false, false, true, false, false]);
+  assert.deepEqual(put.body.results.filter(x => !x.success).map(x => x.responseDetail.status), [400, 400, 400, 400, 403, 404]);
+  assert.match(put.body.results[4].responseDetail.detail, /older than the history/, 'the server would drop it at once: no success for it');
+  assert.match(put.body.results[5].responseDetail.detail, /in the future/);
+  const back = (await c.post('/objects/history', { elementIds: [SPEED], startTime: iso(60 * 60000), endTime: iso(20 * 60000) })).body.results[0].result.values;
+  assert.deepEqual(back.map(v => v.value), [513, 400], 'newest first whatever the order written; the second write at a time replaced the first');
+  assert.equal(back[0].timestamp, at);
   app.sim.setSettings({ historyWrites: 'off' });
   try {
     assert.equal((await c.put('/objects/history', { updates: [] })).status, 501);
@@ -211,6 +223,55 @@ test('PUT /objects/value (writeMode writable): read-only leaves and changed read
     assert.deepEqual(r.body.results.slice(1, 3).map(x => x.responseDetail.status), [403, 403]);
     assert.equal(app.sim.get('FillerSpeedSP').value, 480);
   } finally { app.sim.setSettings({ writeMode: 'override' }); await c.put('/objects/value', { updates: [{ elementId: SP, value: { value: 600 } }] }); }
+});
+
+test('PUT /objects/value: what a numeric tag cannot hold is refused per item, and a composition with one bad part changes nothing', async () => {
+  const before = [app.sim.get('FillerSpeedSP').value, app.sim.get('FillerDriveVibration').value];
+  for (const value of ['abc', {}, null, []]) {
+    const r = await c.put('/objects/value', { updates: [{ elementId: SP, value: { value } }, { elementId: 'cbus-l3-filler-speed-setpoint', value: { value: before[0] } }] });
+    assert.deepEqual(r.body.results.map(x => x.success), [false, true], JSON.stringify(value));
+    assert.equal(r.body.results[0].responseDetail.status, 400);
+  }
+  const comp = await c.put('/objects/value', { updates: [{ elementId: FILLER, value: { value: { speedSetpoint: before[0] + 7, mainDrive: { vibration: 'abc' } } } }] });
+  assert.equal(comp.body.results[0].responseDetail.status, 400);
+  assert.deepEqual([app.sim.get('FillerSpeedSP').value, typeof app.sim.get('FillerDriveVibration').value], [before[0], 'number']);
+});
+
+test('a body over 1 MB is answered 413; basePath "/" serves the API at the root', async () => {
+  const big = await c.post('/objects/value', JSON.stringify({ elementIds: ['x'.repeat(3 << 20)] }));
+  assert.equal(big.status, 413);
+  app.sim.setSettings({ basePath: '/' });
+  try { assert.equal((await request(`http://127.0.0.1:${app.ctx.server.port}/info`)).status, 200); }
+  finally { app.sim.setSettings({ basePath: '/v1' }); }
+  assert.equal((await c.get('/info')).status, 200);
+});
+
+test('a port already taken: the server says so and stays on the old one', async () => {
+  const busy = net.createServer(); await new Promise(r => busy.listen(0, '127.0.0.1', r));
+  const free = net.createServer(); await new Promise(r => free.listen(0, '127.0.0.1', r));
+  const old = free.address().port; await new Promise(r => free.close(r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'port-')), file = path.join(dir, 'c.json');
+  const cfg = JSON.parse(fs.readFileSync(new URL('../presets/packaging-line-3.json', import.meta.url), 'utf8'));
+  cfg.settings.port = old;
+  fs.writeFileSync(file, JSON.stringify(cfg));
+  const own = await main({ env: { STATE_FILE: file, UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolHost: '127.0.0.1' });
+  try {
+    assert.equal(own.server.port, old);
+    own.sim.setSettings({ port: busy.address().port });
+    await own.server.whenSettled();
+    assert.equal(own.server.port, old);
+    assert.equal((await request(`http://127.0.0.1:${old}/v1/info`)).status, 200);
+    assert.ok(own.sim.log.entries.some(e => /cannot listen on port .* staying on/.test(e.summary)));
+    /* a port set while the power is off is used at power on */
+    const next = busy.address().port;
+    const off = own.sim.injectFault({ target: 'device', type: 'powerOff' });
+    own.sim.setSettings({ port: next });
+    await own.server.whenSettled();
+    await new Promise(r => busy.close(r));
+    own.sim.clearFault(off.id);
+    await own.server.whenSettled();
+    assert.equal(own.server.port, next);
+  } finally { await own.server.close(); await own.shutdown(); busy.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('gzip on request, CORS, error envelopes for unknown paths and bad JSON', async () => {
@@ -293,4 +354,20 @@ test('bearer token: 401 everywhere but /info', async () => {
     assert.equal(r.body.responseDetail.title, 'Unauthorized');
     assert.equal((await cc.get('/namespaces', { headers: { Authorization: 'Bearer s3cret' } })).status, 200);
   } finally { await a.stop(); }
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const taken = net.createServer(), port = app.ctx.server.port;
+  const seq0 = app.sim.log.seq, errors = () => app.sim.log.entries.filter(e => e.seq > seq0 && e.dir === 'error' && /trying again/.test(e.summary)).length;
+  const answers = () => new Promise(r => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    await sleep(300);
+    await new Promise((r, j) => taken.once('error', j).listen(port, '127.0.0.1', r));
+    app.sim.clearFault(f.id);
+    await sleep(300);
+    assert.equal(errors(), 1);
+  } finally { await new Promise(r => taken.close(r)); }
+  await sleep(2500);
+  assert.equal(await answers(), true);
 });

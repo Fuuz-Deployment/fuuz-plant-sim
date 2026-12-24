@@ -52,8 +52,9 @@ export async function startServer({
   let stopping = null;
   const stop = () => stopping || (stopping = (async () => {
     await sim.shutdown();
-    await new Promise(r => api.close(() => r()));
-    api.closeAllConnections?.();
+    const closed = new Promise(r => api.close(() => r()));
+    api.closeAllConnections?.();   /* before waiting: an open /stream (a console) never ends by itself */
+    await closed;
     await opcua.stop();
   })());
   return { sim, opcua, api, stop };

@@ -41,10 +41,12 @@ the Device page shows; default the listening ports), plus the core's `PRESET`, `
   fine-tune jobs on R04 trays 13–18. The Device page states (Training, Checkpoint, Restarting, Idle, Drained) force
   the training phase.
 - **Thermal:** GPU die and HBM temperatures lag the power and follow the coolant supply and the tray's flow;
-  thermal slowdown above 85 °C, power cap from holding register 1005.
+  thermal slowdown above 85 °C, power cap from holding register 1005. At `gpuShutdownC` a GPU switches off (0 W, still on
+  the bus) and starts again below `gpuSlowdownC`.
 - **Cooling:** two CDUs on differential-pressure control with duty / standby pumps, PG25 secondary loop, heat
   exchangers onto facility water; dry coolers and a trim chiller follow the outdoor temperature over the day.
-- **Power:** rack A / B feeds onto UPS-A / UPS-B, efficiency by load, battery and generator on a utility outage.
+- **Power:** rack A / B feeds onto UPS-A / UPS-B, efficiency by load, battery and generator on a utility outage. With both UPS failed
+  the racks are dark: IT load 0, PUE reads 0.
 
 ## Fault scenarios (Scenarios page)
 CDU duty pump failover · CDU-A lost · leak at CDU-B · clogged cold plates on one tray · GPU falls off the bus (XID 79,

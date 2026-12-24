@@ -2,7 +2,7 @@
 /*
  * The historian's feeder: makes the databases, backfills up to a day (the retention) of 1-minute history (and its
  * events) into InfluxDB, then keeps appending one value per tag per minute. On a restart it fills only the minutes that
- * are missing (like a collector's store-and-forward), so the history has no hole where the feeder was down.
+ * are missing, and the last one again (like a collector's store-and-forward), so the history has no hole where the feeder was down.
  * src/main.ts runs it next to the InfluxDB it starts; on its own it feeds any InfluxDB 3.
  *
  * Environment:
@@ -39,7 +39,7 @@ export interface FeederStatus {
   lastMinute: string | null; liveRows: number; error: string | null;
 }
 
-/* write minutes [m0, m1) of history and events, a day at a time */
+/* write minutes [m0, m1) of history and events, a day at a time, oldest first: whatever interrupts it, all before the newest minute is there */
 export async function fill(idb: Pick<Influx, 'write'>, model: Pick<Model, 'generate'>, m0: number, m1: number,
   { source = 'seed', batch = 25000, onDay }: { source?: string; batch?: number; onDay?: (b: number, rows: number, events: number) => void } = {}): Promise<{ rows: number; events: number }> {
   let rows = 0, events = 0, buf: string[] = [];
@@ -47,8 +47,8 @@ export async function fill(idb: Pick<Influx, 'write'>, model: Pick<Model, 'gener
   for (let a = m0; a < m1; a += 1440) {
     const b = Math.min(m1, a + 1440);
     const g = model.generate(a, b);
-    for (const r of g.rows) { buf.push(historyLine(r, source)); if (buf.length >= batch) { await flush(); } }
-    for (const e of g.events) { buf.push(eventLine(e, source)); }
+    const lines = [...g.rows.map(r => ({ ts: r.ts, text: historyLine(r, source) })), ...g.events.map(e => ({ ts: e.ts, text: eventLine(e, source) }))].sort((x, y) => x.ts - y.ts);
+    for (const l of lines) { buf.push(l.text); if (buf.length >= batch) { await flush(); } }
     rows += g.rows.length; events += g.events.length;
     onDay?.(b, rows, events);
   }
@@ -114,7 +114,8 @@ export async function run(env: Env = process.env) {
   /* never backfill what the TTL would drop straight away */
   const earliest = end - Math.min(cfg.days * 1440, cfg.ttlHours > 0 ? cfg.ttlHours * 60 : Infinity);
   const last = await lastFed(idb);
-  const start = last === null ? earliest : Math.max(earliest, last + 1);
+  /* the last minute again: a write may have ended inside it, and the same row twice is one row */
+  const start = last === null ? earliest : Math.max(earliest, last);
   if (start < end) {
     status.state = 'backfilling';
     const t0 = Date.now();

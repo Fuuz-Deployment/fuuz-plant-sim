@@ -115,13 +115,16 @@ export function tokenize(zpl) {
 
 const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : d; };
+/* the most characters drawn as bars: more never fit a label */
+const MAX_BARCODE = 255;
+const UTF8 = new TextDecoder('utf-8', { fatal: true });
+/* ^FH: each run of <indicator>hh is the bytes of UTF-8 text (^CI28), else one character per byte */
 function unhex(data, ind) {
   if (!ind) { return data; }
-  let out = '';
-  for (let i = 0; i < data.length; i++) {
-    if (data[i] === ind && /^[0-9A-Fa-f]{2}$/.test(data.slice(i + 1, i + 3))) { out += String.fromCharCode(parseInt(data.slice(i + 1, i + 3), 16)); i += 2; } else { out += data[i]; }
-  }
-  return out;
+  return data.replace(new RegExp(`(?:${ind.replace(/[^\w\s]/g, '\\$&')}[0-9A-Fa-f]{2})+`, 'g'), run => {
+    const bytes = Uint8Array.from({ length: run.length / 3 }, (_, i) => parseInt(run.slice(i * 3 + 1, i * 3 + 3), 16));
+    try { return UTF8.decode(bytes); } catch { return Array.from(bytes, c => String.fromCharCode(c)).join(''); }
+  });
 }
 /* rough advance width of font 0 per character, as a share of the character width w */
 const ADV = 0.62;
@@ -153,6 +156,7 @@ export function renderZpl(zpl, stock = {}) {
     if (f.data === null) { f = null; return; }
     if (f.barcode) {
       const b = f.barcode, h = b.h || by.h, mw = Math.max(1, by.w);
+      if (f.data.length > MAX_BARCODE) { warn(f.at, `barcode of ${f.data.length} characters: only the first ${MAX_BARCODE} are drawn`); f.data = f.data.slice(0, MAX_BARCODE); }
       let modules = '', text = f.data;
       if (b.type === '128') {
         const r = code128(f.data, b.mode);

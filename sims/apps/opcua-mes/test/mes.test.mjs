@@ -14,6 +14,8 @@ import {
 } from 'node-opcua';
 import net from 'node:net';
 import { main } from '../src/main.ts';
+import { Mes, RS as MES_RS } from '../src/mes.ts';
+import { Rng } from '@fuuz-sims/sdk';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'opcua-mes-'));
 const OPC_PORT = await new Promise((res, rej) => { const s = net.createServer().once('error', rej).listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); }); });   /* a free port, so parallel test files never collide */
@@ -278,6 +280,76 @@ test('power off closes the port; power on brings the server back with the same a
   c = await connect();
   assert.equal(u64((await read(`${JOC}-MaxDownloadableJobOrders`)).value.value), 20);
   assert.ok((await read(N('MES/Info/JobOrderCount'))).value.value > 0, 'jobs survive the power cycle');
+});
+
+/* the engine alone, on its own clock */
+function engine(settings = {}) {
+  const cfg = { ...ctx.sim.cfg.settings, autoSchedule: true, ...settings };
+  const clock = { t: 0 };
+  const m = new Mes(cfg, { rng: new Rng('7', 'mes'), settings: () => cfg, now: () => clock.t });
+  return { m, run: (s, dt = 10) => { for (let i = 0; i < s; i += dt) { clock.t += dt; m.tick(dt); } } };
+}
+
+test('a client job stays readable after it ends: the schedule archives its own jobs first', () => {
+  const { m, run } = engine();
+  m.seed();
+  run(600);
+  m.storeAndStart({ jobOrderID: 'ERP-1', item: 'GIFT-DUO', workCenter: 'WC-ASSY01', quantity: 5, priority: 9 });
+  m.abort('ERP-1');
+  run(8 * 3600);
+  assert.equal(m.get('ERP-1')?.state, 'Aborted');
+  assert.ok(m.list().filter(j => j.state === 'Running').length >= 2, 'the schedule still runs');
+  assert.ok(m.jobs.size <= m.maxJobs());
+});
+
+test('aborting the job on a broken work center leaves it Down until it is repaired', () => {
+  const { m, run } = engine({ autoSchedule: false });
+  const events = [];
+  m.onEvent = (kind, _job, info) => { if (kind === 'wc') { events.push(info.state); } };
+  m.storeAndStart({ jobOrderID: 'A', item: 'GIFT-DUO', workCenter: 'WC-ASSY01', quantity: 5000 });
+  const w = m.wc.get('WC-ASSY01');
+  w.nextDownAt = 0;
+  run(1, 1);
+  assert.equal(w.state, 'Down');
+  w.downUntil = 100;
+  m.abort('A');
+  assert.equal(w.state, 'Down');
+  run(110);
+  assert.deepEqual(events, ['Down', 'Idle'], 'the repair is announced, so WC_DOWN clears');
+});
+
+test('job orders with an unreadable date or a quantity below 1 are refused; Update to another item takes its work master', () => {
+  const { m } = engine({ autoSchedule: false, autoStart: false });
+  for (const bad of [{ startTime: 'tomorrow' }, { endTime: '2026-13-45' }, { quantity: 0.4 }]) {
+    assert.equal(m.store({ jobOrderID: 'B', ...bad }).rs, MES_RS.INVALID_REQUEST, JSON.stringify(bad));
+  }
+  assert.equal(m.store({ jobOrderID: 'B', startTime: '2026-12-24T06:00:00Z', quantity: 1 }).rs, MES_RS.OK);
+  const [, other] = m.cfg.items;
+  m.update({ jobOrderID: 'B', item: other.id });
+  assert.equal(m.get('B').workMasterID, other.workMaster || 'WM-' + other.id);
+});
+
+test('a master data change clears the WC_DOWN alarms of the replaced engine', () => {
+  ctx.sim.raiseAlarm('WC_DOWN_ASSY01');
+  const { workCenters } = ctx.sim.cfg.settings;
+  ctx.sim.setSettings({ workCenters: workCenters.map(w => ({ ...w, name: w.name + ' ' })) });
+  assert.ok(!ctx.sim.alarms.list().some(a => a.active && a.id === 'WC_DOWN_ASSY01'));
+  ctx.sim.setSettings({ workCenters });
+});
+
+test('power on while the port is taken: tried again until it is free', async () => {
+  await c.close();
+  const f = await api('POST', '/api/faults', { target: 'device', type: 'powerOff' });
+  const squatter = net.createServer();
+  const until = async fn => { for (let i = 0; i < 100; i++) { if (await fn()) { return; } await sleep(100); } assert.fail('timed out: ' + fn); };
+  try {
+    await until(() => !ctx.app.server.server);
+    await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(OPC_PORT, () => r(true)); }));
+    await api('DELETE', '/api/faults/' + f.id);
+    await until(() => ctx.sim.log.entries.some(e => /link change failed: .*EADDRINUSE/.test(e.summary)));
+    await new Promise(r => squatter.close(r));
+    await until(async () => { try { c = await connect({ maxRetry: 0 }); return true; } catch { return false; } });
+  } finally { squatter.close(); }
 });
 
 test('asyncua (Python) as an independent client, if installed', async (t) => {

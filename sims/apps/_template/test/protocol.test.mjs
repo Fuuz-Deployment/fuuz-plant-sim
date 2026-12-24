@@ -109,3 +109,24 @@ test('the protocol log records requests and replies', async () => {
   assert.ok(log.some(e => e.dir === 'out'));
   assert.ok(log.some(e => e.summary.includes('power off')));
 });
+
+test('a client that never ends its line is cut off', async () => {
+  const c = client(); await c.ready;
+  const closed = new Promise(r => c.sock.on('close', r));
+  c.sock.write('x'.repeat(70000));
+  await closed;
+});
+
+test('power on while another program holds the port: logged, and the next power on listens', async () => {
+  const power = async on => { if (on) { await api('DELETE', '/api/faults'); } else { await api('POST', '/api/faults', { target: 'device', type: 'powerOff' }); } await new Promise(r => setTimeout(r, 100)); };
+  await power(false);
+  const other = net.createServer().listen(port, '0.0.0.0');
+  await new Promise(r => other.once('listening', r));
+  await power(true);
+  assert.ok((await api('GET', '/api/log')).some(e => /not opened: .*EADDRINUSE/.test(e.summary)));
+  await new Promise(r => other.close(r));
+  await power(false); await power(true);
+  const c = client();
+  assert.equal(await c.ready, true);
+  c.close();
+});

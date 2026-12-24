@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import Box from '@mui/material/Box';
 import { Card, PageHead, Btn, Segmented, useAction, isEnterprise } from '../components.jsx';
 import { api } from '../lib/live.js';
-import { viewFor, hasOwnView, signals } from '../views/index.js';
+import { viewFor, hasOwnView, panelFor, signals } from '../views/index.js';
 import { useHmi } from '../views/panel.jsx';
 import { floorFor, has3D, webglAvailable } from '../plant3d/index.js';
 
@@ -18,6 +18,7 @@ export default function LiveView({ state, notify, onError }) {
   const [busy, run] = useAction(onError);
   const appId = state.meta?.app?.id;
   const View = viewFor(appId);
+  const Panel = panelFor(appId);
   const s = { ...signals(state), settingsFamily: state.settings?.family };
   const hmi = useHmi(state, notify, onError);
   const [mode, setMode] = React.useState(stored);
@@ -75,6 +76,7 @@ export default function LiveView({ state, notify, onError }) {
         Tower light: red flashing = new alarm or fault, red steady = acknowledged, amber = attention (starved, blocked, warning), green = running, blue = stopped.
         Port LEDs flicker while clients poll. Drawings are original illustrations, not vendor artwork.
       </Box>
+      {Panel && <Suspense fallback={null}><Panel /></Suspense>}
     </Box>
   );
 }

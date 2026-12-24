@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, fc, CONN, READ } from './lib.mjs';
+import { orderStatus } from '../src/ecc/status.ts';
 
 const ORDER = (qty = 20, extra = {}) => ({ ORDERDATA: { MATERIAL: '100001', PLANT: '1000', ORDER_TYPE: 'PP01', QUANTITY: qty, BASIC_START_DATE: '20261214', ...extra } });
 const OBJ = { HEADER: 'X', OPERATIONS: 'X', COMPONENTS: 'X', POSITIONS: 'X' };
@@ -164,6 +165,81 @@ test('create, release, confirm with backflush, receive, TECO: one integration ru
   } finally { await t.stop(); }
 });
 
+test('cancelling a confirmation takes back every movement posted with it, once', async () => {
+  const t = await start();
+  try {
+    const l = await t.call('BAPI_PRODORD_GET_LIST', {});
+    const a = l.ORDER_HEADER.find(h => /^REL/.test(h.SYSTEM_STATUS) && !/TECO|CNF|PCNF/.test(h.SYSTEM_STATUS)).ORDER_NUMBER;
+    const stocks = async () => [await stockOf(t, '300008', '0002'), await stockOf(t, '300007', '0001'), await stockOf(t, '300007', '0002'), await stockOf(t, '300003', '0002')];
+    const s0 = await stocks();
+    /* backflush plus a linked scrap posting and a linked transfer */
+    const confirm = () => t.batch([fc('BAPI_PRODORDCONF_CREATE_TT', {
+      TIMETICKETS: [{ ORDERID: a, OPERATION: '0010', YIELD: 4 }],
+      GOODSMOVEMENTS: [{ MATERIAL: '300008', PLANT: '1000', STGE_LOC: '0002', MOVE_TYPE: '551', ENTRY_QNT: 1, COSTCENTER: '4100' }, { MATERIAL: '300007', PLANT: '1000', STGE_LOC: '0001', MOVE_STLOC: '0002', MOVE_TYPE: '311', ENTRY_QNT: 5 }],
+      LINK_CONF_GOODSMOV: [{ INDEX_CONFIRM: 1, INDEX_GOODSMOV: 1 }, { INDEX_CONFIRM: 1, INDEX_GOODSMOV: 2 }]
+    }), fc('BAPI_TRANSACTION_COMMIT')]).then(r => r.results[0].result.DETAIL_RETURN.at(-1));
+    const cancel = c => t.batch([fc('BAPI_PRODORDCONF_CANCEL', { CONFIRMATION: c.CONF_NO, CONFIRMATIONCOUNTER: c.CONF_CNT }), fc('BAPI_TRANSACTION_COMMIT')]).then(r => r.results[0].result.RETURN);
+    const c1 = await confirm();
+    assert.equal(c1.NUMBER, '100', c1.MESSAGE);
+    assert.deepEqual((await stocks()).slice(0, 2), [s0[0] - 1, s0[1] - 5]);
+    assert.equal((await cancel(c1)).TYPE, 'S');
+    assert.deepEqual(await stocks(), s0);
+    /* its material document was reversed on its own already: the cancellation has nothing left to post */
+    const c2 = await confirm();
+    const doc = t.store.rows('AFRU').get([c2.CONF_NO, c2.CONF_CNT].join('|'));
+    const rev = await t.batch([fc('BAPI_GOODSMVT_CANCEL', { MATERIALDOCUMENT: doc.WABLNR, MATDOCUMENTYEAR: doc.MJAHR }), fc('BAPI_TRANSACTION_COMMIT')]);
+    assert.deepEqual(rev.results[0].result.RETURN, []);
+    assert.deepEqual(await stocks(), s0);
+    assert.equal((await cancel(c2)).TYPE, 'S');
+    assert.deepEqual(await stocks(), s0);
+  } finally { await t.stop(); }
+});
+
+test('locks: a goods movement for an order needs the order; an order BAPI that posts nothing leaves none behind', async () => {
+  const t = await start();
+  try {
+    const l = await t.call('BAPI_PRODORD_GET_LIST', {});
+    const a = l.ORDER_HEADER.find(h => /^REL/.test(h.SYSTEM_STATUS) && !/TECO/.test(h.SYSTEM_STATUS) && h.MATERIAL.endsWith('100001')).ORDER_NUMBER;
+    await t.api('POST', '/api/ecc/locks', { object: 'ESORDER', arg: a, user: 'PLANNER01' });
+    const gr = await t.call('BAPI_GOODSMVT_CREATE', { GOODSMVT_CODE: { GM_CODE: '02' }, GOODSMVT_HEADER: { HEADER_TXT: 'gr' }, GOODSMVT_ITEM: [{ MATERIAL: '100001', PLANT: '1000', STGE_LOC: '0003', MOVE_TYPE: '101', MVT_IND: 'F', ORDERID: a, ENTRY_QNT: 1 }] });
+    assert.equal(gr.RETURN[0].ID + gr.RETURN[0].NUMBER, 'CO469');
+    assert.match(gr.RETURN[0].MESSAGE, /PLANNER01/);
+    await fetch(`${t.ui}/api/ecc/locks?object=ESORDER&arg=${a}`, { method: 'DELETE' });
+    /* refused after it took the lock (finish before start), on a connection that stays open */
+    const h = { 'x-rfc-session': (await t.post('/rfc/v1/sessions', { connection: CONN })).body.sessionId };
+    const ch = await t.post('/rfc/v1/call', { functionName: 'BAPI_PRODORD_CHANGE', parameters: { NUMBER: a, ORDERDATA: { BASIC_END_DATE: '20200101' }, ORDERDATAX: { BASIC_END_DATE: 'X' } } }, h);
+    assert.equal(ch.body.RETURN.TYPE, 'E');
+    assert.deepEqual((await t.api('GET', '/api/ecc/summary')).locks, []);
+  } finally { await t.stop(); }
+});
+
+test('material document numbers: a year without an interval gets its own, starting over', async () => {
+  const t = await start();
+  try {
+    const year = String(new Date().getFullYear() + 3);
+    const post = () => t.batch([fc('BAPI_GOODSMVT_CREATE', { ...SCRAP(), GOODSMVT_HEADER: { PSTNG_DATE: `${year}0105` } }), fc('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' })]).then(r => r.results[0].result);
+    const a = await post(), b = await post();
+    assert.deepEqual([a.MATERIALDOCUMENT, a.MATDOCUMENTYEAR, b.MATERIALDOCUMENT], ['4900000000', year, '4900000001'], JSON.stringify(a.RETURN));
+    assert.equal(t.store.nextNumber('MATBELEG', '02', '', '1990'), null, 'no year before the first interval');
+    assert.equal(t.store.nextNumber('NOPE', '01'), null);
+  } finally { await t.stop(); }
+});
+
+test('KPI tags follow a commit; an order status is read by key, not by scanning', async () => {
+  const t = await start();
+  try {
+    const rows = [...t.store.rows('JEST').values()];
+    const luw = { get: (tab, k) => t.store.rows(tab).get(`${k.OBJNR}|${k.STAT}`) ?? null, select: () => { throw new Error('scan'); } };
+    const objnr = rows.find(r => r.OBJNR.startsWith('OR') && r.STAT === 'I0002').OBJNR;
+    assert.equal(orderStatus(luw, objnr)[0], 'REL');
+    const value = () => t.sim.values.OrdersCreated;
+    const n = value();
+    await t.call('BAPI_PRODORD_CREATE', ORDER());
+    for (let i = 0; i < 40 && value() === n; i++) { await new Promise(r => setTimeout(r, 25)); }
+    assert.equal(value(), n + 1);
+  } finally { await t.stop(); }
+});
+
 test('goods movements: deficit, codes, transfer, scrap, reversal', async () => {
   const t = await start();
   try {
@@ -191,6 +267,13 @@ test('goods movements: deficit, codes, transfer, scrap, reversal', async () => {
     assert.equal(await stockOf(t, '300007', '0001'), from);
     const twice = await t.call('BAPI_GOODSMVT_CANCEL', { MATERIALDOCUMENT: doc.MATERIALDOCUMENT, MATDOCUMENTYEAR: doc.MATDOCUMENTYEAR });
     assert.equal(twice.RETURN[0].TYPE, 'E');
+
+    /* a transfer reversal (312) reverses too: the stock moves again, it does not move back twice */
+    const rd = rev.results[0].result.GOODSMVT_HEADRET;
+    const rev2 = await t.batch([fc('BAPI_GOODSMVT_CANCEL', { MATERIALDOCUMENT: rd.MAT_DOC, MATDOCUMENTYEAR: rd.DOC_YEAR }), fc('BAPI_TRANSACTION_COMMIT')]);
+    assert.deepEqual(rev2.results[0].result.RETURN, []);
+    assert.equal(await stockOf(t, '300007', '0001'), from - 100);
+    assert.equal(await stockOf(t, '300007', '0002'), to + 100);
 
     /* material lock between two open LUWs */
     const s = (await t.post('/rfc/v1/sessions', { connection: CONN })).body.sessionId;

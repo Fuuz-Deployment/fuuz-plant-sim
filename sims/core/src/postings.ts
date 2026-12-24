@@ -155,9 +155,10 @@ export function validatePostings(list: readonly Partial<PostingDef>[] | null | u
   const errs: ConfigError[] = [];
   const ids = new Set<unknown>();
   (list || []).forEach((p, i) => {
-    const at = p?.id || `[${i}]`;
-    if (ids.has(p?.id)) { errs.push({ path: 'postings.' + at, message: 'duplicate posting id ' + p.id }); }
-    ids.add(p?.id);
+    if (!p || typeof p !== 'object') { errs.push({ path: `postings[${i}]`, message: 'must be an object' }); return; }
+    const at = p.id || `[${i}]`;
+    if (ids.has(p.id)) { errs.push({ path: 'postings.' + at, message: 'duplicate posting id ' + p.id }); }
+    ids.add(p.id);
     for (const m of validatePosting(normalizePosting(p), tags)) { errs.push({ path: 'postings.' + at, message: m }); }
   });
   return errs;

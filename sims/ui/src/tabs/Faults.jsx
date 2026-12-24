@@ -148,7 +148,7 @@ function RandomFaults({ state, refresh, notify, onError }) {
               <TableBody>
                 {list.map((d, i) => {
                   const types = d.target === 'device' ? meta.deviceFaults : meta.tagFaults;
-                  const dur = typeof d.durationS === 'object' ? d.durationS : { min: d.durationS, max: d.durationS };
+                  const dur = d.durationS && typeof d.durationS === 'object' ? d.durationS : { min: d.durationS, max: d.durationS };
                   return (
                     <TableRow key={i}>
                       <TableCell padding="checkbox"><Checkbox size="small" checked={d.enabled !== false} onChange={e => up(i, { enabled: e.target.checked })} inputProps={{ 'aria-label': `Fault ${i + 1} enabled` }} /></TableCell>

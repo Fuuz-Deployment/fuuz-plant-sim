@@ -133,7 +133,7 @@ Operation limits that are advertised must be non-zero, and servers may still ret
 - `PackMLBaseObjectType` components **[C S4 Table 3]**: properties `TagID`, `PackMLVersion` (opt);
   objects `Admin` (PackMLAdminObjectType, M), `Status` (PackMLStatusObjectType, M),
   `BaseStateMachine` (PackMLBaseStateMachineType, M); methods `SetUnitMode(Int32 RequestedMode)`,
-  `SetMachSpeed(Float RequestedMachineSpeed)`, `SetProduct(PackMLProductDataType[])`,
+  `SetMachSpeed(Float RequestedMachineSpeed)`, `SetProduct(PackMLProductDataType[])` (the simulator answers it and `SetParameter` with `BadNotSupported`),
   `SetParameter(PackMLDescriptorDataType[])` (all M), `RemoteCommand(PackMLRemoteInterfaceDataType[])`
   and `SetInterlock(Int32 InterlockId, Boolean State)` (opt).
 - **There is no `Command` object and no `Status.StateCurrent`.** State is a nested state machine:
@@ -164,7 +164,7 @@ Operation limits that are advertised must be non-zero, and servers may still ret
   `AlarmHistory`, `Warning` (PackMLAlarmDataType[]), `StopReason` (PackMLAlarmDataType) each with an
   `…Extent` Int32, `ModeCurrentTime`, `ModeCumulativeTime` (Int32[]), `StateCurrentTime`,
   `StateCumulativeTime` (Int32[][]), `ProdConsumedCount`, `ProdProcessedCount`,
-  `ProdDefectiveCount` (**PackMLCountDataType[]**), `AccTimeSinceReset` (Int32), `MachDesignSpeed`
+  `ProdDefectiveCount` (**PackMLCountDataType[]**), `AccTimeSinceReset` (Int32, s since the last Reset), `MachDesignSpeed`
   (Float).
 - `PackMLCountDataType` = { ID Int32, Name String, Unit EUInformation, Count Int32, AccCount Int32 }
   **[C S4 Table 13]**. `PackMLAlarmDataType` = { ID Int32, Value Int32, Message String, Category

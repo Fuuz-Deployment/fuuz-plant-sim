@@ -11,6 +11,7 @@
  *   0018 Select parameter set (pset)  → 0005        0019 Set batch size (pset + size) → 0005
  *   0042 Disable tool / 0043 Enable   → 0005
  *   9999 Keep alive                   → 9999 (echo). With no message for keepAliveTimeoutS (15 s), the controller closes the socket.
+ *   a length header that is not the message's length → 0004 (1: invalid data)
  *   anything else                     → 0004 (99: unknown MID); anything before 0001 → 0004 (97: not started)
  *   a known MID in a revision above SUPPORTED_REVISIONS (all 1) → 0004 (97: MID revision unsupported)
  *
@@ -20,9 +21,10 @@
  * Every core rule from the template holds: power off closes the port, link down drops sockets, injected
  * latency / protocol errors apply, each client is registered and logged.
  */
+import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import type { ClientHandle, Link, Sim } from '@fuuz-sims/sdk';
+import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import { frame, split, parseHeader, ERR, SUPPORTED_REVISIONS, error0004, accept0005, start0002, result0061, opTime } from './openprotocol.ts';
 import type { Result0061 } from './openprotocol.ts';
 import { decodeBatch, decodePset, settingsOf } from './schemas.ts';
@@ -39,13 +41,23 @@ export interface TorqueServer {
   close(): Promise<void>;
 }
 
-export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: { port?: number; host?: string } = {}): Promise<TorqueServer> {
+export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idFile }: { port?: number; host?: string; idFile?: string } = {}): Promise<TorqueServer> {
   let server: net.Server | null = null;
   const sessions = new Map<net.Socket, Session>();
   const settings = () => settingsOf(sim.cfg.settings);
   const val = (id: string, d: unknown): unknown => { const v = sim.get(id); return v && v.value !== undefined && v.value !== null ? v.value : d; };
   const num = (id: string, d: number): number => +(val(id, d) as number);
   const set = (id: string, v: unknown) => { try { sim.write(id, v, 'device'); } catch { /* tag removed by the user */ } };
+  /* The tightening id identifies a result for traceability, so it never goes back: the last one is kept in idFile, next to
+     the configuration. No file, or one that is not a whole number: start from the tag. */
+  let lastId = num('TighteningId', 0);
+  if (idFile && fs.existsSync(idFile)) { const n = Number(fs.readFileSync(idFile, 'utf8')); if (Number.isSafeInteger(n)) { lastId = Math.max(lastId, n); } }
+  set('TighteningId', lastId);
+  const nextId = () => {
+    lastId = Math.max(lastId, num('TighteningId', 0)) + 1;
+    if (idFile) { try { fs.writeFileSync(idFile, String(lastId)); } catch (e) { sim.log.add({ dir: 'error', summary: `tightening id not saved: ${(e as Error).message}` }); } }
+    return lastId;
+  };
   const name = () => String(sim.cfg.device.identity?.['controllerName'] || sim.cfg.device.name || 'TORQUE');
 
   const send = (sock: net.Socket, s: Session, msg: string, summary?: string) => {
@@ -64,6 +76,7 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
     if (!sim.link().up) { return; }
     if (l.error) { s.client.error('injected protocol error'); send(sock, s, error0004(+m.mid, ERR.INVALID_DATA), 'injected error'); return; }
     const mid = +m.mid;
+    if (m.length !== raw.length) { send(sock, s, error0004(mid, ERR.INVALID_DATA), `length ${m.length} in the header, ${raw.length} received`); return; }
     if (mid === 9999) { send(sock, s, frame(9999), 'keep alive'); return; }
     const supported = SUPPORTED_REVISIONS[mid];
     const revUnsupported = supported !== undefined && m.rev > supported;
@@ -123,7 +136,7 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
     if (size > 0 && counter >= size) { counter = 0; }       /* a new batch starts with the next tightening */
     if (ok) { counter++; }
     const batchStatus = size === 0 ? 2 : counter >= size ? 1 : 0;
-    const id = num('TighteningId', 0) + 1;
+    const id = nextId();
     const r: Result0061 = {
       cellId: settings().cellId, channelId: settings().channelId, controllerName: name(), vin: String(val('VIN', '')), jobId: num('JobId', 1), pset: num('Pset', 1),
       batchSize: size, batchCounter: counter, tighteningStatus: ok ? 1 : 0, torqueStatus: tSt, angleStatus: aSt,
@@ -148,7 +161,8 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
     if (!can) { nextAt = null; return; }
     const cycle = Math.max(0.5, num('CycleTimeS', 8));
     if (nextAt === null) { nextAt = d.simTimeS + cycle * (0.8 + Math.random() * 0.4); return; }
-    if (d.simTimeS >= nextAt) { nextAt = d.simTimeS + cycle * (0.8 + Math.random() * 0.4); tighten(); }
+    /* under time acceleration several rundowns fall into one tick */
+    while (d.simTimeS >= nextAt) { nextAt += cycle * (0.8 + Math.random() * 0.4); tighten(); }
   }, 200);
   /* keep-alive supervision, as the controller does it */
   const watchdog = setInterval(() => {
@@ -179,7 +193,7 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
   const listen = () => new Promise<void>((res, rej) => {
     const srv = net.createServer(onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
@@ -188,10 +202,22 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
     const s = server; server = null;
     s.close(() => res());
   });
-  const onLink = async (l: Link) => {
-    if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
+  const applyLink = async () => {
+    const l = sim.link();
+    if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of sessions.keys()) { s.destroy(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = () => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      sim.log.add({ dir: 'error', summary: `cannot listen on ${port}: ${(e as Error).message}; trying again` });
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
 
@@ -200,6 +226,6 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0' }: {
   return {
     get port() { return port; },
     tighten,
-    close: async () => { clearInterval(tick); clearInterval(watchdog); sim.off('link', onLink); await close(); }
+    close: async () => { clearInterval(tick); clearInterval(watchdog); sim.off('link', onLink); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
   };
 }

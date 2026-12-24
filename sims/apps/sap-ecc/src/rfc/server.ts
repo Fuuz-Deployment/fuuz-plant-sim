@@ -24,13 +24,16 @@ import type { RfcInfo } from '../ecc/abap.ts';
 import type { Conn, EccSystem, PreparedParam } from '../ecc/system.ts';
 import type { ChainField } from './wire.ts';
 import {
-  NiDecoder, niFrame, decodeGateway, encodeGateway, GW_ACCEPT, APPC, decodeAppc, appcRecord, appcReply, extInfo,
+  MAX_NI_PAYLOAD, NiDecoder, niFrame, decodeGateway, encodeGateway, GW_ACCEPT, APPC, decodeAppc, appcRecord, appcReply, extInfo,
   TAG, encodeChain, decodeChain, unscramblePassword
 } from './wire.ts';
 import { layout, encodeStruct, decodeStruct, encodeValue, decodeValue, wireType, charBytes, funintRow, FUNINT_ROW, RSEXC_ROW, x030l, dfiesRow, DFIES_ROW } from './values.ts';
 
 const LOGON_SIGNATURE = Buffer.from('d9c6c3f0f0f0f0f0f0f0f0f0', 'hex');
 const LOGON_PREFIX = Buffer.from('010100080301', 'hex');
+/* before the logon a client may send little, and has not long to get there */
+const PRE_LOGON_BYTES = 64 * 1024;
+const LOGON_S = 30;
 const LOGON_OK_PREFIX = Buffer.from('010100080101010504010003', 'hex');
 const LOGON_ERROR_PREFIX = Buffer.from('010100080101010101010000', 'hex');
 const SESSION_REQUEST_PREFIX = Buffer.from('010100080301010504010003', 'hex');
@@ -74,12 +77,12 @@ const messageResponse = (rfc: RfcLike = {}): Buffer => Buffer.concat([RESPONSE_P
   { tag: TAG.END }
 ]), FFFF]);
 
-export interface RfcServerOptions { port?: number | undefined; host?: string | undefined; idleS?: () => number }
+export interface RfcServerOptions { port?: number | undefined; host?: string | undefined; idleS?: () => number; logonS?: number }
 export interface RfcServer { readonly port: number; close(): Promise<void> }
-interface Request { requested: string[]; scalars: Map<string, Buffer>; tables: Map<string, { width: number; rows: Buffer[] }> }
+interface Request { requested: string[]; scalars: Map<string, Buffer>; tables: Map<string, { width: number; rows: { data: Buffer; packed: boolean }[] }> }
 interface Out { fields: ChainField[]; note?: string }
 
-export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, host = '0.0.0.0', idleS = () => 600 }: RfcServerOptions = {}): Promise<RfcServer> {
+export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, host = '0.0.0.0', idleS = () => 600, logonS = LOGON_S }: RfcServerOptions = {}): Promise<RfcServer> {
   let server: net.Server | null = null;
   const sockets = new Set<Socket>();
   let convSeq = 0;
@@ -90,8 +93,8 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
     sockets.add(socket);
     const remote = `${socket.remoteAddress}:${socket.remotePort}`;
     const client = sim.clients.add({ protocol: 'rfc', remote, kick: () => socket.destroy() });
-    const decoder = new NiDecoder();
-    const st: { phase: string; conversationId: Buffer; connIdx: number; conn: Conn | null; session: Buffer; stream: Buffer[] | null; lastAt: number } = { phase: 'gateway', conversationId: Buffer.from(String(++convSeq % 1e8).padStart(8, '0'), 'latin1'), connIdx: (convSeq % 9000) + 1, conn: null, session: Buffer.alloc(16), stream: null, lastAt: Date.now() };
+    const decoder = new NiDecoder(PRE_LOGON_BYTES);
+    const st: { phase: string; conversationId: Buffer; connIdx: number; conn: Conn | null; session: Buffer; stream: Buffer[] | null; streamed: number; openedAt: number; lastAt: number } = { phase: 'gateway', conversationId: Buffer.from(String(++convSeq % 1e8).padStart(8, '0'), 'latin1'), connIdx: (convSeq % 9000) + 1, conn: null, session: Buffer.alloc(16), stream: null, streamed: 0, openedAt: Date.now(), lastAt: Date.now() };
     let queue: Promise<void> = Promise.resolve();
     let closed = false;
 
@@ -112,7 +115,10 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
     };
     const hangUp = (why: string): void => { finish(why); socket.end(); setTimeout(() => socket.destroy(), 2000).unref?.(); };
 
-    const idle = setInterval(() => { if (st.conn && Date.now() - st.lastAt > idleS() * 1000) { log('info', client.id, `RFC connection idle for ${idleS()} s: closed`); hangUp('idle timeout'); } }, 2000);
+    const idle = setInterval(() => {
+      if (!st.conn && Date.now() - st.openedAt > logonS * 1000) { log('info', client.id, `no RFC logon within ${logonS} s: closed`); hangUp('logon timeout'); return; }
+      if (st.conn && Date.now() - st.lastAt > idleS() * 1000) { log('info', client.id, `RFC connection idle for ${idleS()} s: closed`); hangUp('idle timeout'); }
+    }, Math.min(2000, logonS * 1000));
     idle.unref?.();
 
     socket.on('data', (chunk: Buffer) => {
@@ -174,6 +180,8 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
       } else if (h.fn === APPC.ASEND_DATA || h.fn === APPC.SEND_DATA) {
         const n = h.op.readUInt16BE(2);
         (st.stream ||= []).push(h.data.subarray(0, n));
+        st.streamed += Math.min(n, h.data.length);
+        if (st.streamed > decoder.max) { throw new Error(`a streamed message exceeds ${decoder.max} bytes`); }
         if (h.fn === APPC.SEND_DATA) {
           const op = extInfo({ connIdx: st.connIdx });
           write(appcRecord({ fn: APPC.SEND_DATA, conversationId: st.conversationId, info4: 2, info: 1, op }));
@@ -182,6 +190,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
       } else if (h.fn === APPC.RECEIVE && st.stream) {
         message = Buffer.concat(st.stream);
         st.stream = null;
+        st.streamed = 0;
       } else {
         throw new Error(`unexpected APPC function 0x${h.fn.toString(16)} in phase ${st.phase}`);
       }
@@ -226,6 +235,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
         { tag: TAG.LOGON_STATUS, value: Buffer.of(0) }, { tag: TAG.END }
       ]), FFFF]));
       st.phase = 'ready';
+      decoder.max = MAX_NI_PAYLOAD;
     };
     const logonRejection = (message: string): Buffer => {
       const c = sys.cfg();
@@ -298,7 +308,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
         const p = def.byName[name];
         if (!p || p.dir !== 'T') { throw new RfcError({ name: 'ABAPError', code: RFC_RC.RFC_ABAP_RUNTIME_FAILURE, key: 'CALL_FUNCTION_PARM_UNKNOWN', message: `Function parameter "${name}" is unknown` }); }
         const L = layout(p.struct!, p.fields!);
-        params[name] = t.rows.map(r => decodeStruct(L, r));
+        params[name] = t.rows.map(r => decodeStruct(L, r.packed ? unpackRow(r.data, Math.min(t.width, L.length)) : r.data));
       }
       const result = sys.call(st.conn!, fname, params);
       const fields: ChainField[] = [];
@@ -337,7 +347,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
         PARAMS: () => table('PARAMS', FUNINT_ROW, rows),
         RESUMABLE_EXCEPTIONS: () => table('RESUMABLE_EXCEPTIONS', RSEXC_ROW, [])
       };
-      return { fields: req.requested.filter(n => out[n]).flatMap(n => out[n]!()), note: `${name}: ${rows.length} rows` };
+      return { fields: req.requested.filter(n => Object.hasOwn(out, n)).flatMap(n => out[n]!()), note: `${name}: ${rows.length} rows` };
     };
 
     const fieldInfo = (req: Request): Out => {
@@ -350,7 +360,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
         X030L_WA: () => scalar('X030L_WA', x030l(name, L)),
         DFIES_TAB: () => table('DFIES_TAB', DFIES_ROW, L.fields.map((x, i) => dfiesRow(name, x, i + 1)))
       };
-      return { fields: req.requested.filter(n => out[n]).flatMap(n => out[n]!()), note: `${name}: ${L.fields.length} fields, ${L.length} bytes` };
+      return { fields: req.requested.filter(n => Object.hasOwn(out, n)).flatMap(n => out[n]!()), note: `${name}: ${L.fields.length} fields, ${L.length} bytes` };
     };
   };
 
@@ -400,14 +410,11 @@ function parseRequest(fields: readonly Required<ChainField>[]): Request {
       const hdr = fields[i + 1];
       if (hdr?.tag !== TAG.TABLE_HEADER || hdr.value.length !== 8) { throw new Error('table without its header'); }
       const width = hdr.value.readUInt32BE(0), count = hdr.value.readUInt32BE(4);
-      const rows: Buffer[] = [];
+      const rows: { data: Buffer; packed: boolean }[] = [];
       i += 2;
       while (rows.length < count && (fields[i]?.tag === TAG.TABLE_CONTENT || fields[i]?.tag === TAG.TABLE_COMPR)) {
         const fi = fields[i]!;
-        let r = fi.value;
-        /* simple compression: the last byte repeats to the row width */
-        if (fi.tag === TAG.TABLE_COMPR && r.length < width) { const full = Buffer.alloc(width, r[r.length - 1]); r.copy(full); r = full; }
-        rows.push(r);
+        rows.push({ data: fi.value, packed: fi.tag === TAG.TABLE_COMPR });
         i++;
       }
       if (rows.length !== count) { throw new Error(`table ${nameOf(f.value)} declares ${count} rows, ${rows.length} sent`); }
@@ -418,6 +425,14 @@ function parseRequest(fields: readonly Required<ChainField>[]): Request {
     if (f.tag === TAG.XRFC_PARAM || f.tag === TAG.XRFC_DATA) { throw new Error('xRFC (deep) parameters are not supported'); }
   }
   return req;
+}
+
+/* simple compression: the last byte repeats to the row width (the sender's, capped at the structure's: it sizes a buffer) */
+function unpackRow(r: Buffer, width: number): Buffer {
+  if (r.length >= width) { return r; }
+  const full = Buffer.alloc(width, r[r.length - 1]);
+  r.copy(full);
+  return full;
 }
 
 const scalar = (name: string, value: Buffer): ChainField[] => [{ tag: TAG.PARAM_NAME, value: u16(name) }, { tag: TAG.PARAM_VALUE, value }];

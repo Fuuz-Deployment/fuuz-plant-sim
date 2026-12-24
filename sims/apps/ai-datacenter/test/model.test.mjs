@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Simulator } from '@fuuz-sims/sdk';
-import { DataCenterModel, REASON } from '../src/model.ts';
+import { DataCenterModel, hostsOf, REASON } from '../src/model.ts';
 import { validateAddress, validateSettings } from '../src/main.ts';
 
 const PRESET = JSON.parse(fs.readFileSync(new URL('../presets/nvidia-gb200-nvl72-pod.json', import.meta.url), 'utf8'));
@@ -147,6 +147,39 @@ test('leak at CDU-B: isolates itself, CDU-A carries the loop', () => {
   assert.ok(v('CDUB_Flow') < 5);
   assert.ok(alarms().includes('CDUB_LEAK'));
   assert.ok(v('CDUA_Pump1Speed') > 95);
+});
+
+test('no coolant at all: GPUs shut down instead of heating without limit, and return once cooled', () => {
+  const { sim, run, m } = pod();
+  const pumps = on => ({ cduAPump1Fail: on, cduAPump2Fail: on, cduBPump1Fail: on, cduBPump2Fail: on });
+  sim.setSettings(pumps(true));
+  run(600);
+  assert.ok(m.gpus.some(g => g.tripped && g.power === 0), 'some are off');
+  assert.ok(Math.max(...m.gpus.map(g => g.temp)) < 105, 'hottest ' + Math.max(...m.gpus.map(g => g.temp)));
+  sim.setSettings(pumps(false));
+  run(600);
+  assert.equal(m.gpus.filter(g => g.tripped).length, 0);
+});
+
+test('both UPS failed: the racks are dark', () => {
+  const { sim, run, v } = pod();
+  sim.setSettings({ upsAFault: true, upsBFault: true });
+  run(5);
+  assert.equal(v('SITE_ItKw'), 0);
+  assert.equal(v('SITE_PUE'), 0);
+});
+
+test('jobs: every running job has hosts, and no tray runs two', () => {
+  for (const trainingRacks of [0, 2, 4]) {
+    const { m, sim, run } = pod({ trainingRacks }, 900);
+    const check = () => {
+      const w = m.snapshot(), jobs = w.jobs.filter(j => j.state === 'RUNNING'), hosts = jobs.flatMap(j => hostsOf(w, j));
+      assert.ok(jobs.every(j => hostsOf(w, j).length), `trainingRacks ${trainingRacks}: a running job without hosts`);
+      assert.equal(new Set(hosts).size, hosts.length, `trainingRacks ${trainingRacks}: a tray in two jobs`);
+    };
+    check();
+    sim.setState('Drained', false); run(30); check();
+  }
 });
 
 test('settings are validated', () => {

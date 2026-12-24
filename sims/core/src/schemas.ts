@@ -6,10 +6,8 @@
  *                     unset or a string
  *   request bodies    the top-level shape of the JSON a route reads fields or a list from (api.ts)
  *
- * The bodies keep the answers the API has always given: a route that reads fields reads them from an object;
- * an array, string, number or boolean has none of them (as before, when reading them found nothing), and null
- * throws the TypeError reading a field from null threw before (500). The config, tag, fault, alarm,
- * scenario and posting rules stay plain TypeScript (config.ts and the rest): their messages are part of the API.
+ * A body of another shape is refused with 400. The config, tag, fault, alarm, scenario and posting rules stay
+ * plain TypeScript (config.ts and the rest): their messages are part of the API.
  * Nothing on the hot path (tick, values) is decoded.
  *
  * Only this file imports effect: callers get plain values, or an Error.
@@ -73,28 +71,17 @@ export type BodyFields = Readonly<Record<string, unknown>>;
 const isBodyObject = Schema.is(Schema.Record(Schema.String, Schema.Unknown));
 const isBodyList = Schema.is(Schema.Array(Schema.Unknown));
 
-/*
- * A route that reads fields from its body (PUT /api/device, POST /api/device/state, POST /api/faults,
- * POST /api/tags/import, POST /api/tags/:id/write, PUT /api/log, POST /api/config/reset):
- * an object as it is; an array, string, number or boolean reads as {}; null throws the TypeError reading
- * `first` (the field the route reads first) from it threw before.
- */
-export function bodyFields(body: unknown, first: string): BodyFields {
+const refuse = (message: string) => Object.assign(new Error(message), { status: 400 });
+
+/* a route that reads fields: the body as an object (an empty body is {}) */
+export function bodyFields(body: unknown): BodyFields {
   if (isBodyObject(body) && !isBodyList(body)) { return body; }
-  if (body === null) { throw new TypeError(`Cannot read properties of null (reading '${first}')`); }
-  return {};
+  throw refuse('the body must be a JSON object');
 }
 
-/* A route whose fields are all optional and that read null as {} too (POST /api/tags, PUT /api/alarms/ack-tags). */
-export function bodyObject(body: unknown): BodyFields {
-  return isBodyObject(body) && !isBodyList(body) ? body : {};
-}
-
-/*
- * A route that takes a list (PUT /api/groups, /api/faults/random, /api/alarms/catalog, /api/postings,
- * /api/scenarios): the body when it is an array, else body[key] (null as in bodyFields). The entries, and a
- * body[key] that is not a list, are the Simulator's to refuse, as before.
- */
-export function bodyList(body: unknown, key: string): unknown {
-  return isBodyList(body) ? body : bodyFields(body, key)[key];
+/* a route that takes a list: the body when it is an array, else body[key]; the entries are the Simulator's to check */
+export function bodyList(body: unknown, key: string): readonly unknown[] {
+  const list = isBodyObject(body) && !isBodyList(body) ? body[key] : body;
+  if (isBodyList(list)) { return list; }
+  throw refuse(`the body must be a JSON array, or { "${key}": [ … ] }`);
 }

@@ -17,6 +17,8 @@ test('settings: the preset is valid; each bad value has its own message; cross-f
   assert.deepEqual(settingsErrors({ tolMode: 'ppm', tolPlus: -1 }).sort(), ['tolMode must be weight or percent', 'tolPlus must be a number >= 0 (kg, or % of the target)'].sort());
   assert.deepEqual(settingsErrors({ customName: 'kg' }), ['customName must be 1-6 letters and digits, starting with a letter, and not a built-in unit']);
   assert.deepEqual(settingsErrors({ capacityKg: 60, targetKg: 61 }), ['targetKg must be within the capacity']);
+  assert.deepEqual(settingsErrors({ targetKg: 61 }), ['targetKg must be within the capacity'], 'against the default 60 kg');
+  assert.deepEqual(settingsErrors({ capacityKg: 10 }), ['targetKg must be within the capacity'], 'the default 25 kg target');
   assert.deepEqual(settingsErrors({ capacityKg: 6000, incrementKg: 0.001 }), ['capacityKg / incrementKg must be at most 1000000 divisions']);
   assert.deepEqual(settingsErrors({ sharedUser: 'a b' }), ['sharedUser has no spaces or ~']);
   assert.equal(normalizeSettings({ targetKg: '12.5', unit: 'lb', bogus: 1 }, SETTINGS_DEFAULTS).targetKg, 12.5);

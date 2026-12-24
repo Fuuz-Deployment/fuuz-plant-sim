@@ -139,27 +139,27 @@ export async function main(overrides: MainOptions = {}): Promise<CoilLine> {
     port, resourcePath: e.resourcePath, altHosts, version: pkg.version,
     advertised: e.advertised,
     pkiDir: e.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
-  });
+  }).catch(async (err: unknown) => { await bridge.stop(); await ctx.shutdown(); throw err; });
   log(`[coil-line] OPC UA ${server.endpointUrl}`);
 
   /* the plant-sim control API on its own port (console nginx, collector, analytics harness use :4863) */
   let control: http.Server | null = null;
+  const shutdown = async (): Promise<void> => {
+    if (control) { const c = control; const closed = new Promise<void>(r => c.close(() => r())); c.closeAllConnections(); await closed; }
+    await server.close();
+    await bridge.stop();
+    await ctx.shutdown();
+  };
   /* overrides.controlPort: a port (0 = any free one) or null (off); else CONTROL_PORT */
   const cport = overrides.controlPort !== undefined ? overrides.controlPort : (e.controlPort || null);
   if (cport !== null) {
     const security = apiSecurity(env);   /* the same access rules as the UI port's API: SIM_ALLOWED_ORIGINS, SIM_API_TOKEN */
     const c = createApi(bridge.live, { afterWrite: () => bridge.publish(false), access: req => accessCheck(req, security) });
     control = c;
-    await new Promise<void>((res, rej) => { c.once('error', rej); c.listen(cport, e.uiHost, res); });
+    await new Promise<void>((res, rej) => { c.once('error', rej); c.listen(cport, e.uiHost, res); }).catch(async (err: unknown) => { await shutdown(); throw err; });
     log(`[coil-line] plant-sim control API on :${(c.address() as AddressInfo).port}`);
   }
 
-  const shutdown = async (): Promise<void> => {
-    if (control) { const c = control; await new Promise<void>(r => c.close(() => r())); c.closeAllConnections?.(); }
-    await server.close();
-    await bridge.stop();
-    await ctx.shutdown();
-  };
   return { ...ctx, bridge, server, control, controlPort: control ? (control.address() as AddressInfo).port : 0, shutdown };
 }
 

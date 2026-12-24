@@ -15,9 +15,10 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
-import type { ClientHandle, Link, Simulator, Tag } from '@fuuz-sims/sdk';
+import type { ClientHandle, Simulator, Tag } from '@fuuz-sims/sdk';
 import { BLOCKS, CONSOLIDATED_UNITS, HOLDING_BASE } from '../points.ts';
 import type { Block } from '../points.ts';
+import { followLink } from './link.ts';
 import { readQuantityError, writeMultipleError } from '../schemas.ts';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -68,7 +69,7 @@ export function encode(t: Tag, value: unknown, quality: unknown): number[] {
 }
 export function decode(t: Tag, words: readonly number[]): number {
   const f = t.address['format'] || 'int16', sc = Number(t.address['scale']) || 1;
-  if (f === 'uint32') { return ((words[0]! << 16) >>> 0) + words[1]!; }
+  if (f === 'uint32') { return (words[0]! * 65536 + words[1]!) / sc; }   /* NaN when one word is missing */
   const w = words[0]!;
   return (f === 'int16' && w > 32767 ? w - 65536 : w) / sc;
 }
@@ -104,12 +105,16 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
       const e = touched.get(m.tag) || [];
       e[m.word] = w; touched.set(m.tag, e);
     });
-    for (const [t, ws] of touched) {
+    /* every value is checked before the first is written: a refused request changes nothing */
+    const writes = [...touched].map(([t, ws]): [Tag, number] => {
       const v = decode(t, ws);
+      if (!Number.isFinite(v)) { throw new ModbusError(3, `${t.id} needs both of its registers`); }
+      if (!t.writable) { throw new ModbusError(2, `${t.id} is read-only`); }
       const r = t.range || {};
       if ((r.min != null && v < (r.min as number)) || (r.max != null && v > (r.max as number))) { throw new ModbusError(3, `${t.id} = ${v} outside ${r.min}..${r.max}`); }
-      sim.write(t.id, v, 'client');
-    }
+      return [t, v];
+    });
+    for (const [t, v] of writes) { sim.write(t.id, v, 'client'); }
   }
 
   async function handle(client: ClientHandle, unit: number, pdu: Buffer): Promise<Pdu | null> {
@@ -153,6 +158,7 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
       if (e instanceof ModbusError) { return exc(fc, e.code, e.message); }
       const err = e as Error & { status?: number };
       if (err.status === 403) { return exc(fc, 2, err.message); }
+      if (err.status === 400) { return exc(fc, 3, err.message); }
       sim.log.add({ dir: 'error', client: client.id, summary: 'internal error: ' + err.message });
       return exc(fc, 4, err.message);
     }
@@ -202,7 +208,7 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
   const listen = () => new Promise<void>((res, rej) => {
     const srv = net.createServer(onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
@@ -211,13 +217,14 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
     const s = server; server = null;
     s.close(() => res());
   });
-  const onLink = async (l: Link) => {
+  const applyLink = async () => {
+    const l = sim.link();
     if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: Modbus port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: Modbus listening on ' + port }); }
     if (!l.up) { for (const s of conns.keys()) { s.destroy(); } }
   };
-  sim.on('link', onLink);
+  const link = followLink(sim, 'Modbus', applyLink);
   if (sim.link().powered) { await listen(); }
   console.log(`[${sim.app.id}] Modbus TCP on ${host}:${port} (units ${CONSOLIDATED_UNITS.join('/')} consolidated, ${BLOCKS.map(b => b.unit).join(', ')} per asset; setpoints at ${HOLDING_BASE}+)`);
-  return { get port() { return port; }, close: async () => { sim.off('link', onLink); sim.off('structure', onStructure); await close(); } };
+  return { get port() { return port; }, close: async () => { sim.off('structure', onStructure); await link.stop(); await close(); } };
 }

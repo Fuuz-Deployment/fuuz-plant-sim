@@ -42,7 +42,8 @@ PQW64, and on the 300 T1-T3 and C1-C2. **DB50** is optimized (reads fail) and **
 
 The line runs a state model (Running / Idle / Starved / Blocked / Fault / Stopped). `DB1.DBX0.5`
 Start, `.6` Stop and `.7` Reset are pulse bits the "PLC" takes and resets. Alarms: drive -M3 fault,
-E-stop, guard door, low air, starved, blocked, PROFINET device failure, HMI battery.
+E-stop, guard door, low air, starved, blocked, PROFINET device failure, HMI battery. E-stop and guard door
+stop the line and block Start until they clear. The pack, case and pallet counters follow the line speed.
 
 ## Addressing
 `tag.address = { area, db?, offset, bit?, type, length? }`; `tag.name` holds the TIA symbol

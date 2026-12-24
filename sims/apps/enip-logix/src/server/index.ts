@@ -21,7 +21,7 @@ import type { AddressInfo } from 'node:net';
 import dgram from 'node:dgram';
 import os from 'node:os';
 import crypto from 'node:crypto';
-import type { ClientHandle, DeviceEvent, Link, Simulator } from '@fuuz-sims/sdk';
+import type { ClientHandle, DeviceEvent, Simulator } from '@fuuz-sims/sdk';
 import { Controller } from '../controller.ts';
 import { decodeEnv } from '../schemas.ts';
 import { handleMR, parseRequest, parsePath, reply, pathText, serviceName, identityBody, cipOf, S } from './cip.ts';
@@ -258,7 +258,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     if (!l.up) { sock.destroy(); return; }
     if (l.latencyMs) { await sleep(l.latencyMs); if (sock.destroyed || !sim.link().up) { return; } }
     st.client.request();
-    const send = (buf: Buffer): void => { if (!sock.destroyed) { sock.write(buf); } };
+    const send = (buf: Buffer): void => { if (!sock.destroyed && !sock.write(buf)) { sock.pause(); } };   /* a client that does not read is not read either */
     switch (cmd) {
       case CMD.NOP: return;
       case CMD.LIST_IDENTITY: log('in', st.client.id, 'ListIdentity'); return send(encap(cmd, 0, 0, ctx, listIdentity(sock.localAddress)));
@@ -320,6 +320,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     const client = sim.clients.add({ protocol: 'EtherNet/IP', remote: `${(sock.remoteAddress || '').replace(/^::ffff:/, '')}:${sock.remotePort}`, kick: () => sock.destroy() });
     const st: Session = { client, session: 0, conns: new Set(), buf: Buffer.alloc(0), chain: Promise.resolve() };
     socks.set(sock, st);
+    sock.on('drain', () => sock.resume());
     sock.on('data', (d: Buffer) => {
       st.buf = st.buf.length ? Buffer.concat([st.buf, d]) : d;
       while (st.buf.length >= 24) {
@@ -361,7 +362,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     await new Promise<void>((res, rej) => {
       const srv = net.createServer(onConnection);
       tcp = srv;
-      srv.once('error', rej);
+      srv.once('error', e => { tcp = null; rej(e); });
       srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
     });
     if (udp) {
@@ -383,10 +384,22 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     t.close(() => res());
   });
 
-  const onLink = async (lk: Link): Promise<void> => {
-    if (!lk.powered) { await close(); log('info', null, 'power off: EtherNet/IP port closed'); return; }
+  const applyLink = async (): Promise<void> => {
+    const l = sim.link();
+    if (!l.powered) { if (tcp) { await close(); log('info', null, 'power off: EtherNet/IP port closed'); } return; }
     if (!tcp) { await listen(); log('info', null, `power on: listening on ${port}`); }
-    if (!lk.up) { for (const s of socks.keys()) { s.destroy(); } }
+    if (!l.up) { for (const s of socks.keys()) { s.destroy(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = (): void => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      log('error', null, `cannot listen on ${port}: ${(e as Error).message}; trying again`);
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
   const onDevice = (e: DeviceEvent): void => { if (e.changed.includes('name') || e.changed.includes('*')) { log('info', null, 'controller name is now ' + ctl.controllerName()); } };
@@ -408,6 +421,6 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     ctl,
     get port() { return port; },
     connections: () => [...conns.values()],
-    close: async () => { clearInterval(sweep); sim.off('link', onLink); sim.off('device', onDevice); ctl.detach(); await close(); }
+    close: async () => { clearInterval(sweep); sim.off('link', onLink); sim.off('device', onDevice); ctl.detach(); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
   };
 }

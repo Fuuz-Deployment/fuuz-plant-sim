@@ -5,9 +5,13 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 import { start, wait } from './lib.mjs';
+import { main } from '../src/main.ts';
 import { RejectLog } from '../src/s7/rejects.ts';
 import { QUEUE_MAX, ADMIT_MS } from '../src/server/index.ts';
 
@@ -242,4 +246,47 @@ test('refused writes: first one logged at once, repeats summarized once per inte
     assert.equal(s.total, 7);
     assert.deepEqual(s.addresses.map(a => [a.protocol, a.count]), [['S7comm', 6], ['OPC UA', 1]]);
   } finally { log.close(); }
+});
+
+test('a value the core refuses (NaN in a REAL) → item 0x03, the tag and its bytes stay', async () => {
+  const c = await conn();
+  const before = db(1).subarray(4, 8), speed = p.sim.get('SpeedSP').value;
+  const r = await c.send(dt(writeJob(9, 1, DB, 4, Buffer.from([0x7F, 0xC0, 0, 0]))));
+  assert.equal(r[14], 0x03);
+  assert.equal(p.sim.get('SpeedSP').value, speed);
+  assert.deepEqual(db(1).subarray(4, 8), before);
+  c.sock.destroy();
+});
+
+test('a PDU too small for any reply is refused at setup', async () => {
+  const c = await conn();
+  const r = await c.send(dt(setup(26)));
+  assert.deepEqual([r[1], r[10], r[11]], [3, 0x85, 0x00]);
+  c.sock.destroy();
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const x = await start('siemens-1215c'), taken = net.createServer();
+  try {
+    const f = x.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await wait(200);
+    await new Promise((r, j) => taken.once('error', j).listen(x.port, '127.0.0.1', r));
+    x.sim.clearFault(f.id);
+    await wait(300);
+    assert.ok(x.sim.log.since(0).some(e => e.dir === 'error' && /trying again/.test(e.summary)));
+    await new Promise(r => taken.close(r));
+    await wait(2500);
+    const s = net.connect(x.port, '127.0.0.1');
+    await new Promise((r, j) => { s.once('connect', r); s.once('error', j); });
+    s.destroy();
+  } finally { taken.close(); await x.stop(); }
+});
+
+test('start on an S7comm or OPC UA port in use fails', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 's7-busy-'));
+  const again = ports => main({ env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: 'siemens-1516-3pn' }, handleSignals: false, protocolHost: '127.0.0.1', protocolPort: 0, opcuaPort: 0, ...ports });
+  try {
+    await assert.rejects(again({ protocolPort: p.port }), /EADDRINUSE/);
+    await assert.rejects(again({ opcuaPort: p.opcua.port }), /EADDRINUSE|in use|listen/i);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

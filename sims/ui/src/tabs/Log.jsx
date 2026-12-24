@@ -14,7 +14,10 @@ export default function Log({ state, clearLog, onError }) {
   const [history, setHistory] = useState([]);
   const [on, setOn] = useState(true);
   const box = useRef(null);
-  useEffect(() => { api('GET', '/api/log').then(setHistory).catch(() => {}); }, []);
+  useEffect(() => {
+    api('GET', '/api/log').then(setHistory).catch(() => {});
+    api('GET', '/api/meta').then(m => setOn(m.logging)).catch(() => {});
+  }, []);
 
   const seen = new Set(state.log.map(e => e.seq));
   const all = [...history.filter(e => !seen.has(e.seq)), ...state.log];

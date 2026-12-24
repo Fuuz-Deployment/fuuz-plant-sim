@@ -240,15 +240,18 @@ export function decodeBody<K extends BodyKind>(kind: K, body: unknown): Body<K> 
 
 /* ── the command mailbox (PLC/Cmd/Request) ── */
 
-/* seq: anything Number() makes finite ("12", 12); payload: an object (or array), else {} */
+/* seq: a whole number ("12" or 12) that fits LastSeq, a UInt32 above the 0 it starts at; payload: an object (or array), else {} */
+const MAX_SEQ = 0xFFFFFFFF;
+export const SEQ_ERROR = `request needs a whole number seq (1 to ${MAX_SEQ})`;
+export const isSeq = (x: unknown): boolean => (typeof x === 'number' || typeof x === 'string') && Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= MAX_SEQ;
 const Request = Schema.Struct({
-  seq: Schema.Unknown.check(Schema.makeFilter(x => Number.isFinite(Number(x)), msg('request needs a numeric seq'))),
+  seq: Schema.Unknown.check(Schema.makeFilter(isSeq, msg(SEQ_ERROR))),
   type: any, code: any, payload: any
 });
 const decodeRequestResult = Schema.decodeUnknownResult(Request, opts);
 export interface MailboxRequest { seq: number; type: string; code: unknown; payload: Record<string, unknown> }
 
-/* the envelope of a parsed mailbox write, or null ("request needs a numeric seq") */
+/* the envelope of a parsed mailbox write, or null (SEQ_ERROR) */
 export function decodeRequest(raw: unknown): MailboxRequest | null {
   if (!raw || typeof raw !== 'object') { return null; }
   const r = decodeRequestResult(raw);

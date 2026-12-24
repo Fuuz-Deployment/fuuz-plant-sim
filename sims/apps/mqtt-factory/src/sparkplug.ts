@@ -4,7 +4,8 @@
  *
  * Field names are kept in proto snake_case (keepCase), so payload objects read like the spec:
  * { timestamp, seq, metrics: [{ name, alias, timestamp, datatype, int_value, … }] }.
- * uint64 fields are plain numbers on encode; decode() turns Longs into numbers.
+ * uint64 fields are plain numbers on encode; decode() turns Longs into numbers (a long_value a number cannot
+ * hold exactly, such as a negative Int64 in two's complement, into a bigint).
  *
  * Plain TypeScript on purpose: this runs for every metric of every message (hot path).
  */
@@ -33,7 +34,7 @@ export interface Metric {
   is_historical?: boolean;
   is_null?: boolean;
   int_value?: number;
-  long_value?: number;
+  long_value?: number | bigint;   /* decode() gives a bigint beyond the safe integers */
   float_value?: number;
   double_value?: number;
   boolean_value?: boolean;
@@ -113,6 +114,34 @@ function packArray(dt: number, values: unknown[]): Buffer {
   return b;
 }
 
+/* the values of a packed array metric (the inverse of packArray), or null when the bytes do not fit the datatype */
+function unpackArray(dt: number, bytes: Uint8Array): unknown[] | null {
+  const b = Buffer.from(bytes);
+  if (dt === DT.BooleanArray) {
+    const n = b.length >= 4 ? b.readUInt32LE(0) : -1;
+    if (n < 0 || b.length !== 4 + Math.ceil(n / 8)) { return null; }
+    return Array.from({ length: n }, (_, i) => (b[4 + (i >> 3)]! & (0x80 >> (i & 7))) !== 0);
+  }
+  if (dt === DT.StringArray) { return b.length && b[b.length - 1] === 0 ? b.toString('utf8').slice(0, -1).split('\0') : null; }
+  const w = WIDTH[dt];
+  if (!w || b.length % w) { return null; }
+  return Array.from({ length: b.length / w }, (_, i) => {
+    const o = i * w;
+    switch (dt) {
+      case DT.Int8Array: return b.readInt8(o);
+      case DT.UInt8Array: return b.readUInt8(o);
+      case DT.Int16Array: return b.readInt16LE(o);
+      case DT.UInt16Array: return b.readUInt16LE(o);
+      case DT.Int32Array: return b.readInt32LE(o);
+      case DT.UInt32Array: return b.readUInt32LE(o);
+      case DT.FloatArray: return b.readFloatLE(o);
+      case DT.DoubleArray: return b.readDoubleLE(o);
+      case DT.Int64Array: return Number(b.readBigInt64LE(o));
+      default: return Number(b.readBigUInt64LE(o));
+    }
+  });
+}
+
 /* Put a value into the right oneof field for its datatype. */
 export function setValue<M extends Metric>(m: M, dt: number, v: unknown): M {
   if (v === null || v === undefined || (typeof v === 'number' && Number.isNaN(v) && dt !== DT.Float && dt !== DT.Double)) { m.is_null = true; return m; }
@@ -142,8 +171,9 @@ export function getValue(m: Metric, datatype?: number): unknown {
     if (dt === DT.Int32) { return u | 0; }
     return u;
   }
-  for (const k of ['long_value', 'float_value', 'double_value', 'boolean_value', 'string_value'] as const) { if (m[k] !== undefined && m[k] !== null) { return k === 'long_value' ? Number(m[k]) : m[k]; } }
-  if (m.bytes_value) { return Buffer.from(m.bytes_value); }
+  if (m.long_value !== undefined && m.long_value !== null) { return Number(dt === DT.Int64 ? BigInt.asIntN(64, BigInt(m.long_value)) : m.long_value); }
+  for (const k of ['float_value', 'double_value', 'boolean_value', 'string_value'] as const) { if (m[k] !== undefined && m[k] !== null) { return m[k]; } }
+  if (m.bytes_value) { return dt !== undefined && dt >= DT.Int8Array && dt <= DT.DateTimeArray ? unpackArray(dt, m.bytes_value) : Buffer.from(m.bytes_value); }
   if (m.dataset_value) { return m.dataset_value; }
   if (m.template_value) { return m.template_value; }
   return undefined;
@@ -156,7 +186,11 @@ export function encode(obj: object): Buffer {
 }
 
 export function decode(buf: Uint8Array): SpbPayload {
-  return Payload.toObject(Payload.decode(buf), { longs: Number, bytes: Buffer, defaults: false, oneofs: false }) as SpbPayload;
+  const msg = Payload.decode(buf);
+  const out = Payload.toObject(msg, { longs: Number, bytes: Buffer, defaults: false, oneofs: false }) as SpbPayload;
+  const raw = (msg as unknown as { metrics: Array<{ long_value: unknown }> }).metrics;
+  out.metrics?.forEach((m, i) => { if (m.long_value !== undefined && !Number.isSafeInteger(m.long_value)) { m.long_value = BigInt(String(raw[i]!.long_value)); } });
+  return out;
 }
 
 export interface MetricOptions { name: string; alias: number | undefined; ts: number; quality?: Quality | undefined; birth: boolean; unit?: string | undefined; withQuality?: boolean | undefined }

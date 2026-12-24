@@ -27,7 +27,7 @@ async function call(ctx, method, route, body) {
 
 const num = (v, name, lo = -Infinity, hi = Infinity) => {
   if (v === undefined) { return undefined; }
-  const n = Number(v);
+  const n = String(v).trim() === '' ? NaN : Number(v);
   if (!Number.isFinite(n) || n < lo || n > hi) { throw usageError(name + ' must be a number' + (Number.isFinite(lo) ? ' from ' + lo + ' to ' + hi : '') + ': ' + v); }
   return n;
 };
@@ -54,7 +54,7 @@ export async function start(ctx) {
   const type = ctx.args[0];
   if (!type) { throw usageError('start <plantType> [--size M] [--seed n] [--time-factor x]'); }
   const body = { type, size: (ctx.opts.size || 'M').toUpperCase() };
-  if (ctx.opts.seed !== undefined) { body.seed = num(ctx.opts.seed, '--seed'); }
+  if (ctx.opts.seed !== undefined) { body.seed = num(ctx.opts.seed, '--seed'); if (!Number.isInteger(body.seed)) { throw usageError('--seed must be a whole number: ' + ctx.opts.seed); } }
   if (ctx.opts['time-factor'] !== undefined) { body.timeFactor = num(ctx.opts['time-factor'], '--time-factor', 0.1, 600); }
   const applied = await call(ctx, 'POST', '/plant', body);
   if (ctx.opts['no-wait']) { return { data: { applied, ready: null }, text: 'applying ' + type + ' ' + body.size }; }

@@ -79,6 +79,7 @@ export class S7OpcuaServer {
   queue: Promise<unknown> = Promise.resolve();
   suspended = false;
   restartTimer: NodeJS.Timeout | undefined = undefined;
+  retryTimer: NodeJS.Timeout | undefined = undefined;
   syncTimer: NodeJS.Timeout | undefined = undefined;
   handlers: Handlers;
 
@@ -116,13 +117,19 @@ export class S7OpcuaServer {
   get running(): boolean { return !!this.server; }
   get endpointUrl(): string | null { return this.server ? `opc.tcp://${this.host && this.host !== '0.0.0.0' ? this.host : 'localhost'}:${this.port}` : null; }
 
-  start(): Promise<unknown> { return this.serial(() => this._start()); }
+  /* the first start: its error is the caller's, so a taken port ends the program; later ones are logged (serial) */
+  start(): Promise<void> {
+    const run = this.queue.then(() => this._start());
+    this.queue = run.catch(() => {});
+    return run;
+  }
   stop(): Promise<unknown> { return this.serial(() => this._stop()); }
   async close(): Promise<void> {
     clearTimeout(this.restartTimer);
     clearTimeout(this.syncTimer);
     this.listen('off');
     await this.stop();
+    clearTimeout(this.retryTimer);
   }
 
   /* update the address space in place (debounced: an import emits one event per tag) */
@@ -141,15 +148,24 @@ export class S7OpcuaServer {
       if (!this.server) { return; }
       this.sim.log.add({ dir: 'info', summary: `OPC UA server restarting (${why})` });
       await this._stop();
-      await this._start();
+      await this._reopen();
     }), 300);
   }
 
   async applySettings({ settings, prev }: SettingsEvent): Promise<void> {
     const was = opcuaEnabled(prev), now = opcuaEnabled(settings);
-    if (was !== now) { if (now) { await this._start(); } else { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'OPC UA server off' }); } return; }
+    if (was !== now) { if (now) { await this._reopen(); } else { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'OPC UA server off' }); } return; }
     if (now && String(prev?.['family']) !== String(settings?.['family'])) { this.restartSoon('CPU family'); return; }
     if (now && JSON.stringify(prev?.['dbs']) !== JSON.stringify(settings?.['dbs'])) { this.syncSoon('DB list'); }
+  }
+
+  /* open the endpoint again after power on or a restart; a port taken meanwhile is tried again until it is free */
+  async _reopen(): Promise<void> {
+    try { await this._start(); } catch (e) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.serial(() => this._reopen()), 2000);
+      throw e;
+    }
   }
 
   async _start(): Promise<void> {
@@ -194,7 +210,7 @@ export class S7OpcuaServer {
     this.nodes = nodes;
     nodes.build(d.name);
     this.hookServer(server);
-    await server.start();
+    try { await server.start(); } catch (e) { await server.shutdown(0); throw e; }
     this.port = server.endpoints[0]!.port;   /* keep an ephemeral port across restarts */
     this.server = server;
     this.suspended = false;
@@ -261,7 +277,7 @@ export class S7OpcuaServer {
       if (this.server) { await this._stop(); this.sim.log.add({ dir: 'info', summary: 'Power off: OPC UA endpoint closed' }); }
       return;
     }
-    if (!this.server) { await this._start(); return; }
+    if (!this.server) { await this._reopen(); return; }
     const ep = this.server.endpoints[0] as OPCUAServerEndPoint;
     const wantSuspended = !l.up || !l.accept;
     let suspending: Promise<void> | null = null;
@@ -274,6 +290,6 @@ export class S7OpcuaServer {
 
 export async function startOpcua(sim: Simulator, mem: Memory, opts: OpcuaOptions): Promise<S7OpcuaServer> {
   const s = new S7OpcuaServer(sim, mem, opts);
-  await s.start();
+  try { await s.start(); } catch (e) { await s.close(); throw e; }
   return s;
 }

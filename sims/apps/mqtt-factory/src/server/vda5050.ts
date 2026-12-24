@@ -29,31 +29,41 @@ export class VdaAgv {
   readonly deviceId: string;
   readonly headers: Record<HeaderTopic, number> = { connection: 0, state: 0 };
   lastState = 0;
+  sess: { base: string; manufacturer: string; serialNumber: string };   /* who this session connected as: a rename still closes the old session under the old topic */
   readonly conn: Conn;
 
   constructor(factory: Factory, device: Device) {
     this.f = factory;
     this.sim = factory.sim;
     this.deviceId = device.id;
+    this.sess = this.identity();
     this.conn = new Conn(factory, {
       kind: 'VDA 5050',
       clientId: () => factory.clientId('vda', this.deviceId),
       info: () => ({ device: this.deviceId, base: this.base() }),
-      will: () => ({ topic: this.base() + '/connection', payload: JSON.stringify(this.header('connection', false, { connectionState: 'CONNECTIONBROKEN' })), qos: 1, retain: true }),
+      will: () => {
+        this.sess = this.identity();
+        return { topic: this.base() + '/connection', payload: JSON.stringify(this.header('connection', false, { connectionState: 'CONNECTIONBROKEN' })), qos: 1, retain: true };
+      },
       onConnect: c => this._onConnect(c),
       onMessage: (t, p) => this._onMessage(t, p)
     });
   }
 
   device(): Device | null { return this.f.device(this.deviceId); }
-  serial(): string { return this.device()?.options.vda?.serialNumber || this.deviceId; }
-  manufacturer(): string { return this.device()?.options.vda?.manufacturer || this.f.settings().vdaManufacturer || 'ACME-AGV'; }
-  base(): string { const s = this.f.settings(); return `${s.vdaInterface || 'uagv'}/${s.vdaMajor || 'v2'}/${this.manufacturer()}/${this.serial()}`; }
+  /* the topic and header identity the settings give now */
+  identity(): VdaAgv['sess'] {
+    const s = this.f.settings(), o = this.device()?.options.vda;
+    const manufacturer = o?.manufacturer || s.vdaManufacturer || 'ACME-AGV', serialNumber = o?.serialNumber || this.deviceId;
+    return { base: `${s.vdaInterface || 'uagv'}/${s.vdaMajor || 'v2'}/${manufacturer}/${serialNumber}`, manufacturer, serialNumber };
+  }
+  serial(): string { return this.sess.serialNumber; }
+  base(): string { return this.sess.base; }
   start(): void { this.conn.open(); }
 
   header(topic: HeaderTopic, bump = true, body: Record<string, unknown> = {}): Record<string, unknown> {
     const id = bump ? this.headers[topic]++ : this.headers[topic];
-    return { headerId: id, timestamp: new Date().toISOString(), version: VERSION, manufacturer: this.manufacturer(), serialNumber: this.serial(), ...body };
+    return { headerId: id, timestamp: new Date().toISOString(), version: VERSION, manufacturer: this.sess.manufacturer, serialNumber: this.serial(), ...body };
   }
 
   val(name: Field, d: unknown): unknown {

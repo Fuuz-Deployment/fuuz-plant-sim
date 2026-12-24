@@ -1,7 +1,8 @@
-/* the startup event: written only when the events table has no tag column yet, and it carries every column */
+/* the feeder's writes: the startup event (only when the events table has no tag column yet, with every column) and an interrupted backfill */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ensureEventColumns } from '../src/feeder.ts';
+import { ensureEventColumns, fill, loadCatalog } from '../src/feeder.ts';
+import { createModel, minuteOf, MINUTE } from '../src/model.ts';
 import { DB } from '../src/schema.ts';
 
 const fake = (error) => {
@@ -20,6 +21,23 @@ test('a fresh database (no events table, or no tag column): one startup row with
     for (const f of ['code=', 'severity=0i', 'message=', 'value=0', 'source="system"']) { assert.ok(line.includes(f), f); }
     assert.ok(line.endsWith(' ' + Date.parse('2026-12-20T00:00:00Z') + '000000'));
   }
+});
+
+test('a backfill cut off between requests leaves no hole: resumed from its last minute it holds every row and event', async () => {
+  const model = createModel({ catalog: loadCatalog(), seed: '20261203' });
+  const m0 = minuteOf(Date.parse('2026-11-27T05:00:00Z')), m1 = m0 + 600;
+  const store = async (from, into, requests) => {
+    let n = 0;
+    await fill({ write: async (_db, lines) => { if (n++ === requests) { throw new Error('cut off'); } for (const l of lines) { into.add(l); } } }, model, from, m1, { batch: 5000 });
+  };
+  const whole = new Set(), got = new Set();
+  await store(m0, whole);
+  await assert.rejects(store(m0, got, 2), /cut off/);
+  const last = Math.max(...[...got].filter(l => l.startsWith('tag_history')).map(l => +l.slice(l.lastIndexOf(' ') + 1, -6)));
+  assert.ok(last < (m1 - 1) * MINUTE);
+  await store(minuteOf(last), got);
+  assert.ok([...whole].some(l => l.startsWith('events')));
+  assert.deepEqual([...got].sort(), [...whole].sort());
 });
 
 test('events already has a tag column: nothing is written', async () => {

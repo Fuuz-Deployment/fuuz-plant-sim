@@ -29,7 +29,7 @@
   },
   "fuuz": {
     "package": "Plant Sim ControlLogix EtherNet-IP",
-    "packageVersion": "1.3.4",
+    "packageVersion": "1.3.5",
     "dashboardRoute": "/simsLogix/plantSimControlLogixNative",
     "devices": [
       "simsLogixL83e",

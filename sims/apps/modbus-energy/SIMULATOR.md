@@ -59,7 +59,8 @@ The control word drives the state machine:
 - `0x047E` stops the drive with a 4 s linear ramp.
 - `0x047F` runs it. Bits 4-6 drive the ramp as the ABB Drives profile defines: bit 4 = 0 ramps the output to zero, bit 5 = 0 holds it, bit 6 = 0 zeroes the ramp input.
 - A trip sets TRIPPED and the fault code in 04.01.
-- A rising edge on bit 7 resets the fault, e.g. `0x04FE` → `0x047E` → `0x047F`.
+- Bit 10 = 0 (REMOTE_CMD off): only bits 0-2 are taken, the last control word and reference stay in use.
+- A rising edge on bit 7 resets the fault and clears its alarm, e.g. `0x04FE` → `0x047E` → `0x047F`.
 
 The status word builds from the real bit meanings: RDY_ON, RDY_RUN, RDY_REF, TRIPPED, OFF2/OFF3, ALARM, AT_SETPOINT, REMOTE, ABOVE_LIMIT and EXT_RUN_ENABLE.
 
@@ -83,7 +84,7 @@ The shared core's faults apply to both devices:
 
 Gateway scenarios:
 - Utility voltage sag.
-- Compressor meter pulled off the bus (unit 3 answers `0B` for 2 min).
+- Compressor meter pulled off the bus (unit 3 answers `0B` for 2 min). It writes the preset's `units` setting at the start and the end: edits to `units` are lost, and stopping it early leaves unit 3 off (`present: false`).
 - Plant idle.
 - Slow gateway.
 
@@ -91,6 +92,8 @@ Drive scenarios:
 - Overcurrent trip `2310`.
 - PLC stop and restart.
 - Hot cabinet (inverter temperature warning).
+
+Energy totals (kWh) start again from the preset's readings when the simulator restarts; only the configuration is saved.
 
 ## Settings (Device page → Protocol settings)
 

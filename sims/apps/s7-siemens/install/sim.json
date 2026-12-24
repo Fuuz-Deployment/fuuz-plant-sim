@@ -30,7 +30,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Siemens S7 (OPC UA)",
-    "packageVersion": "1.1.5",
+    "packageVersion": "1.1.6",
     "dashboardRoute": "/simsS7/plantSimSiemensS7Dashboard",
     "devices": [
       "simsS7Opcua"

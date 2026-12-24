@@ -24,7 +24,8 @@ import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 import zlib from 'node:zlib';
-import type { ClientHandle, Link, SettingsEvent, Sim, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import { coerce, isNumericType } from '@fuuz-sims/sdk';
+import type { ClientHandle, Link, SettingsEvent, Sim, StructureEvent, Tag, ValueChange } from '@fuuz-sims/sdk';
 import { buildSpace, objectView } from '../i3x/space.ts';
 import type { I3xObject, Space } from '../i3x/space.ts';
 import { Values } from '../i3x/values.ts';
@@ -49,6 +50,14 @@ const must = <A>(d: Decoded<A>): A => { if (!d.ok) { throw new HttpError(400, d.
 const get = (x: unknown, k: string): unknown => (x !== null && typeof x === 'object' ? (x as Record<string, unknown>)[k] : undefined);
 const statusOf = (e: unknown): unknown => get(e, 'status');
 const messageOf = (e: unknown): unknown => get(e, 'message');
+/* a value a numeric tag can hold: finite numbers, also as text or a boolean (the core's rule for a client write) */
+const fitsNumber = (t: Tag, value: unknown): boolean => {
+  const given = [value].flat();
+  return given.length > 0 && given.every(v => (typeof v === 'string' ? v.trim() !== '' : typeof v === 'number' || typeof v === 'boolean'))
+    && [coerce(t, value)].flat().every(v => Number.isFinite(Number(v)));
+};
+/* an SSE client this far behind is dropped: its updates would pile up in memory */
+const STREAM_BACKLOG = 4 << 20;
 
 /* a route's answer: a body (200), [status, body], or null when the route has answered itself (SSE) */
 type Reply = object | [number, object] | null;
@@ -77,7 +86,8 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
   const envPort = opts.port;
   let port = envPort ?? Number(settings()['port'] || 8000);
   const token = () => opts.authToken || String(settings()['authToken'] || '');
-  const base = () => '/' + String(settings()['basePath'] ?? '/v1').replace(/^\/+|\/+$/g, '');
+  /* '' when the API is served at the root */
+  const base = () => { const p = String(settings()['basePath'] ?? '/v1').replace(/^\/+|\/+$/g, ''); return p && '/' + p; };
 
   let space = buildSpace(sim.cfg);
   const getSpace = () => space;
@@ -121,7 +131,8 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
   };
   const readJson = (req: IncomingMessage) => new Promise<Body>((resolve, reject) => {
     const chunks: Buffer[] = []; let n = 0;
-    req.on('data', (c: Buffer) => { n += c.length; if (n > 1 << 20) { reject(new HttpError(413, 'Request body over 1 MB')); req.destroy(); return; } chunks.push(c); });
+    /* over the limit: read on without keeping it, so the client gets the 413 and not a reset */
+    req.on('data', (c: Buffer) => { n += c.length; if (n > 1 << 20) { chunks.length = 0; reject(new HttpError(413, 'Request body over 1 MB')); return; } chunks.push(c); });
     req.on('end', () => {
       const text = Buffer.concat(chunks).toString('utf8');
       if (!text.trim()) { resolve({}); return; }
@@ -164,6 +175,8 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
   const writePlan = (o: I3xObject, value: unknown, depth = 0): Write[] => {
     const strict = settings()['writeMode'] === 'writable';
     if (o.tagId) {
+      const tag = sim.tag(o.tagId);
+      if (tag && isNumericType(tag.dataType) && (o.writable || !strict) && !fitsNumber(tag, value)) { throw new HttpError(400, `${o.elementId} takes ${tag.arrayLength ? 'finite numbers' : 'a finite number'}`); }
       if (o.writable) { return [[o.tagId, value, 'client']]; }
       if (strict) { throw new HttpError(403, `Element is read-only: ${o.elementId}`); }
       return [[o.tagId, value, 'i3x-override']];
@@ -261,7 +274,8 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
         const w = historyWriteOf(get(u, 'value'));
         if (!w.ok) { return fail('elementId', id, 400, w.error); }
         if (!o.tagId && !o.isComposition) { return fail('elementId', id, 403, `Element has no value history: ${id}`); }
-        values.put(o.elementId, w.value);
+        if (Date.parse(w.value.timestamp) > Date.now() + 60000) { return fail('elementId', id, 400, 'timestamp is in the future'); }
+        if (!values.put(o.elementId, w.value)) { return fail('elementId', id, 400, 'timestamp is older than the history this server keeps'); }
         log('info', `history write ${id} @ ${w.value.timestamp}`);
         return ok('elementId', id, null);
       }));
@@ -297,7 +311,10 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
       res.flushHeaders();   /* send the headers now: the first event may be a while */
       const out = gzip ? zlib.createGzip() : null;
       if (out) { out.pipe(res); }
-      const write = (s: string) => { if (out) { out.write(s); out.flush(zlib.constants.Z_SYNC_FLUSH); } else { res.write(s); } };
+      const write = (s: string) => {
+        if (res.writableLength + (out ? out.writableLength + out.readableLength : 0) > STREAM_BACKLOG) { log('error', `stream of subscription ${sub.subscriptionId} closed: the client does not read it`); res.destroy(); return; }
+        if (out) { out.write(s); out.flush(zlib.constants.Z_SYNC_FLUSH); } else { res.write(s); }
+      };
       let closed = false;
       const closers: Array<() => void> = [];
       const keepAlive = setInterval(() => write(': keep-alive\n\n'), 15000);
@@ -335,7 +352,7 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
     const route = url.pathname === b || url.pathname.startsWith(b + '/') ? `${req.method} ${url.pathname.slice(b.length) || '/'}`.replace(/\/+$/, '') : null;
     try {
       /* the root answers with where the API is: HTTP clients (the Fuuz HTTP Client driver's status check) GET the base URL */
-      if (!route && url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) { send(req, res, 200, { service: 'i3X', api: b, info: b + '/info' }); return; }
+      if (url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) { send(req, res, 200, { service: 'i3X', api: b || '/', info: b + '/info' }); return; }
       if (!route) { throw new HttpError(404, `Unknown path ${url.pathname}: endpoints are under ${b}`); }
       const fn = Object.hasOwn(routes, route) ? routes[route] : undefined;
       if (!fn) { throw new HttpError(404, `No such endpoint: ${route}`); }
@@ -365,7 +382,7 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
       conns.set(sock, c);
       sock.on('close', () => { conns.delete(sock); c.close(); });
     });
-    s.once('error', rej);
+    s.once('error', e => { server = null; rej(e); });
     s.listen(port, host, () => { port = (s.address() as AddressInfo).port; res(); });
   });
   const unlisten = () => new Promise<void>(res => {
@@ -379,6 +396,21 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
   /* power: port closed while off; source loss: every leaf goes Bad and subscribers hear about it */
   let powering: Promise<void> = Promise.resolve();
   let wasUp = sim.link().up;
+  /* a port taken while the power was off is tried again until it is free */
+  let retry: NodeJS.Timeout | undefined;
+  const tryAgain = (e: unknown) => {
+    log('error', `cannot listen on ${port}: ${messageOf(e)}; trying again`);
+    clearTimeout(retry);
+    retry = setTimeout(onPower, 2000);
+  };
+  const onPower = () => {
+    clearTimeout(retry);
+    powering = powering.then(async () => {
+      const { powered } = sim.link();
+      if (!powered && server) { await unlisten(); log('info', 'power off: i3X port closed'); }
+      else if (powered && !server) { await listen(); log('info', `power on: i3X listening on ${port}`); }
+    }).catch(tryAgain);
+  };
   const onLink = (l: Link) => {
     if (l.up !== wasUp) {
       wasUp = l.up;
@@ -387,15 +419,24 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
       subs.changed(all);
       log('info', l.up ? 'source link restored: values Good again' : 'source link lost: every value Bad');
     }
-    powering = powering.then(async () => {
-      if (!l.powered && server) { await unlisten(); log('info', 'power off: i3X port closed'); }
-      else if (l.powered && !server) { await listen(); log('info', `power on: i3X listening on ${port}`); }
-    }).catch((e: unknown) => log('error', 'power change failed: ' + String(messageOf(e))));
+    onPower();
   };
   sim.on('link', onLink);
   const onPort = (e: SettingsEvent) => {
     const np = Number(e.settings['port'] || 8000);
-    if (envPort === undefined && np !== port && server) { powering = powering.then(async () => { await unlisten(); port = np; await listen(); log('info', 'i3X port moved to ' + port); }); }
+    if (envPort === undefined && np !== port) {
+      powering = powering.then(async () => {
+        if (!server) { port = np; return; }   /* used at power on, or by the next try */
+        const old = port;
+        await unlisten();
+        port = np;
+        try { await listen(); log('info', 'i3X port moved to ' + port); } catch (e) {
+          log('error', `cannot listen on port ${np} (${messageOf(e)}); staying on ${old}`);
+          port = old;
+          await listen();
+        }
+      }).catch(tryAgain);
+    }
   };
   sim.on('settings', onPort);
 
@@ -411,6 +452,7 @@ export async function startServer(sim: Sim, opts: ServerOptions = {}): Promise<I
     close: async () => {
       sim.off('values', onValues); sim.off('structure', onStructure); sim.off('settings', onSettings); sim.off('link', onLink); sim.off('settings', onPort);
       subs.close();
+      clearTimeout(retry); await powering; clearTimeout(retry);
       await unlisten();
     }
   };

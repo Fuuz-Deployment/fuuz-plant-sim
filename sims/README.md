@@ -34,7 +34,7 @@ from there: nothing is fetched.
 ```
 cd sims
 npm ci                              # every workspace, simulators included
-npm run test:all                    # gateway console, Fuuz dashboards and drivers, Fuuz packages, labels, builders
+npm run test:all                    # SDK, UI, gateway console, every simulator, Fuuz packages, labels, tools, builders
 npm run test:release                # every simulator built as the release ships it; four started from their archives
 npm run build:sims                  # the same build into install/dist (sim-<id>-<version>.tar.gz, sims.json)
 ```
@@ -76,4 +76,4 @@ node tools/sims-e2e.mjs --cycles 1 --built <dir>            # the same reads aga
 ```
 
 With a Docker engine inside WSL on Windows, `host.docker.internal` is the WSL switch's address
-(found on its own; `--host-ip` sets it). The coil line and the plant-sim engine both use port 4850: stop the engine first.
+(found on its own; `--host-ip` sets it).

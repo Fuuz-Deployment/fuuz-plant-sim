@@ -56,9 +56,11 @@ export type WorkKind = 'training' | 'inference' | 'finetune';
 export interface Gpu {
   i: number; rack: number; tray: number; idx: number; host: string; uuid: string; pci: string; serial: string;
   rth: number; pIdle: number; util: number; cf: number; power: number; temp: number; memTemp: number; fb: number; sm: number; reasons: number;
+  /* over the shutdown temperature: off until it has cooled below the slowdown temperature */
+  tripped: boolean;
   energyMJ: number; xid: number; onBus: boolean; pcieReplay: number; eccSbe: number;
 }
-export interface Tray { rack: number; tray: number; host: string; serial: string; gpus: Gpu[]; cpuKw: number; kw: number; flowFactor: number; posOffset: number; util?: number }
+export interface Tray { rack: number; tray: number; host: string; serial: string; gpus: Gpu[]; cpuKw: number; kw: number; flowFactor: number; clog: number; posOffset: number; util?: number }
 export interface Rack {
   kw: number; feedA: number; feedB: number; liqKw: number; airKw: number; flow: number; supply: number; ret: number; inlet: number; outlet: number;
   energy: number; gpuMax: number; util: number; thr: number; recirc: number; imbalance: number;
@@ -85,6 +87,17 @@ export interface Loop { q: number; dp: number }
 export interface Snapshot {
   t: number; phase: Phase; gpus: Gpu[]; trays: Tray[]; racks: Rack[]; cdus: [Cdu, Cdu]; jobs: Job[]; pending: number; site: Site; loop: Loop; settings: DataCenterSettings;
 }
+
+/* the one rule for what runs on a tray: the GPU load, SITE_GpusAllocated and the Slurm faces all follow it */
+export function workOn(w: Pick<Snapshot, 'phase' | 'jobs' | 'settings'>, rack: number, tray: number): WorkKind | null {
+  if (w.phase === 'Drained') { return null; }
+  if (rack < Number(w.settings.trainingRacks)) { return w.phase === 'Idle' ? null : 'training'; }
+  if (tray < 12) { return 'inference'; }
+  return rack === RACKS - 1 && w.jobs.some(j => j.kind === 'finetune' && j.trays?.includes(tray)) ? 'finetune' : null;
+}
+/* the trays a job runs on, by that rule */
+export const hostsOf = (w: Pick<Snapshot, 'phase' | 'jobs' | 'settings' | 'trays'>, j: Job): string[] =>
+  w.trays.filter(t => workOn(w, t.rack, t.tray) === j.kind && (!j.trays || j.trays.includes(t.tray))).map(t => t.host);
 
 const clamp = (x: number, a: number, b: number): number => Math.min(b, Math.max(a, x));
 const lag = (x: number, target: number, dt: number, tau: number): number => x + (target - x) * (1 - Math.exp(-dt / Math.max(1e-6, tau)));
@@ -172,15 +185,15 @@ export class DataCenterModel implements DeviceModel {
     this.trays = [];
     for (let k = 0; k < RACKS; k++) {
       for (let t = 0; t < TRAYS; t++) {
-        const tray: Tray = { rack: k, tray: t, host: hostName(k, t), serial: `1821${String(k * TRAYS + t + 1).padStart(4, '0')}${hex(4).toUpperCase()}`, gpus: [], cpuKw: 0.2, kw: 1, flowFactor: 1, posOffset: 0.6 * t / (TRAYS - 1) };
+        const tray: Tray = { rack: k, tray: t, host: hostName(k, t), serial: `1821${String(k * TRAYS + t + 1).padStart(4, '0')}${hex(4).toUpperCase()}`, gpus: [], cpuKw: 0.2, kw: 1, flowFactor: 1, clog: 1, posOffset: 0.6 * t / (TRAYS - 1) };
         for (let g = 0; g < GPUS_PER_TRAY; g++) {
           const gpu: Gpu = {
             i: this.gpus.length, rack: k, tray: t, idx: g, host: tray.host,
             uuid: `GPU-${hex(8)}-${hex(4)}-${hex(4)}-${hex(4)}-${hex(12)}`,
-            pci: `00000008:${(0x01 + g * 0x0 + [0x01, 0x02, 0x05, 0x06][g]!).toString(16).padStart(2, '0').toUpperCase()}:00.0`,
+            pci: `00000008:${(0x01 + [0x01, 0x02, 0x05, 0x06][g]!).toString(16).padStart(2, '0').toUpperCase()}:00.0`,
             serial: `16523240${String(this.gpus.length).padStart(5, '0')}`,
             rth: 0.036 * (1 + 0.06 * r.normal()), pIdle: 140 + 15 * r.next(),
-            util: 0, cf: 1, power: 150, temp: 32, memTemp: 35, fb: 0, sm: IDLE_SM_MHZ, reasons: REASON.GPU_IDLE,
+            util: 0, cf: 1, power: 150, temp: 32, memTemp: 35, fb: 0, sm: IDLE_SM_MHZ, reasons: REASON.GPU_IDLE, tripped: false,
             energyMJ: Math.floor(r.uniform(4e9, 9e9)), xid: 0, onBus: true, pcieReplay: 0, eccSbe: 0
           };
           tray.gpus.push(gpu); this.gpus.push(gpu);
@@ -253,7 +266,7 @@ export class DataCenterModel implements DeviceModel {
     /* fine-tune jobs on the last rack */
     for (const f of this.finetune) {
       if (f.job && this.t >= f.job.end) { this.jobs = this.jobs.filter(j => j !== f.job); f.job = null; f.idleUntil = this.t + this.rng.uniform(60, 600); this.pending = Math.max(0, this.pending - (this.rng.chance(0.5) ? 1 : 0)); }
-      if (!f.job && this.t >= f.idleUntil && this.phase !== 'Drained') {
+      if (!f.job && this.t >= f.idleUntil && this.phase !== 'Drained' && Number(s.trainingRacks) < RACKS) {
         f.job = { id: this.jobSeq++, name: ['ft-llama-code', 'ft-rlhf-reward', 'eval-mmlu', 'ft-vision-ocr', 'distill-8b'][Math.floor(this.rng.next() * 5)]!, user: ['akim', 'jlopez', 'pnair', 'rchen'][Math.floor(this.rng.next() * 4)]!, partition: 'batch', kind: 'finetune', state: 'RUNNING', start: this.t, end: this.t + this.rng.uniform(600, 2400), util: this.rng.uniform(0.55, 0.95), trays: f.trays };
         this.jobs.push(f.job);
       }
@@ -269,20 +282,22 @@ export class DataCenterModel implements DeviceModel {
   /* demanded utilisation (0..1) and HBM use (MiB) for one GPU */
   _demand(g: Gpu, s: DataCenterSettings): [number, number, WorkKind | null] {
     const tod = this._tod();
-    if (this.phase === 'Drained') { return [0, 0, null]; }
-    if (g.rack < Number(s.trainingRacks)) {
+    const kind = workOn({ phase: this.phase, jobs: this.jobs, settings: s }, g.rack, g.tray);
+    if (!kind) { return [0, 0, null]; }
+    if (kind === 'training') {
       if (this.phase === 'Training') { return [0.965 * (0.9 + 0.1 * Math.cos(2 * Math.PI * this.iterPhase)), 174000, 'training']; }
       if (this.phase === 'Checkpoint') { return [0.07, 174000, 'training']; }
-      if (this.phase === 'Restarting') { const ld = this.phaseT > Number(s.restartS) - 60; return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (Number(s.restartS) - 60)) / 60 : 0, 'training']; }
-      return [0, 0, null];
+      const ld = this.phaseT > Number(s.restartS) - 60;      /* Restarting */
+      return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (Number(s.restartS) - 60)) / 60 : 0, 'training'];
     }
-    const ft = this.finetune.find(f => f.trays.includes(g.tray) && f.job);
-    if (g.tray >= 12) { return ft ? [ft.job!.util * (0.92 + 0.08 * Math.sin(this.t / 7 + g.i)), 150000, 'finetune'] : [0, 0, null]; }
+    if (kind === 'finetune') { return [this.finetune.find(f => f.job && f.trays.includes(g.tray))!.job!.util * (0.92 + 0.08 * Math.sin(this.t / 7 + g.i)), 150000, 'finetune']; }
     /* inference: diurnal request load, peak mid-afternoon, plus bursts */
     const day = 0.5 + 0.5 * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400);
     const u = (Number(s.inferenceTroughPct) + (Number(s.inferencePeakPct) - Number(s.inferenceTroughPct)) * day) / 100;
     return [clamp(u + 0.06 * Math.sin(this.t / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
   }
+  /* the jobs Slurm shows: one that runs has nodes (a training job without racks, a fine-tune on a rack now training or drained has none) */
+  _jobs(): Job[] { const w = { phase: this.phase, jobs: this.jobs, settings: this.settings(), trays: this.trays }; return this.jobs.filter(j => j.state !== 'RUNNING' || hostsOf(w, j).length > 0); }
   _tod(): number { return ((Number(this.settings().startHour) * 3600 + this.t) % 86400 + 86400) % 86400; }
 
   /* ── one physics step ── */
@@ -293,48 +308,54 @@ export class DataCenterModel implements DeviceModel {
     const cap = clamp(sp('GpuPowerCapW') ?? 1200, 400, 1200);
     if (sp('AlarmReset') === 1) { this.sim.rts.get('SP_AlarmReset')?.gens[0]!.set(0); this.failed = 0; this.jobFailedAt = null; }
     this._workload(dt, s);
+    const dark = !!s.upsAFault && !!s.upsBFault;                 /* no UPS left: nothing feeds the IT load */
 
     /* ── GPUs and trays ── */
     const blocked = String(s.blockedTray || '').trim();
     for (const tr of this.trays) {
       const rk = this.racks[tr.rack]!;
-      tr.flowFactor = (rk.flow / Q_RACK_DESIGN) * (tr.host === blocked ? 0.15 : 1);
+      /* cold plates clog over a minute or so, slowly enough for the GPUs to throttle instead of shutting down */
+      tr.clog = lag(tr.clog, tr.host === blocked ? 0.15 : 1, dt, 30);
+      tr.flowFactor = (rk.flow / Q_RACK_DESIGN) * tr.clog;
       let gk = 0, ua = 0;
       for (const g of tr.gpus) {
-        const [u, fb] = g.onBus ? this._demand(g, s) : [0, 0];
+        if (g.temp >= Number(s.gpuShutdownC)) { g.tripped = true; } else if (g.temp < Number(s.gpuSlowdownC)) { g.tripped = false; }
+        const on = g.onBus && !g.tripped && !dark;
+        const [u, fb] = on ? this._demand(g, s) : [0, 0];
         g.util = lag(g.util, u, dt, 0.8);
         const pDemand = g.pIdle + (1200 - g.pIdle) * Math.pow(g.util, 0.92);
         let reasons = 0, cfT = 1;
         if (g.util < 0.02) { reasons |= REASON.GPU_IDLE; }
         if (g.temp > Number(s.gpuSlowdownC)) { cfT = clamp(1 - 0.08 * (g.temp - Number(s.gpuSlowdownC)), 0.5, 1); reasons |= REASON.SW_THERMAL; }
-        if (g.temp > Number(s.gpuShutdownC) - 2) { cfT = Math.min(cfT, 0.45); reasons |= REASON.HW_THERMAL | REASON.HW_SLOWDOWN; }
+        if (g.tripped || g.temp > Number(s.gpuShutdownC) - 2) { cfT = Math.min(cfT, 0.45); reasons |= REASON.HW_THERMAL | REASON.HW_SLOWDOWN; }
         let cfP = 1;
         if (pDemand > cap) { cfP = clamp((cap - g.pIdle) / Math.max(1, pDemand - g.pIdle), 0.3, 1); reasons |= REASON.SW_POWER_CAP; }
         g.cf = lag(g.cf, Math.min(cfT, cfP), dt, 1.5);
         g.reasons = g.onBus ? reasons : 0;
-        g.power = g.onBus ? g.pIdle + (pDemand - g.pIdle) * Math.pow(g.cf, 1.3) + 6 * this.rng.normal() : 0;
+        g.power = on ? g.pIdle + (pDemand - g.pIdle) * Math.pow(g.cf, 1.3) + 6 * this.rng.normal() : 0;
         g.sm = g.util < 0.02 ? IDLE_SM_MHZ : Math.round(MAX_SM_MHZ * g.cf / 15) * 15;
         g.fb = lag(g.fb, fb, dt, fb > g.fb ? 20 : 3);
         const tIn = rk.supply + tr.posOffset;
         const tSs = tIn + Math.max(0, g.power) * g.rth * Math.pow(Math.max(0.05, tr.flowFactor), -0.6);
-        g.temp = lag(g.temp, g.onBus ? tSs : rk.supply + 2, dt, 8);
+        g.temp = lag(g.temp, on ? tSs : rk.supply + 2, dt, 8);
         g.memTemp = lag(g.memTemp, g.temp + 3 + 4 * g.util, dt, 15);
         g.energyMJ += Math.max(0, g.power) * dt * 1000;
         if (this.rng.chance(dt / 20000)) { g.pcieReplay++; }
         gk += Math.max(0, g.power); ua += g.util;
       }
       tr.util = ua / GPUS_PER_TRAY;
-      tr.cpuKw = 2 * (0.09 + 0.21 * tr.util);
-      tr.kw = gk / 1000 + tr.cpuKw + 0.6;
+      tr.cpuKw = dark ? 0 : 2 * (0.09 + 0.21 * tr.util);
+      tr.kw = dark ? 0 : gk / 1000 + tr.cpuKw + 0.6;
     }
 
     /* ── racks: power, air side, manifold ── */
-    let itKw = AUX_IT_KW, liqKw = 0, airKw = AUX_IT_KW + 4;
+    const auxKw = dark ? 0 : AUX_IT_KW;
+    let itKw = auxKw, liqKw = 0, airKw = auxKw + 4;
     this.racks.forEach((rk, k) => {
       const trs = this.trays.filter(t => t.rack === k);
       const u = trs.reduce((a, t) => a + (t.util as number), 0) / TRAYS;
-      const compute = trs.reduce((a, t) => a + t.kw, 0) + SWITCH_TRAYS * (0.6 + 0.5 * u);
-      rk.kw = compute * 1.025 + 0.4 * this.rng.normal();
+      const compute = dark ? 0 : trs.reduce((a, t) => a + t.kw, 0) + SWITCH_TRAYS * (0.6 + 0.5 * u);
+      rk.kw = dark ? 0 : compute * 1.025 + 0.4 * this.rng.normal();
       rk.liqKw = compute * LIQUID_FRACTION;
       rk.airKw = rk.kw - rk.liqKw;
       itKw += rk.kw; liqKw += rk.liqKw; airKw += rk.airKw;
@@ -473,7 +494,7 @@ export class DataCenterModel implements DeviceModel {
     const upsFault = [s.upsAFault, s.upsBFault];
     const okUps = upsFault.map(f => !f);
     const nUps = okUps.filter(Boolean).length;
-    const share2 = [this.racks.reduce((a, r) => a + r.kw * r.imbalance, 0) + AUX_IT_KW / 2, 0];
+    const share2 = [this.racks.reduce((a, r) => a + r.kw * r.imbalance, 0) + auxKw / 2, 0];
     share2[1] = itKw - share2[0]!;
     let upsLoss = 0;
     this.ups.forEach((u, i) => {
@@ -497,7 +518,7 @@ export class DataCenterModel implements DeviceModel {
     st.it = itKw;
     st.fac = itKw + upsLoss + st.cooling + LIGHTING_KW + 0.012 * itKw;
     st.genKw = st.utility === 2 ? st.fac : 0;
-    st.pue = st.fac / Math.max(1, itKw);
+    st.pue = itKw > 0 ? st.fac / itKw : 0;                       /* undefined without an IT load: 0 */
     st.itE += itKw * dt / 3600; st.facE += st.fac * dt / 3600;
     const on = this.gpus.filter(g => g.onBus);
     st.util = 100 * on.reduce((a, g) => a + g.util, 0) / GPU_COUNT;
@@ -552,7 +573,7 @@ export class DataCenterModel implements DeviceModel {
     Object.assign(v, {
       SITE_Heartbeat: st.heartbeat, SITE_PUE: st.pue, SITE_ItKw: st.it, SITE_FacilityKw: st.fac, SITE_CoolingKw: st.cooling, SITE_UpsLossKw: st.upsLoss,
       SITE_OutdoorTemp: pl.outdoor, SITE_FwsSupplyTemp: pl.fwsSup, SITE_GpuUtil: st.util, SITE_GpusAllocated: st.alloc, SITE_GpusTotal: GPU_COUNT,
-      SITE_GpusThrottling: st.thr, SITE_JobsRunning: this.jobs.filter(j => j.state === 'RUNNING').length, SITE_JobsPending: this.pending + this.jobs.filter(j => j.state === 'REQUEUED').length,
+      SITE_GpusThrottling: st.thr, SITE_JobsRunning: this._jobs().filter(j => j.state === 'RUNNING').length, SITE_JobsPending: this.pending + this.jobs.filter(j => j.state === 'REQUEUED').length,
       SITE_Phase: ({ Idle: 0, Training: 1, Checkpoint: 2, Restarting: 3, Drained: 4 } as Record<string, number>)[this.phase] ?? 0,
       SITE_AlarmWord1: this._word(SITE_ALARM_BITS), SITE_AlarmWord2: this._word(SITE_ALARM_BITS2),
       SITE_ItEnergy: Math.floor(st.itE), SITE_FacilityEnergy: Math.floor(st.facE), SITE_UtilityState: st.utility, SITE_GeneratorKw: st.genKw
@@ -621,6 +642,6 @@ export class DataCenterModel implements DeviceModel {
 
   /* ── for the HTTP faces ── */
   snapshot(): Snapshot {
-    return { t: this.t, phase: this.phase, gpus: this.gpus, trays: this.trays, racks: this.racks, cdus: this.cdus, jobs: this.jobs, pending: this.pending, site: this.site, loop: this.loop, settings: this.settings() };
+    return { t: this.t, phase: this.phase, gpus: this.gpus, trays: this.trays, racks: this.racks, cdus: this.cdus, jobs: this._jobs(), pending: this.pending, site: this.site, loop: this.loop, settings: this.settings() };
   }
 }

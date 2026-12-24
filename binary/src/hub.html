@@ -534,7 +534,7 @@ function installTab() {
   const R = rel();
   if (!R) { return loading; }
   const src = '<p class="lead">From <b>' + esc(R.source?.label || '') + '</b>' + (R.suite ? ', suite ' + esc(R.suite) : '') + (R.built ? ', built ' + esc(new Date(R.built).toLocaleDateString()) : '') +
-    '. <button type="button" class="small" data-relrefresh>Check again</button> <a href="#/system/settings">Change the source</a></p>';
+    (R.error ? '' : R.signed ? ', signed by Fuuz' : ' (not signed by Fuuz: install from it only if you trust it)') + '. <button type="button" class="small" data-relrefresh>Check again</button> <a href="#/system/settings">Change the source</a></p>';
   if (R.error) { return src + '<div class="note e">' + esc(R.error) + '</div><p class="sub2">Simulators already installed still run. Or install from a folder that holds a <code>sims.json</code> and its archives (Settings › Simulator release).</p>'; }
   const list = R.sims, upd = list.filter(e => e.update), missing = list.filter(e => !e.installed);
   return src + '<div class="tiles"><div class="tile"><div class="n">' + (list.length - missing.length) + ' / ' + list.length + '</div><div class="l">Installed</div></div><div class="tile"><div class="n">' + upd.length + '</div><div class="l">Updates available</div></div></div>' +
@@ -546,7 +546,7 @@ function installTab() {
         '<td>' + (e.fuuz?.package ? esc(e.fuuz.package) + ' <span class="sub2">' + esc(e.fuuz.packageVersion || '') + '</span>' : '<span class="sub2">none</span>') + '</td><td class="sub2">' + esc(fmtMB(e.size)) + '</td>' +
         '<td><div class="acts">' + relActions(e) + '</div></td></tr>';
     }).join('') + '</tbody></table>' + (upd.length > 1 ? '<div class="acts" style="margin-top:10px"><button type="button" class="primary" data-updateall>Update all (' + upd.length + ')</button></div>' : '') +
-    '<p class="sub2">Each archive is checked against the size and sha256 in the release\'s <code>sims.json</code> before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
+    '<p class="sub2">Fuuz signs its release\'s list of simulators (<code>sims.json</code>); each archive is checked against the size and sha256 in the list before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
 }
 
 /* ── ports below 1024 (S7comm 102): the fix when this computer refuses them, and moving one ── */
@@ -832,7 +832,8 @@ const RENDER = {
       '<dt>Ports</dt><dd>home page ' + esc(a.ports?.console) + ' · control API ' + esc(a.ports?.api) + ' · OPC UA ' + esc(a.ports?.opcua) + '</dd>' +
       '<dt>MCP</dt><dd>' + (D.mcp ? esc(D.mcp.protocolVersions.join(', ')) + ' · ' + esc(D.mcp.extensions.join(', ')) : '') + '</dd>' +
       '<dt>Shortcuts</dt><dd><code>fuuz-sim install-shortcuts</code> · <code>fuuz-sim uninstall-shortcuts</code></dd>' +
-      '<dt>Open a page</dt><dd><code>fuuz-sim open --page fuuz/packages</code> (any route after <code>#/</code>)</dd></dl>');
+      '<dt>Open a page</dt><dd><code>fuuz-sim open --page fuuz/packages</code> (any route after <code>#/</code>)</dd>' +
+      '<dt>Licences</dt><dd><a href="/license.txt" target="_blank" rel="noopener">Apache License 2.0</a> · <a href="/third-party-notices.txt" target="_blank" rel="noopener">Third-party notices</a>: the open-source software in this program</dd></dl>');
   }
 };
 
@@ -919,6 +920,12 @@ function stepView(id) {
   const fs = s ? D.fstat[s.id] : null, streaming = !!fs?.streaming;
   const hint = !s ? 'Start a simulator (step 4).' : !isUp(s) ? 'The simulator is not running: step 4.' : !fs ? '' : !fs.answered ? 'The simulator did not answer (' + esc(fs.error) + '): it may be starting.'
     : fs.gateway?.up === false ? 'The gateway is not reachable from here: steps 2 and 3.' : 'The gateway runs but is not polling this simulator. Check that the package is installed (step 5), restart the gateway (step 7), and see <a href="#/help/troubleshooting">Troubleshooting</a>.';
+  /* a simulator that publishes to a broker cannot see who reads it: the user confirms */
+  if (fs?.answered && fs.publisher && !streaming) {
+    return { ok: done.verify ? true : null, body: '<p class="lead">' + esc(s.title) + ' publishes to the MQTT broker, and the gateway reads it there, so this wizard cannot see the gateway. Open the dashboard in Fuuz: its values should change every few seconds.</p>' +
+      (s.fuuz?.dashboardUrl ? '<p><a class="btn" href="' + esc(s.fuuz.dashboardUrl) + '" target="_blank" rel="noopener">Open the ' + esc(s.short || s.title) + ' dashboard</a></p>' : '') +
+      '<div class="checks">' + check(isUp(s), 'The simulator is publishing', hint) + check(fs.gateway?.up !== false, 'The gateway is reachable', 'Steps 2 and 3.') + '</div>' + manual('verify', 'I see live data in Fuuz') + cloudAlt(s) };
+  }
   const open = streaming ? verifyOpen() : [];
   if (open.length) {
     return { ok: null, body: '<p class="lead">Something is reading ' + esc(s.title) + ' (' + fs.clients + ' connection' + (fs.clients === 1 ? '' : 's') + '), but these steps are not done yet, so its data may not be in your Fuuz tenant:</p><ul>' +

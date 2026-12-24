@@ -133,7 +133,10 @@ export class Feed extends EventEmitter {
     for (const id of [...this.conds.keys()]) { if (!want.has(id)) { this.conds.delete(id); } }
   }
 
-  /* Everything an agent needs after (re)connecting: every value, then every condition. */
+  /*
+   * Everything an agent needs after (re)connecting: every value, then every condition. Stamped now: the agent has
+   * just reported these items UNAVAILABLE, and an observation must not be older than the one before it.
+   */
   snapshot(): Obs[] {
     const out: Obs[] = [];
     const now = Date.now();
@@ -141,11 +144,11 @@ export class Feed extends EventEmitter {
       if (di.category === 'CONDITION') { continue; }
       const g = this.sim.get(di.tagId);
       if (!g) { continue; }
-      out.push({ kind: 'value', id: di.id, value: mtValue(g.tag, g.value, g.quality, di), ts: g.ts || now });
+      out.push({ kind: 'value', id: di.id, value: mtValue(g.tag, g.value, g.quality, di), ts: now });
     }
     for (const [id, codes] of this.conds) {
       if (!codes.size) { out.push({ kind: 'condition', id, level: 'NORMAL', nativeCode: '', nativeSeverity: '', qualifier: '', text: '', ts: now }); }
-      else { for (const line of codes.values()) { out.push({ ...line }); } }
+      else { for (const line of codes.values()) { out.push({ ...line, ts: now }); } }
     }
     return out;
   }

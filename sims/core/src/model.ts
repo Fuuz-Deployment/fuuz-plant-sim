@@ -38,6 +38,8 @@ export interface DeviceModel {
   cfg?: ModelConfig;
 }
 
+/* the most states one tick steps through (a dwell time of 0 would never end) */
+const MAX_STEPS = 1000;
 const num = (v: unknown, d = 0): number => (Number.isFinite(+(v as number)) && v !== '' && v !== null && v !== undefined ? +(v as number) : d);
 
 export class StateModel implements DeviceModel {
@@ -51,7 +53,7 @@ export class StateModel implements DeviceModel {
   constructor(cfg: ModelConfig | null | undefined, rng: Rng) {
     this.cfg = cfg && cfg.states && Object.keys(cfg.states).length ? cfg : { initial: 'Running', states: { Running: {} } };
     this.rng = rng;
-    this.state = this.cfg.initial && this.cfg.states[this.cfg.initial] ? this.cfg.initial : Object.keys(this.cfg.states)[0]!;
+    this.state = this.cfg.initial && Object.hasOwn(this.cfg.states, this.cfg.initial) ? this.cfg.initial : Object.keys(this.cfg.states)[0]!;
     this.since = 0;            /* sim seconds in the current state */
     this.dwell = this._dwell(this.state);
     this.auto = true;          /* false while a state is held by hand */
@@ -65,18 +67,27 @@ export class StateModel implements DeviceModel {
     return typeof d === 'object' ? this.rng.uniform(num(d.min, 60), num(d.max, 600)) : num(d, 60);
   }
 
-  /* Returns the new state when it changed, else null. */
+  /* Returns the new state when it changed, else null. With time acceleration one tick can span several states: the time
+     past a dwell counts in the next state, so each keeps its share of simulated time. */
   tick(dtS: number): string | null {
+    const from = this.state;
     this.since += dtS;
-    const def: StateDef = this.cfg.states[this.state] || {};
-    if (!this.auto || def.auto === false || !def.next || this.since < this.dwell) { return null; }
-    const opts = Object.entries(def.next).filter(([s, w]) => this.cfg.states[s] && num(w) > 0).map(([s, w]) => ({ s, weight: num(w) }));
-    if (!opts.length) { return null; }
-    return this._enter(this.rng.weighted(opts).s);
+    let n = 0;
+    for (; n < MAX_STEPS; n++) {
+      const def: StateDef = this.cfg.states[this.state] || {};
+      if (!this.auto || def.auto === false || !def.next || this.since < this.dwell) { break; }
+      const opts = Object.entries(def.next).filter(([s, w]) => Object.hasOwn(this.cfg.states, s) && num(w) > 0).map(([s, w]) => ({ s, weight: num(w) }));
+      if (!opts.length) { break; }
+      const left = this.since - this.dwell;
+      this._enter(this.rng.weighted(opts).s);
+      this.since = left;
+    }
+    if (n === MAX_STEPS) { this.since = 0; }
+    return this.state === from ? null : this.state;
   }
 
   set(state: string, hold = true): string | null {
-    if (!this.cfg.states[state]) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
+    if (!Object.hasOwn(this.cfg.states, state)) { throw Object.assign(new Error('unknown state ' + state), { status: 400 }); }
     this.auto = !hold;
     return this._enter(state);
   }

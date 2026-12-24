@@ -145,13 +145,19 @@ export class Store {
 
   /*
    * Draw the next number from an interval (NRIV), committed at once. Returns the number padded to
-   * the interval's width, or null when the interval is exhausted.
+   * the interval's width, or null when the interval is exhausted. A year without an interval of its own gets
+   * one like the latest earlier year's, as the copy at the end of a fiscal year makes it.
    */
   nextNumber(object: string, nrrangenr = '01', subobject = '', year = '0000'): string | null {
     const k = [object, subobject, nrrangenr, year].join('|');
     const m = this.rows('NRIV');
-    const iv = m.get(k) as TableRow<'NRIV'> | undefined;
-    if (!iv) { return null; }
+    let iv = m.get(k) as TableRow<'NRIV'> | undefined;
+    if (!iv) {
+      const last = ([...m.values()] as TableRow<'NRIV'>[]).filter(r => r.OBJECT === object && r.SUBOBJECT === subobject && r.NRRANGENR === nrrangenr && r.TOYEAR !== '0000' && r.TOYEAR < year)
+        .reduce<TableRow<'NRIV'> | null>((a, r) => (a && a.TOYEAR > r.TOYEAR ? a : r), null);
+      if (!last) { return null; }
+      iv = { ...last, TOYEAR: year, NRLEVEL: '' };
+    }
     const width = iv.FROMNUMBER.length;
     const cur = BigInt(iv.NRLEVEL === '' || /^0+$/.test(iv.NRLEVEL) ? BigInt(iv.FROMNUMBER) - 1n : BigInt(iv.NRLEVEL));
     const next = cur + 1n;

@@ -19,7 +19,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import type { ClientHandle, Link, Simulator } from '@fuuz-sims/sdk';
+import type { ClientHandle, Simulator } from '@fuuz-sims/sdk';
 import { AddressSpace, ModbusError, settingsOf } from '../map.ts';
 import type { Table, Unit } from '../map.ts';
 import { decodeCoil, decodeEnv } from '../schemas.ts';
@@ -175,10 +175,12 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
         return pdu.subarray(0, 5);
       }
       case 23: {
-        /* Read/Write Multiple Registers: the write happens first */
+        /* Read/Write Multiple Registers: the write happens first, but only once both ranges are known to be good */
         if (pdu.length < 10) { throw new ModbusError(3, 'bad length'); }
         const rs = pdu.readUInt16BE(1), rq = pdu.readUInt16BE(3), ws = pdu.readUInt16BE(5), wq = pdu.readUInt16BE(7), n = pdu.readUInt8(9);
         if (rq < 1 || rq > 125 || wq < 1 || wq > 121 || n !== wq * 2 || pdu.length !== 10 + n) { throw new ModbusError(3, 'bad quantity / byte count'); }
+        if (rs + rq > 65536 || ws + wq > 65536) { throw new ModbusError(2, 'beyond 65535'); }
+        space.readWords(unitId, 'holdingRegister', rs, rq);
         space.writeWords(unitId, ws, Array.from({ length: wq }, (_, i) => pdu.readUInt16BE(10 + i * 2)));
         const words = space.readWords(unitId, 'holdingRegister', rs, rq);
         const out = Buffer.alloc(2 + rq * 2);
@@ -274,7 +276,7 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
   const listen = () => new Promise<void>((res, rej) => {
     const srv = net.createServer(onConnection);
     server = srv;
-    srv.once('error', rej);
+    srv.once('error', e => { server = null; rej(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
@@ -283,10 +285,22 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
     const s = server; server = null;
     s.close(() => res());
   });
-  const onLink = async (l: Link): Promise<void> => {
+  const applyLink = async () => {
+    const l = sim.link();
     if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: Modbus port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of conns.keys()) { s.destroy(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = () => {
+    clearTimeout(retry);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      sim.log.add({ dir: 'error', summary: `cannot listen on ${port}: ${(e as Error).message}; trying again` });
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
 
@@ -296,6 +310,6 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
     get port() { return port; },
     get space() { return space; },
     rejects,
-    close: async () => { sim.off('link', onLink); sim.off('structure', rebuild); sim.off('settings', rebuild); rejects.stop(); await close(); }
+    close: async () => { sim.off('link', onLink); sim.off('structure', rebuild); sim.off('settings', rebuild); rejects.stop(); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
   };
 }

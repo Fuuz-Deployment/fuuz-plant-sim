@@ -18,7 +18,7 @@
   "package": {
     "id": "simsHistorian",
     "name": "Plant Sim Historian",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "tags": [
       "historian",
       "influxdb",
@@ -27,6 +27,6 @@
       "simulator"
     ],
     "description": "An on-premise plant historian (InfluxDB 3 Core) from Fuuz through an HTTP Client device on the gateway: tag catalog, raw and aggregated history, latest values, alarm / downtime events, read-only SQL, and writing values over the line protocol.\nCompanion to the Factory Simulation Suite's historian simulator (factory-sim-historian); the same flows work against any InfluxDB 3 by changing the device's address (and adding Authorization: Bearer <token> for one with a logon).",
-    "versionNotes": "0.2.0: the historian is InfluxDB 3 Core (it was QuestDB): the six flows call the InfluxDB 3 HTTP API (/api/v3/query_sql, /api/v3/write_lp) and answer in the same shapes as before; the device has no logon (no Authorization header) and reaches the historian on the host, http://host.docker.internal:9124. 0.1.0: device simsHistorian (HTTP Client), 6 System flows (simsHistorianTags, History, Latest, Events, Query, Write)."
+    "versionNotes": "0.2.1: simsHistorianWrite: a line break in a text value is written as a space, and a null timestamp means now. 0.2.0: the historian is InfluxDB 3 Core (it was QuestDB): the six flows call the InfluxDB 3 HTTP API (/api/v3/query_sql, /api/v3/write_lp) and answer in the same shapes as before; the device has no logon (no Authorization header) and reaches the historian on the host, http://host.docker.internal:9124. 0.1.0: device simsHistorian (HTTP Client), 6 System flows (simsHistorianTags, History, Latest, Events, Query, Write)."
   }
 }

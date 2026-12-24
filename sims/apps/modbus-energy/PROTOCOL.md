@@ -89,11 +89,12 @@ is read-only; a write gets 02. FC43 answers vendor, product code, revision, prod
 | 53 / 54 / 55 | data in 1-3: output power, motor current, DC voltage |
 | 100 × group + index − 1 | parameters (16-bit; 04.01, 05.01, 05.02 and 46.01 unsigned): 01.01 speed, 01.06 frequency, 01.07 current, 01.10 torque, 01.11 DC voltage, 01.13 output voltage, 01.14 power, 01.18-01.20 GWh / MWh / kWh, 01.31 ambient, 04.01 fault code, 05.01 / 05.02 on / run days, 05.10 board temperature, 05.11 inverter temperature %, 46.01 speed scaling |
 
-The control word runs the drive when bits 0-3 and 10 are set and no fault is active (`0x047F`); `0x047E` ramps
+The control word runs the drive when bits 0-3 are set and no fault is active (`0x047F`); `0x047E` ramps
 it to a stop (linear, 4 s for 0 → 1800 rpm). Bit 4 = 0 ramps the output to zero, bit 5 = 0 holds it, bit 6 = 0
-zeroes the ramp input. A fault code written to 04.01 trips the drive; a rising edge on bit 7 clears it. Status
+zeroes the ramp input. With bit 10 (REMOTE_CMD) = 0 the drive takes only bits 0-2 and keeps the last control word
+and reference. A fault code written to 04.01 trips the drive; a rising edge on bit 7 clears it. Status
 word bits set by the model: 0 ready on, 1 ready run, 2 ready ref, 3 tripped, 4 / 5 follow control bits 1 / 2,
-7 alarm (inverter temperature ≥ 94 %), 8 at setpoint, 9 remote (control bit 10), 10 above 1700 rpm, 12 always 1.
+7 alarm (inverter temperature ≥ 94 %), 8 at setpoint, 9 remote (control bit 10), 10 above 1700 rpm in either direction, 12 always 1.
 
 ## 5. Unit ids and edge behavior
 
@@ -113,6 +114,7 @@ replies; protocol error answers 04; bad quality gives the N/A values above.
 
 ## 6. Not implemented
 
+- Energy totals are not kept over a restart of the simulator: they start again from the preset's meter readings.
 - Modbus RTU / ASCII, and the serial side of the gateway (the bus is timed, not wired).
 - Setup and command registers: identity and configuration registers are constants; demand peak and energy
   counters cannot be reset over Modbus.

@@ -73,6 +73,9 @@ and the alarm clears after the repair time. `settings.plant.breakdowns` / `mtbfS
 | Cleanroom excursion | RH and particles above limits for 30 min: both layup cells Held |
 | Network flap | OPC UA sessions drop and reconnect for 2 minutes |
 
+Work orders, serials, NCRs and counters are not saved: they start again when the simulator restarts. Only the
+configuration is kept.
+
 ## Fuuz subscriptions
 
 The curated points for the Fuuz device gateway (`opcuaClient` driver). Each subscription is one OPC UA

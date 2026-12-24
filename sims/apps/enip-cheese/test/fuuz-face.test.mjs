@@ -74,7 +74,7 @@ test('every Fuuz point reads with its tag, type and scope and matches the core',
 test('values move: the batch id and phase text are plausible, heartbeat counts', async () => {
   const b = new Tag('Vat1.BatchID');
   await plc.readTag(b);
-  assert.match(logixString(b.value), /^CH-\d{6}-V1-\d{2}$/);
+  assert.match(logixString(b.value), /^CH-\d{6}-V1-\d{4}$/);
   const hb = new Tag('Plant.Heartbeat');
   await plc.readTag(hb);
   const a = hb.value;

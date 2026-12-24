@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { start, CONN } from './lib.mjs';
+import { fromRfc, matches } from '../src/ecc/abap.ts';
 
 let t;
 before(async () => { t = await start(); });
@@ -88,6 +89,33 @@ test('RFC_READ_TABLE: fields, offsets, delimiter, WHERE, paging and exceptions',
   await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'ZZTAB' }), e => e.rfc.key === 'TABLE_NOT_AVAILABLE');
   await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', FIELDS: [{ FIELDNAME: 'NOPE' }] }), e => e.rfc.key === 'FIELD_NOT_VALID');
   await assert.rejects(t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MARA', OPTIONS: [{ TEXT: 'MATNR = ' }] }), e => e.rfc.key === 'OPTION_NOT_VALID');
+});
+
+test('a negative ROWSKIPS skips nothing; dates and times that do not exist are conversion errors', async () => {
+  const q = { QUERY_TABLE: 'MARA', FIELDS: [{ FIELDNAME: 'MATNR' }] };
+  assert.deepEqual((await t.call('RFC_READ_TABLE', { ...q, ROWSKIPS: -1 })).DATA, (await t.call('RFC_READ_TABLE', q)).DATA);
+  for (const d of ['20261332', '20260231']) {
+    await assert.rejects(t.call('BAPI_PRODORD_CREATE', { ORDERDATA: { MATERIAL: '100001', PLANT: '1000', ORDER_TYPE: 'PP01', QUANTITY: 1, BASIC_START_DATE: d } }), e => e.rfc.key === 'RFC_CONVERSION_FAILURE');
+  }
+  const time = { name: 'T', type: 'T', len: 6, dec: 0, text: '' };
+  assert.equal(fromRfc(time, '240000', 'T'), '240000');
+  assert.throws(() => fromRfc(time, '256199', 'T'), /not HHMMSS/);
+});
+
+test('patterns (LIKE, CP, NP): wildcards mean what they do in SAP, and no pattern blocks the server', async () => {
+  const cp = (OPTION, MATNR_LOW) => t.call('BAPI_MATERIAL_GETLIST', { MATNRSELECTION: [{ SIGN: 'I', OPTION, MATNR_LOW }] }).then(r => r.MATNRLIST.map(m => m.MATERIAL.replace(/^0+/, '')));
+  assert.deepEqual(await cp('CP', '*10000+'), ['100001', '100002']);
+  const not = await cp('NP', '*10000+');
+  assert.ok(not.length > 5 && !not.includes('100001') && not.includes('200001'));
+  assert.equal(matches('a.c', 'a_c', '%', '_'), true);
+  assert.equal(matches('abc', 'a.c', '%', '_'), false);
+  assert.equal(matches('', '%', '%', '_'), true);
+  assert.equal(matches('ab', 'ab_', '%', '_'), false);
+  const t0 = Date.now();
+  const r = await t.call('RFC_READ_TABLE', { QUERY_TABLE: 'MAKT', FIELDS: [{ FIELDNAME: 'MAKTX' }], OPTIONS: [{ TEXT: `MAKTX LIKE '${'%a'.repeat(28)}%b'` }] });
+  assert.equal(r.DATA.length, 0);
+  assert.equal(matches('a'.repeat(40), '*a'.repeat(30) + 'b', '*', '+'), false);
+  assert.ok(Date.now() - t0 < 2000);
 });
 
 test('CSAP_MAT_BOM_READ and CS_BOM_EXPL_MAT_V2 (multi-level)', async () => {

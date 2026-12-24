@@ -23,7 +23,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Weigh Scale",
-    "packageVersion": "1.0.0",
+    "packageVersion": "1.0.1",
     "dashboardRoute": "/simsScale/plantSimWeighScaleDashboard"
   }
 }

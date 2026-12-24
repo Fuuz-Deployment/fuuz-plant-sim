@@ -35,6 +35,8 @@ const SENSOR_MIX = [
   { fault: 'COUNTER_RESET', w: 5, min: [0, 0], counterOnly: true }
 ];
 
+const MAX_HOLD_SEC = 365 * 86400;   /* an injected sensor fault */
+
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
 export class Engine {
@@ -149,6 +151,9 @@ export class Engine {
     while (this.now + this.stepMs <= targetMs && k < maxSteps) { this.step(); k++; }
     return k;
   }
+
+  /* move the clock forward without simulating the time between (the host was suspended); never back */
+  skipTo(ms) { this.now = Math.max(this.now, Math.ceil(ms / this.stepMs) * this.stepMs); }
 
   step() {
     const tPrev = this.now;
@@ -289,7 +294,9 @@ export class Engine {
       if (f !== 'NONE' && !SENSOR_FAULTS.includes(f)) { throw bad('fault must be one of ' + SENSOR_FAULTS.join(', ') + ', NONE'); }
       const p = x?.params && typeof x.params === 'object' ? x.params : {};
       if (f !== 'NONE' && EFFECTS[f].params) { EFFECTS[f].params(p, { span: 1 }); }   /* throws 400 on a bad parameter, before anything changes */
-      return { f, holdMs: Math.max(0, Number(x?.holdSec ?? holdSec) || 0) * 1000, params: p };
+      const sec = Number(x?.holdSec ?? holdSec);
+      if (!(sec >= 0 && sec <= MAX_HOLD_SEC)) { throw bad('holdSec must be a number from 0 to ' + MAX_HOLD_SEC + ' (a year)'); }
+      return { f, holdMs: sec * 1000, params: p };
     });
     if (want.length > 1 && want.some(x => x.f === 'NONE')) { throw bad('NONE cannot be combined with other effects'); }
     let targets;
@@ -390,8 +397,11 @@ export class Engine {
     if (!m) { throw Object.assign(new Error('unknown machine ' + machine), { status: 404 }); }
     const fm = m.failureById.get(failureMode);
     if (!fm) { throw Object.assign(new Error('unknown failure mode ' + failureMode + ' on ' + machine), { status: 404 }); }
-    const sp = Math.max(0, Math.min(1, Number(startP) || 0));
-    return fm.inject(this.now, { startP: sp, pfHours: pfHours === null || pfHours === undefined ? null : Number(pfHours), hold: !!hold, injectedBy });
+    const bad = msg => Object.assign(new Error(msg), { status: 400 });
+    if (!Number.isFinite(Number(startP))) { throw bad('startP must be a number from 0 to 1'); }
+    const pf = pfHours === null || pfHours === undefined ? null : Number(pfHours);
+    if (pf !== null && !(pf > 0 && Number.isFinite(pf))) { throw bad('pfHours must be a number of hours above 0'); }
+    return fm.inject(this.now, { startP: Math.max(0, Math.min(1, Number(startP))), pfHours: pf, hold: !!hold, injectedBy });
   }
 
   clearFailures({ machine, failureMode }) {

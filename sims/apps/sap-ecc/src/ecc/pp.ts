@@ -9,7 +9,7 @@ import { msg, fail, matnr as toMatnr, aufnr as toAufnr, alphaOut, extQty, today,
 import type { Msg } from './abap.ts';
 import { orderStatus, setStatus, orderObjnr, opObjnr, statusLine } from './status.ts';
 import type { StatusCode } from './status.ts';
-import { material, plantData, description, postGoodsMovement } from './mm.ts';
+import { material, plantData, description, postGoodsMovement, lockOrder, reversalItem, reversedItems } from './mm.ts';
 import type { GmItem, Loose, PostCtx } from './mm.ts';
 import type { RowInput, StructRow, TableRow } from './ddic.ts';
 import type { Luw } from './store.ts';
@@ -64,8 +64,8 @@ export function loadOrder(luw: Luw, a: unknown): Order | null {
 }
 
 const orderLock = (ctx: PostCtx, aufnr: string): void => {
-  const holder = ctx.sys.lock(ctx.conn, 'ESORDER', aufnr);
-  if (holder) { throw new BapiError(msg('E', 'CO', '469', 'Order &1 is already being processed by &2', alphaOut(aufnr), holder), { locked: true }); }
+  const busy = lockOrder(ctx.sys, ctx.conn, aufnr);
+  if (busy) { throw new BapiError(busy, { locked: true }); }
 };
 const notIn = (o: Order, codes: readonly StatusCode[]): void => { for (const c of codes) { if (o.status.includes(c)) { fail('BS', '013', 'System status &1 is active (ORD &2)', c, alphaOut(o.aufnr)); } } };
 
@@ -402,15 +402,16 @@ export function cancelConfirmation(ctx: PostCtx, rueck: string, rmzhl: string, {
   const afvv = luw.get('AFVV', afvc)!;
   const day = today(now);
   const pd = postDate && postDate !== '00000000' ? postDate : day;
-  /* reverse the goods movements of the confirmation */
+  /* reverse the goods movements of the confirmation, except what BAPI_GOODSMVT_CANCEL already took back */
   let mblnr = '', mjahr = '';
   if (conf.WABLNR) {
-    const lines = luw.select('MSEG', r => r.MBLNR === conf.WABLNR && r.MJAHR === conf.MJAHR);
-    const rev: Readonly<Record<string, string>> = { 101: '102', 261: '262', 102: '101', 262: '261' };
-    const items = lines.map(l => ({ MATERIAL: l.MATNR, PLANT: l.WERKS, STGE_LOC: l.LGORT, MOVE_TYPE: rev[l.BWART] || l.BWART, ENTRY_QNT: l.MENGE, ENTRY_UOM: l.MEINS, ORDERID: l.AUFNR, RESERV_NO: l.RSNUM, RES_ITEM: l.RSPOS, MVT_IND: l.KZBEW, REF_DOC: l.MBLNR, REF_DOC_YR: l.MJAHR, REF_DOC_IT: l.ZEILE }));
-    const r = postGoodsMovement(ctx, { PSTNG_DATE: pd, HEADER_TXT: `Cancel conf ${alphaOut(rueck)}/${+rmzhl}` }, '06', items, { anyCode: true });
-    if (r.errors.length) { throw new BapiError(r.errors[0]!.m); }
-    mblnr = r.mblnr ?? ''; mjahr = r.mjahr ?? '';
+    const done = reversedItems(luw, conf.WABLNR, conf.MJAHR);
+    const items = luw.select('MSEG', r => r.MBLNR === conf.WABLNR && r.MJAHR === conf.MJAHR && !done.has(r.ZEILE)).map(reversalItem).filter((i): i is GmItem => !!i);
+    if (items.length) {
+      const r = postGoodsMovement(ctx, { PSTNG_DATE: pd, HEADER_TXT: `Cancel conf ${alphaOut(rueck)}/${+rmzhl}` }, '06', items, { anyCode: true });
+      if (r.errors.length) { throw new BapiError(r.errors[0]!.m); }
+      mblnr = r.mblnr ?? ''; mjahr = r.mjahr ?? '';
+    }
   }
   const newCnt = pad(+afvc.RMZHL + 1, 8);
   luw.insert('AFRU', { ...conf, RMZHL: newCnt, ERSDA: day, ERZET: nowTime(now), ERNAM: ctx.conn.user, BUDAT: pd, STOKZ: 'X', STZHL: rmzhl, LTXA1: text || conf.LTXA1, WABLNR: mblnr, MJAHR: mjahr });

@@ -152,7 +152,7 @@ const node = (resolvedName, props, name, parent, nodes = [], isCanvas = true) =>
      - the seed form (simsDeviceDashboard {seedOnly}: the starting values of devices that publish on change);
      - AMR: the native mission request form (Options inputs and a Flow Button) and its inline flow.
    The fields sit in a hidden container; the page (same-origin iframe) watches them by their data-data-path. */
-export const BRIDGE = { feed: 'simsFeed', health: 'simsHealth', seed: 'simsSeed', amrReply: 'simsAmrReply', site: 'simsSite' };
+export const BRIDGE = { feed: 'simsFeed', health: 'simsHealth', seed: 'simsSeed', amrReply: 'simsAmrReply', site: 'simsSite', history: 'simsHistory', mission: 'simsMission' };
 /* the Container's own Hide: display none, with its forms still mounted (they load, and the page reads their text) */
 const HIDDEN = { hidden: true, padding: 0, margin: 0 };
 const NO_SEED = new Set(['mqtt', 'mtc', 'amr']);   /* these stream everything; nothing to read once */
@@ -182,12 +182,12 @@ function amrRequest(d, F, put) {
   const shown = (expr, f) => ({ visible: dyn(expr, [ctx('type')], `${P}${f}Visible`) });
   const fields = [
     opt(P + 'ReqType', 'type', 'Mission type', `${o}.opts.types.{ "id": id, "label": name & (template ? " (WMS template)" : "") }`, [ctx('opts')]),
-    opt(P + 'ReqFrom', 'from', 'Source station', `${o}.opts.stations[pickDrop].{ "id": id, "label": id & " · " & name & (out ? " (out of service)" : "") }`, [ctx('opts')],
+    opt(P + 'ReqFrom', 'from', 'Source station', `${o}.opts.stations[pickDrop].{ "id": id, "label": id & " · " & name }`, [ctx('opts')],
       shown(`${o}.type = "transport"`, 'from')),
     opt(P + 'ReqTo', 'to', 'Destination / charger / parking', `( $t := ${o}.type; $s := ${o}.opts.stations;
-      ($t = "charge" ? $s[kind = "charger"] : $t = "park" ? $s[kind = "park"] : $s[pickDrop]).{ "id": id, "label": id & " · " & name & (out ? " (out of service)" : "") } )`,
+      ($t = "charge" ? $s[kind = "charger"] : $t = "park" ? $s[kind = "park"] : $s[pickDrop]).{ "id": id, "label": id & " · " & name } )`,
       [ctx('opts'), ctx('type')], shown(`${o}.type in ["transport", "charge", "park"]`, 'to')),
-    opt(P + 'ReqRobot', 'robot', 'Robot', `$append([{ "id": "any", "label": "Any available robot" }], ${o}.opts.robots.{ "id": serial, "label": serial & " · " & model & " · " & state & " · " & $string(battery) & " %" & (available ? "" : " (busy)") })`, [ctx('opts')]),
+    opt(P + 'ReqRobot', 'robot', 'Robot', `$append([{ "id": "any", "label": "Any available robot" }], ${o}.opts.robots.{ "id": serial, "label": serial & " · " & model })`, [ctx('opts')]),
     opt(P + 'ReqPriority', 'priority', 'Priority (blank: default)', `${o}.opts.priorities.{ "id": $string(value), "label": label }`, [ctx('opts')]),
     opt(P + 'ReqLoad', 'load', 'Load / part', `${o}.opts.loads.{ "id": $, "label": $ }`, [ctx('opts')], shown(`$not(${o}.type in ["charge", "park"])`, 'load'))
   ];
@@ -201,8 +201,7 @@ function amrRequest(d, F, put) {
     style: { minWidth: 0, maxWidth: '100%' } }), P + 'ReqCard', null, [row, reply, hidden]));
   const OPTIONS = `( $o := $executeFlow("simsAmrMissionRequest", { "action": "options" }).data;
     { "opts": $o.ok ? $o.options : null, "type": "transport", "robot": "any",
-      "reply": $o.ok ? ($string($count($o.options.stations)) & " stations · " & $string($count($o.options.robots[available])) & " of " & $string($count($o.options.robots)) & " robots available")
-                     : "Fleet manager lists unavailable: " & $string($o.reason) } )`;
+      "reply": $string($count($o.options.stations)) & " stations · " & $string($count($o.options.robots)) & " robots" } )`;
   const form = put(F, node('Form', formProps(OPTIONS, true), F, null, [card]));
   /* the request flow: the button's payload (the form's current values) -> simsAmrMissionRequest -> the reply fields */
   const send = inlineFlow(`inline_${P}SendMission`, 'Send mission request', 'Sends the form to the fleet manager through the System flow simsAmrMissionRequest and shows its answer.', [
@@ -212,10 +211,54 @@ function amrRequest(d, F, put) {
     { id: 'call', name: 'Execute Flow: simsAmrMissionRequest', type: 'executeFlow', logging: LOG,
       data: { flowId: 'simsAmrMissionRequest', payloadTransform: '$merge([$sift($state.context, function($v, $k) { $k != "t0" }), { "action": "request" }])', nextNodes: ['json'] } },
     setField('json', F, BRIDGE.amrReply, '$string({ "accepted": $.data.accepted = true, "missionId": $.data.missionId, "mission": $.data.mission, "reason": $.data.reason, "type": $state.context.type, "requestId": $state.context.requestId, "ms": $millis() - $state.context.t0, "at": $millis() })', ['text']),
-    setField('text', F, 'reply', '$.data.accepted = true ? "Accepted: " & $.data.missionId & " (" & $string($millis() - $state.context.t0) & " ms round trip) · follow it under Your missions" : "Rejected: " & $string($.data.reason)', ['resp']),
+    setField('text', F, 'reply', '$.data.accepted = true ? $.data.missionId & " created, " & $.data.note & "." : "Rejected: " & $string($.data.reason)', ['resp']),
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '$', nextNodes: [] } }
   ]);
   return { form, flows: [send] };
+}
+
+/* AMR: the Missions tab. The page (amr-history.js) reads two hidden fields: all missions, on load and once a minute, and each
+   mission as it changes (a Data Changes node), so the timeline moves with the robots. */
+function missionsTab(P) {
+  const design = {}, put = (name, n) => { design[name] = n; return name; };
+  const page = P + 'MissionsPage', data = P + 'MissionsData', act = P + 'MissionsActions', HF = 'simsAmrMissionHistory';
+  const inBox = (name, child) => put(name, node('Container', box({}), name, null, [child]));
+  const button = (id, label, payload, color) => put(P + id, node('FlowButton', { margin: 8, buttonColor: color, text: label, width: 'auto', height: '40px', disabled: false, hidden: false, useIconButton: false,
+    dataFlowId: `inline_${P}Missions`, payload: dyn(JSON.stringify(payload), [], `${P}${id}Payload`) }, P + id, null, [], false));
+  const buttons = put(P + 'MissionsRow', node('Container', box({ flexDirection: 'row', flexWrap: true, alignItems: 'center', gap: 4, style: { paddingTop: 24 } }), P + 'MissionsRow', null, [
+    button('Add20', 'Add 20 sample missions', { action: 'samples', count: 20 }, 'primary'), button('Add200', 'Add 200', { action: 'samples', count: 200 }, 'default'),
+    button('CancelWaiting', 'Cancel waiting missions', { action: 'cancelWaiting' }, 'default'), put(P + 'MissionsReply', text(P + 'MissionsReply', act, 'reply'))]));
+  const forms = [
+    put(act, node('Form', formProps('{}', false), act, null, [buttons])),
+    put(page, node('Form', formProps(`$executeFlow("${HF}", { "page": true, "theme": $metadata.settings.ThemeMode })`, true), page, null,
+      [inBox(P + 'MissionsBox', put(P + 'MissionsHtml', text(P + 'MissionsHtml', page, 'data.markdown', '', 'markdown')))]))
+  ].map(f => inBox(f + 'Wrap', f));
+  const hidden = put(P + 'MissionsBridge', node('Container', box(HIDDEN), P + 'MissionsBridge', null, [put(data, node('Form', formProps(`{ "${BRIDGE.history}": $executeFlow("${HF}", {}).data.history }`, true), data, null,
+    [inBox(P + 'HistoryBox', put(P + 'HistoryText', text(P + 'HistoryText', data, BRIDGE.history))), inBox(P + 'MissionBox', put(P + 'MissionText', text(P + 'MissionText', data, BRIDGE.mission)))]))]));
+  put('ROOT', node('Screen', { padding: 0, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
+    flexGrow: true, shadow: false, borderRadius: 0, flowsDelay: 0, removeOuterMargin: true, background: 'default', style: { minWidth: 0, maxWidth: '100%', overflowX: 'hidden' }, pageLoadDataFlowIds: [`inline_${P}MissionsLoop`] },
+    'MissionsScreen', null, [...forms, hidden]));
+  (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
+  const load = next => ({ id: 'load', name: 'Load Missions', type: 'loadFormData', logging: LOG, data: { screenElementTransform: JSON.stringify(data), nextNodes: next } });
+  const inlineWebFlows = [
+    inlineFlow(`inline_${P}MissionsLoop`, 'Missions, live', 'Hands every changed mission to the page, and reloads all of them once a minute while the screen is open.', [
+      { id: 'changed', name: 'A Mission Changed', type: 'dataChanges', logging: LOG, data: { api: 'Application', type: 'SimsAmrMission', operations: ['Create', 'Update'], nextNodes: ['set'] } },
+      setField('set', data, BRIDGE.mission, '$string(value.after)'),
+      { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['wait'] } },
+      { id: 'wait', name: 'Wait 1 min', type: 'delay', logging: LOG, data: { delay: 60000, nextNodes: ['load'] } },
+      load(['wait'])
+    ]),
+    inlineFlow(`inline_${P}Missions`, 'Add or cancel missions', 'The buttons: run the System flow simsAmrMissionRequest, show its answer and reload the missions.', [
+      { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
+      { id: 'ctx', name: 'Keep the Action', type: 'setContext', logging: LOG, data: { transform: '$', nextNodes: ['busy'] } },
+      setField('busy', act, 'reply', '"Working…"', ['call']),
+      { id: 'call', name: 'Execute Flow: simsAmrMissionRequest', type: 'executeFlow', logging: LOG, data: { flowId: 'simsAmrMissionRequest', payloadTransform: '$state.context', nextNodes: ['say'] } },
+      setField('say', act, 'reply', '$.data.note', ['load']),
+      load(['resp']),
+      { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '$', nextNodes: [] } }
+    ])
+  ];
+  return { type: 'canvas', name: 'Missions', tabTitle: 'Missions', props: { inlineWebFlows, design } };
 }
 
 export function screen(d) {
@@ -286,10 +329,11 @@ export function screen(d) {
   put('ROOT', node('Screen', rootProps, 'DashboardScreen', null, ['stack', bridge]));
   /* parents follow the tree */
   (function link(id) { (design[id].nodes || []).forEach(c => { design[c].parent = id; link(c); }); })('ROOT');
-  /* Three tabs: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
+  /* Three tabs, and Missions on the AMR one: the HTML dashboard, the Native tab (native/generic.mjs; the ControlLogix one is native/logix.mjs), and the
      Event Console. The native Event Console scrolls itself into view on every message (scrollIntoView), which
      dragged the page to the bottom when it sat under the dashboard; on its own tab it can't move the dashboard. */
   const tabs = { components: [{ type: 'canvas', name: 'Dashboard', tabTitle: 'Dashboard', props: { inlineWebFlows: flows, design } },
+    ...(d.kind === 'amr' ? [missionsTab(d.package)] : []),
     d.device === 'simsLogixL83e' ? logixDesign(d.gateway).components[1] : nativeTab(d), { type: 'canvas', name: 'EventConsole', tabTitle: 'Event Console', props: { design: {
     ROOT: node('Screen', { ...rootProps, padding: 0, removeOuterMargin: false, pageLoadDataFlowIds: [] }, 'ConsoleScreen', null, ['consoleBox']),
     consoleBox: node('Container', box({ padding: 16, label: 'Live events · ' + consoleSource(d).name, collapsible: false,

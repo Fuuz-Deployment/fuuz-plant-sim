@@ -19,7 +19,7 @@
  *   PRESET        preset id used on first boot (no saved config yet)
  *   STATE_FILE    where the live config is saved     (default /data/config.json, else <app>/.data/config.json)
  *   UI_PORT       control API + UI port              (default 8080)
- *   UI_HOST       bind address                       (default 0.0.0.0)
+ *   UI_HOST       bind address                       (default 0.0.0.0, every address; the fuuz-sim app sets 127.0.0.1)
  *   DEVICE_NAME   device name on first boot
  *   SEED          random seed on first boot
  *   TIME_FACTOR   time acceleration on first boot
@@ -39,7 +39,7 @@ import { decodeEnv } from './schemas.ts';
 import type { EnvInput } from './schemas.ts';
 
 export { Simulator } from './engine.ts';
-export { createApi, fuuzSetup, apiSecurity, originAllowed, accessCheck, sameSecret } from './api.ts';
+export { createApi, fuuzSetup, apiSecurity, originAllowed, hostAllowed, accessCheck, sameSecret } from './api.ts';
 export { DATA_TYPES, coerce, coerceScalar, jsonValue, isNumericType } from './types.ts';
 export { GENERATOR_TYPES, makeGenerator } from './generators.ts';
 export { TAG_FAULTS, DEVICE_FAULTS } from './faults.ts';
@@ -97,7 +97,10 @@ export function presetStore(appDir: URL | string): PresetStore {
   };
 }
 
-export interface ConfigFile { file: string; load(): unknown; saveSoon(getCfg: () => unknown): void; saveNow(cfg: unknown): void }
+/* reject(reason): moves a config that cannot be used to <file>.rejected-<time>, so starting from the preset does not overwrite it */
+export interface ConfigFile { file: string; load(): unknown; reject(reason: string): void; saveSoon(getCfg: () => unknown): void; saveNow(cfg: unknown): void }
+
+const KEEP_REJECTED = 5;
 
 /* Debounced atomic save of the live config. */
 export function configFile(file: string): ConfigFile {
@@ -108,9 +111,20 @@ export function configFile(file: string): ConfigFile {
     fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
     fs.renameSync(tmp, file);
   };
+  const reject = (reason: string) => {
+    const kept = `${file}.rejected-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.renameSync(file, kept);
+    console.error(`[sim] saved config not used: ${reason}. Kept as ${kept}; starting from the preset`);
+    const dir = path.dirname(file), old = fs.readdirSync(dir).filter(f => f.startsWith(path.basename(file) + '.rejected-')).sort().slice(0, -KEEP_REJECTED);
+    for (const f of old) { fs.rmSync(path.join(dir, f), { force: true }); }
+  };
   return {
-    file,
-    load() { try { return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) as unknown : null; } catch (e) { console.error(`[sim] ${file} is not valid JSON (${(e as Error).message}); starting from the preset`); return null; } },
+    file, reject,
+    load() {
+      if (!fs.existsSync(file)) { return null; }
+      const text = fs.readFileSync(file, 'utf8');
+      try { return JSON.parse(text) as unknown; } catch (e) { reject('not valid JSON (' + (e as Error).message + ')'); return null; }
+    },
     saveSoon(getCfg) { clearTimeout(timer); timer = setTimeout(() => { try { save(getCfg()); } catch (e) { console.error('[sim] save failed: ' + (e as Error).message); } }, 300); },
     saveNow(cfg) { clearTimeout(timer); save(cfg); }
   };
@@ -142,30 +156,22 @@ export async function startSim(opts: StartSimOptions): Promise<SimContext> {
   const presets = presetStore(opts.appDir);
   const store = configFile(env.STATE_FILE || opts.stateFile || defaultStateFile(opts.appDir));
 
-  let cfg = store.load() as PresetConfig | null;
-  let from = 'saved config ' + store.file;
-  if (!cfg) {
-    const id = env.PRESET || opts.defaultPreset;
-    cfg = presets.load(id);
-    if (!cfg) { throw new Error(`preset "${id}" not found in ${presets.dir}`); }
-    from = 'preset ' + id;
+  const preset = env.PRESET || opts.defaultPreset;
+  const firstBoot = () => {
+    const cfg = presets.load(preset);
+    if (!cfg) { throw new Error(`preset "${preset}" not found in ${presets.dir}`); }
     const device: Record<string, unknown> = { ...(cfg.device || {}) };
-    cfg.device = device as SimConfig['device'];
     if (env.DEVICE_NAME) { device['name'] = env.DEVICE_NAME; }
     if (env.SEED) { device['seed'] = env.SEED; }
     if (env.TIME_FACTOR) { device['timeFactor'] = +env.TIME_FACTOR; }
-  }
+    return new Simulator({ ...cfg, device }, opts);
+  };
 
-  let sim: Simulator;
-  try {
-    sim = new Simulator(cfg, opts);
-  } catch (e) {
-    if (from.startsWith('preset')) { throw e; }
-    console.error(`[sim] saved config rejected (${(e as Error).message}); starting from the preset`);
-    const id = env.PRESET || opts.defaultPreset;
-    sim = new Simulator(presets.load(id), opts);
-    from = 'preset ' + id + ' (saved config was invalid)';
-  }
+  const saved = store.load();
+  let restored: Simulator | null = null;
+  if (saved) { try { restored = new Simulator(saved, opts); } catch (e) { store.reject((e as Error).message); } }
+  const from = restored ? 'saved config ' + store.file : 'preset ' + preset;
+  const sim = restored ?? firstBoot();
   store.saveNow(sim.exportConfig());
   sim.on('config', () => store.saveSoon(() => sim.exportConfig()));
   sim.start();
@@ -173,7 +179,7 @@ export async function startSim(opts: StartSimOptions): Promise<SimContext> {
   const api = createApi(sim, { meta: opts.meta, presets, uiDir: opts.uiDir, fuuz: fuuzSetup(env), routes: opts.routes, security: apiSecurity(env) });
   const port = +(env.UI_PORT || opts.uiPort || 8080);
   const host = env.UI_HOST || '0.0.0.0';
-  await new Promise<void>((res, rej) => { api.server.once('error', rej); api.server.listen(port, host, res); });
+  try { await new Promise<void>((res, rej) => { api.server.once('error', rej); api.server.listen(port, host, res); }); } catch (e) { sim.stop(); await api.close(); throw e; }
   const actual = (api.server.address() as AddressInfo).port;
   console.log(`[${sim.app.id}] ${sim.cfg.device.name} from ${from}; config UI + API on http://${host === '0.0.0.0' ? 'localhost' : host}:${actual}`);
 

@@ -28,7 +28,7 @@ const OPTIONS = {
   root: { type: 'string' }, api: { type: 'string' },
   profile: { type: 'string' }, size: { type: 'string' }, seed: { type: 'string' },
   strict: { type: 'boolean' }, tags: { type: 'boolean' },
-  from: { type: 'string' }, name: { type: 'string' }, force: { type: 'boolean' },
+  from: { type: 'string' }, name: { type: 'string' }, force: { type: 'boolean' }, shipped: { type: 'boolean' },
   kind: { type: 'string' }, industry: { type: 'string' },
   'time-factor': { type: 'string' }, 'no-wait': { type: 'boolean' },
   'start-p': { type: 'string' }, 'pf-hours': { type: 'string' }, hold: { type: 'boolean' },
@@ -49,7 +49,7 @@ export const COMMANDS = {
   lint: { group: 'author', run: author.lint, help: 'lint [--profile id] [--strict]   validate plus authoring advice; --strict fails on warnings too' },
   new: { group: 'author', run: author.scaffold, help: 'new plant <id> [--from <plantType>] [--name "..."]  |  new archetype <id> --from <archetype>   scaffold files (never overwrites without --force)' },
   save: { group: 'author', run: author.save, help: 'save <plant|archetype> <file.json|->   write a whole document under its id, then validate it (saved even when invalid)' },
-  delete: { group: 'author', run: author.remove, help: 'delete <plant|archetype> <id>   remove one of your own (shipped ones cannot be deleted)' },
+  delete: { group: 'author', run: author.remove, help: 'delete <plant|archetype> <id>   remove one of your own (new, save and delete refuse a shipped one; in a checkout --shipped allows it)' },
   status: { group: 'live', run: live.status, help: 'status                     health, active plant, sim time and each machine\'s state' },
   start: { group: 'live', run: live.start, help: 'start <plantType> [--size M] [--seed n] [--time-factor x] [--no-wait]   apply a plant to the running sim' },
   speed: { group: 'live', run: live.speed, help: 'speed <factor>             sim time factor, 0.1-600' },
@@ -68,6 +68,7 @@ export function helpText(prog = 'plant-sim') {
   for (const c of Object.values(COMMANDS)) { if (c.group === 'author') { lines.push('  ' + c.help); } }
   lines.push('', 'Live (control API, default http://localhost:4851, or PLANT_SIM_API):');
   for (const c of Object.values(COMMANDS)) { if (c.group === 'live') { lines.push('  ' + c.help); } }
+  lines.push('', 'For an AI assistant: ' + prog + ' mcp serves these commands as MCP tools over stdio' + (prog === 'plant-sim' ? ' [--root <repo>] [--api <url>]' : '') + '.');
   lines.push('', 'Exit codes: 0 ok, 1 invalid plant, 2 usage, 3 sim unreachable, 4 sim API error, 5 file error.');
   return lines.join('\n');
 }
@@ -79,16 +80,17 @@ export function helpText(prog = 'plant-sim') {
 export async function run(argv, io = {}) {
   const out = io.stdout || (s => process.stdout.write(s + '\n'));
   const env = io.env || process.env;
-  let parsed;
+  const prog = io.prog || 'plant-sim';
   const wantJson = argv.includes('--json');
-  const name = argv.find(a => !a.startsWith('-')) || null;
+  let name = null;
   try {
+    let parsed;
     try { parsed = parseArgs({ args: argv, options: OPTIONS, allowPositionals: true, strict: true }); }
     catch (e) { throw usageError(e.message); }
     const { values: opts, positionals } = parsed;
-    const prog = io.prog || 'plant-sim';
-    if (!name || opts.help && !COMMANDS[name]) { out(helpText(prog)); return name || opts.help ? EXIT.OK : EXIT.USAGE; }
-    const cmd = COMMANDS[name];
+    name = positionals[0] || null;
+    const cmd = name && Object.hasOwn(COMMANDS, name) ? COMMANDS[name] : null;
+    if (!name || opts.help && !cmd) { out(helpText(prog)); return name || opts.help ? EXIT.OK : EXIT.USAGE; }
     if (!cmd) { throw usageError('unknown command ' + name + ' (' + prog + ' --help)'); }
     if (opts.help) { out(cmd.help); return EXIT.OK; }
     /* io.roots / io.writeRoot: the binary's built-in plants plus the user's folder; else one repo */
@@ -106,7 +108,7 @@ export async function run(argv, io = {}) {
   } catch (e) {
     const err = e instanceof CliError ? e : new CliError('INTERNAL', EXIT.IO, e.message);
     if (wantJson) { out(JSON.stringify({ ok: false, command: name, error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } }, null, 2)); }
-    else { (io.stderr || (s => process.stderr.write(s + '\n')))('plant-sim: ' + err.message); }
+    else { (io.stderr || (s => process.stderr.write(s + '\n')))(prog + ': ' + err.message); }
     return err.exit;
   }
 }

@@ -38,7 +38,7 @@ function Settings({ state, notify, onError }) {
   useEffect(() => { setForm(state.settings || {}); }, [JSON.stringify(state.settings)]);
   if (!hasSettings(state)) { return null; }
   const save = async body => {
-    try { setErr(null); await api('PUT', '/api/settings' + (json !== null ? '?replace=1' : ''), body); setJson(null); notify('Settings saved'); } catch (e) { setErr(e); onError?.(e); }
+    try { setErr(null); await api('PUT', '/api/settings?replace=1', body); setJson(null); notify('Settings saved'); } catch (e) { setErr(e); onError?.(e); }
   };
   const dirty = JSON.stringify(form) !== JSON.stringify(state.settings || {});
   return (

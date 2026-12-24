@@ -98,7 +98,7 @@ yield equations give 9.5-10.5); the exact recipe values are assumed. Milk densit
 | RH | ~86 % (alarm < 78 %) | 75-90 % reported; assumed |
 | CO2 | 700-2 500 ppm | assumed |
 | Capacity / inventory | 26 000 blocks per room; start 14 200 / 22 800 / 18 500 at 9 / 64 / 182 days | assumed |
-| Shipping | ~250 blocks/h from the oldest room | assumed (keeps inventory steady) |
+| Shipping | from the oldest room, 250 blocks/h × stock / capacity: ~140 blocks/h at the ~44 000 blocks where it equals production | assumed |
 
 Refrigeration failure: room 2 drifts to 18 °C with τ 5 200 s, so it passes 13 °C after ~1 h.
 

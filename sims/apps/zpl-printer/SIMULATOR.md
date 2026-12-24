@@ -59,10 +59,11 @@ printf '^XA^FO40,40^A0N,40,40^FDHELLO^FS^XZ' | ncat localhost 9126
 - **Formats.** A format is `^XA … ^XZ`, in upper or lower case. One connection can carry any number of formats, and so can one TCP chunk. A format may also be split across chunks. Several jobs on one open connection are fine.
   - `^PQ` sets the number of copies. Copies count in `LabelsPrinted`.
   - A format that has no fields, only settings such as `^MN`, `^PR` or `^JUS`, is applied and not printed.
-  - A format left open when the client closes the connection (no `^XZ`) is discarded and logged.
+  - A format left open when the client closes the connection (no `^XZ`) is discarded and logged. So is one that passes 8 MB without its end, and a `~DG` graphic likewise.
   - Nothing is sent back for a format, as on a real printer.
 - **Rendering.** The renderer is the label app's own ZPL to SVG preview, `src/render.ts`. It is a copy of `fuuz/labels/lib/render.mjs` with TypeScript types added (the same code), so the simulator needs nothing outside this app. Keep the two in step when either changes.
   - The renderer draws `^FO ^FT ^A ^CF ^FB ^FH ^FR ^GB ^BY ^BC ^B3 ^FD ^FS ^LH ^PW ^LL`. It warns about any other command.
+  - `^FH` hex runs are read as UTF-8 (`^CI28`), else one character per byte. A barcode is drawn to 255 characters.
   - Fonts are approximate. Bars, boxes and positions are exact.
   - The printer adds its own warning when `^PW` is wider than its printhead. For example, the 300 dpi VIN tag on this 203 dpi printer was designed for another resolution.
 - **Host commands.** These are acted on at once, even while the printer is paused:

@@ -81,6 +81,28 @@ test('MT-SICS over TCP: two clients at once, S / SI / T / Z, unknown command ES,
   await api('POST', '/api/scale/unload');
 });
 
+test('the scale stands still while the device is stopped; the time factor speeds it up; a closed client\'s queued commands are dropped', async () => {
+  const t = () => ctx.scale.time;
+  ctx.sim.setDevice({ run: 'stop' });
+  await sleep(100);
+  const t0 = t();
+  await sleep(300);
+  assert.equal(t(), t0);
+  ctx.sim.setDevice({ run: 'run', timeFactor: 10 });
+  await sleep(300);
+  assert.ok(t() - t0 > 1500, `${t() - t0} ms in 300 ms`);
+  ctx.sim.setDevice({ timeFactor: 1 });
+  const c = lineClient(ports.sics);
+  await c.ready;
+  const lat = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 300 } });
+  c.sock.write('SI\r\nD "LATE"\r\n');
+  await sleep(100);
+  c.close();
+  await sleep(900);
+  ctx.sim.clearFault(lat.id);
+  assert.notEqual((await status()).display, 'LATE');
+});
+
 test('continuous output over TCP: about 10 frames a second, valid checksums, the live weight', async () => {
   await api('POST', '/api/scale/load', { add: 5 });
   await until(async () => (await status()).stable);
@@ -176,4 +198,20 @@ test('faults on every port: latency, protocol error, comm loss, power off', asyn
   c.close();
   const log = (await api('GET', '/api/log')).body;
   assert.ok(log.some(e => e.summary.includes('power off')));
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const taken = net.createServer(), port = ports.continuous;
+  const seq0 = ctx.sim.log.seq, errors = () => ctx.sim.log.entries.filter(e => e.seq > seq0 && e.dir === 'error' && /trying again/.test(e.summary)).length;
+  const answers = () => new Promise(r => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  const f = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    await sleep(300);
+    await new Promise((r, j) => taken.once('error', j).listen(port, '0.0.0.0', r));
+    ctx.sim.clearFault(f.id);
+    await sleep(300);
+    assert.equal(errors(), 1);
+  } finally { await new Promise(r => taken.close(r)); }
+  await sleep(2500);
+  assert.equal(await answers(), true);
 });

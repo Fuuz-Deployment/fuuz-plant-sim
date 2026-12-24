@@ -104,27 +104,30 @@ export class Values {
 
   /* ── history ── */
   record(id: string, vqt: Vqt): void {
+    const last = this.history.get(id)?.at(-1);
+    if (last && last.timestamp === vqt.timestamp && last.quality === vqt.quality && JSON.stringify(last.value) === JSON.stringify(vqt.value)) { return; }
+    this.insert(id, vqt, false);
+  }
+
+  /* a historical write: replaces a record with the same timestamp; false when it is older than the history kept */
+  put(id: string, vqt: Vqt): boolean { return this.insert(id, vqt, true); }
+
+  /* in time order, then trimmed to the limits; false when the point itself was trimmed */
+  insert(id: string, vqt: Vqt, replace: boolean): boolean {
     let h = this.history.get(id);
     if (!h) { h = []; this.history.set(id, h); }
-    const last = h[h.length - 1];
-    if (last && last.timestamp === vqt.timestamp && last.quality === vqt.quality && JSON.stringify(last.value) === JSON.stringify(vqt.value)) { return; }
-    h.push({ ...vqt, ms: Date.parse(vqt.timestamp) });
+    const rec: HistoryPoint = { ...vqt, ms: Date.parse(vqt.timestamp) };
+    let at = h.length, same = 0;
+    while (at > 0 && h[at - 1]!.ms > rec.ms) { at--; }
+    if (replace) { while (at > 0 && h[at - 1]!.ms === rec.ms) { at--; same++; } }
+    h.splice(at, same, rec);
     const s = this.sim.cfg.settings || {};
     const maxPts = Math.max(10, Number(s['historyMaxPoints']) || 7200);
     const cutoff = Date.now() - Math.max(1, Number(s['historyMinutes']) || 120) * 60000;
     let drop = Math.max(0, h.length - maxPts);
-    while (drop < h.length && (h[drop] as HistoryPoint).ms < cutoff) { drop++; }
+    while (drop < h.length && h[drop]!.ms < cutoff) { drop++; }
     if (drop) { h.splice(0, drop); }
-  }
-
-  /* a historical write: insert in time order, replacing a record with the same timestamp */
-  put(id: string, vqt: Vqt): void {
-    let h = this.history.get(id);
-    if (!h) { h = []; this.history.set(id, h); }
-    const ms = Date.parse(vqt.timestamp);
-    const at = h.findIndex(p => p.ms >= ms);
-    const rec = { ...vqt, ms };
-    if (at < 0) { h.push(rec); } else if ((h[at] as HistoryPoint).ms === ms) { h[at] = rec; } else { h.splice(at, 0, rec); }
+    return at >= drop;
   }
 
   range(id: string, lo: number, hi: number): Vqt[] {

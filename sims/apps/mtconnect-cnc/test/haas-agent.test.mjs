@@ -2,6 +2,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/main.ts';
+import { esc } from '../src/mtc/xml.ts';
 import { startApp, get, api, sleep, observations, header, probeItems } from './lib.mjs';
 
 let app, A, U;
@@ -118,6 +124,57 @@ test('streaming: multipart parts with Content-length, or refused like the report
   await sleep(600);    /* settings change rebuilds the model → new buffer */
 });
 
+test('streaming: an interval or heartbeat a timer cannot hold is refused; a client that does not read gets no more parts', async () => {
+  for (const q of ['interval=4294967296', 'interval=1000&heartbeat=4294967296']) {
+    const r = await get(A() + '/sample?' + q);
+    assert.equal(r.status, 400);
+    assert.equal(r.xml.MTConnectError.Errors.Error[0].errorCode, 'INVALID_REQUEST');
+  }
+  let writes = 0, end;
+  const res = { writableLength: 0, writeHead() {}, write() { writes++; }, end() {}, on(e, f) { end = f; } };
+  app.ctx.server.node.stream({ socket: {} }, res, { interval: '10' }, 'current', {});
+  await sleep(100);
+  assert.ok(writes >= 6);
+  res.writableLength = 2 << 20;
+  await sleep(30);
+  const n = writes;
+  await sleep(100);
+  assert.equal(writes, n, 'waits while 2 MB are unread');
+  end();
+});
+
+test('XML text: characters XML 1.0 forbids are left out', () => {
+  assert.equal(esc('a\u0000\u000b\u0001<b>\ud800\t\u00e9'), 'a&lt;b&gt;\t\u00e9');
+});
+
+test('a port already taken: the server says so and stays on the old one', async () => {
+  const busy = net.createServer(); await new Promise(r => busy.listen(0, '127.0.0.1', r));
+  const free = net.createServer(); await new Promise(r => free.listen(0, '127.0.0.1', r));
+  const old = free.address().port; await new Promise(r => free.close(r));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'port-')), file = path.join(dir, 'c.json');
+  const cfg = JSON.parse(fs.readFileSync(new URL('../presets/haas-vf2-ngc.json', import.meta.url), 'utf8'));
+  cfg.settings.port = old;
+  fs.writeFileSync(file, JSON.stringify(cfg));
+  const own = await main({ env: { STATE_FILE: file, UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: 'haas-vf2-ngc' }, handleSignals: false, protocolHost: '127.0.0.1', backend: 'node' });
+  try {
+    assert.equal(own.server.port, old);
+    own.sim.setSettings({ port: busy.address().port });
+    await own.server.whenSettled();
+    assert.equal(own.server.port, old);
+    assert.equal((await get(`http://127.0.0.1:${old}/current`)).status, 200);
+    assert.ok(own.sim.log.entries.some(e => /cannot listen on port .* staying on/.test(e.summary)));
+    /* a port set while the power is off is used at power on */
+    const next = busy.address().port;
+    const off = own.sim.injectFault({ target: 'device', type: 'powerOff' });
+    own.sim.setSettings({ port: next });
+    await own.server.whenSettled();
+    await new Promise(r => busy.close(r));
+    own.sim.clearFault(off.id);
+    await own.server.whenSettled();
+    assert.equal(own.server.port, next);
+  } finally { await own.server.close(); await own.shutdown(); busy.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('alarms become mcond Faults with the Haas code, aalarms text, and stop the machine', async () => {
   await api(U, 'POST', '/api/alarms/A1_108/raise', {});
   await sleep(1300);
@@ -159,6 +216,10 @@ test('adapter link drop: the agent answers, every item UNAVAILABLE; restore brin
   await sleep(300);
   r = await current();
   assert.equal(valueOf(r, 'avail').text, 'AVAILABLE');
+  const all = await get(A() + '/sample?count=333');
+  const byId = {};
+  for (const o of observations(all.xml).sort((a, b) => a.seq - b.seq)) { (byId[o.id] ??= []).push(Date.parse(o.timestamp)); }
+  for (const [id, ts] of Object.entries(byId)) { assert.deepEqual(ts, [...ts].sort((a, b) => a - b), `${id}: timestamps never go back`); }
 });
 
 test('rename → new device name, new instanceId; latency and protocol errors', async () => {
@@ -191,4 +252,20 @@ test('power off closes the agent port; power on = new instanceId; requests are l
   const log = await api(U, 'GET', '/api/log');
   assert.ok(log.some(e => e.dir === 'in' && e.summary.startsWith('GET /current')));
   assert.ok(log.some(e => /power off/.test(e.summary)));
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const taken = net.createServer(), port = app.ctx.server.port;
+  const seq0 = app.sim.log.seq, errors = () => app.sim.log.entries.filter(e => e.seq > seq0 && e.dir === 'error' && /trying again/.test(e.summary)).length;
+  const answers = () => new Promise(r => { const s = net.connect(port, '127.0.0.1'); s.on('connect', () => { s.destroy(); r(true); }); s.on('error', () => r(false)); });
+  const f = app.sim.injectFault({ target: 'device', type: 'powerOff' });
+  try {
+    await sleep(300);
+    await new Promise((r, j) => taken.once('error', j).listen(port, '127.0.0.1', r));
+    app.sim.clearFault(f.id);
+    await sleep(300);
+    assert.equal(errors(), 1);
+  } finally { await new Promise(r => taken.close(r)); }
+  await sleep(2500);
+  assert.equal(await answers(), true);
 });

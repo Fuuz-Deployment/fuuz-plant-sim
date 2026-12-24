@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { decodeEnv, bodyFields, bodyObject, bodyList } from '../src/schemas.ts';
+import { decodeEnv, bodyFields, bodyList } from '../src/schemas.ts';
 import { startSim, apiSecurity, fuuzSetup } from '../src/index.ts';
 
 const appDir = new URL('../../apps/_template/', import.meta.url);
@@ -41,47 +41,32 @@ test('env: startSim refuses an env with a non-string variable before it touches 
   assert.equal(fs.existsSync(file), false);
 });
 
-test('bodies: bodyFields reads an object; arrays and other values read as {}; null throws the old TypeError', () => {
-  const o = { a: 1 };
-  assert.equal(bodyFields(o, 'a'), o);
-  for (const b of [[], [1, 2], 'abc', 5, true, false, 0, '']) { assert.deepEqual(bodyFields(b, 'a'), {}, JSON.stringify(b)); }
-  assert.throws(() => bodyFields(null, 'release'), { name: 'TypeError', message: "Cannot read properties of null (reading 'release')" });
-  /* the same message V8 gives */
-  assert.throws(() => null.release, { message: "Cannot read properties of null (reading 'release')" });
-});
-
-test('bodies: bodyObject reads null as {} too', () => {
-  const o = { tag: 'x' };
-  assert.equal(bodyObject(o), o);
-  for (const b of [null, [], 'abc', 5, true]) { assert.deepEqual(bodyObject(b), {}); }
-});
-
-test('bodies: bodyList takes an array, or the list under its key', () => {
-  const list = [{ id: 'g' }];
+test('bodies: bodyFields takes an object, bodyList an array or the list under its key; anything else is a 400', () => {
+  const o = { a: 1 }, list = [{ id: 'g' }];
+  assert.equal(bodyFields(o), o);
+  for (const b of [null, [], [1, 2], 'abc', 5, true]) { assert.throws(() => bodyFields(b), { status: 400 }, JSON.stringify(b)); }
   assert.equal(bodyList(list, 'groups'), list);
   assert.equal(bodyList({ groups: list }, 'groups'), list);
-  assert.equal(bodyList({ groups: 'x' }, 'groups'), 'x');
-  assert.equal(bodyList({}, 'groups'), undefined);
-  assert.equal(bodyList('abc', 'groups'), undefined);
-  assert.throws(() => bodyList(null, 'groups'), { message: "Cannot read properties of null (reading 'groups')" });
+  for (const b of [null, {}, 'abc', 5, { groups: 'x' }, { groups: null }]) { assert.throws(() => bodyList(b, 'groups'), { status: 400 }, JSON.stringify(b)); }
 });
 
-test('bodies over HTTP: the answers the routes gave before', async () => {
+test('bodies over HTTP: a wrong shape answers 400 and changes nothing', async () => {
   const ctx = await startSim({ app: { id: 't', title: 'T', protocol: 'x', version: '0' }, appDir, defaultPreset: 'example-device', env: { STATE_FILE: path.join(tmp, 'c.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false });
   const base = `http://127.0.0.1:${ctx.port}`;
-  const call = async (method, url, body) => { const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body }); return [r.status, await r.json()]; };
+  const call = async (method, url, body) => (await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).status;
   try {
-    assert.deepEqual(await call('PUT', '/api/device', 'null'), [500, { error: "Cannot read properties of null (reading 'name')" }]);
-    assert.equal((await call('PUT', '/api/device', '[1,2]'))[0], 200);
-    assert.deepEqual(await call('POST', '/api/device/state', '"abc"'), [400, { error: 'unknown state undefined' }]);
-    assert.deepEqual(await call('POST', '/api/faults', 'null'), [500, { error: "Cannot read properties of null (reading 'target')" }]);
-    assert.deepEqual(await call('POST', '/api/faults', '[1]'), [400, { error: 'unknown device fault undefined', details: ['unknown device fault undefined'] }]);
-    assert.equal((await call('POST', '/api/tags', 'null'))[0], 400);
-    assert.deepEqual(await call('PUT', '/api/alarms/ack-tags', 'null'), [200, {}]);
-    assert.deepEqual(await call('PUT', '/api/groups', 'null'), [500, { error: "Cannot read properties of null (reading 'groups')" }]);
-    assert.deepEqual(await call('PUT', '/api/groups', '{"groups":"x"}'), [500, { error: '(cfg.groups || []).forEach is not a function' }]);
-    assert.deepEqual(await call('PUT', '/api/tags/NoSuch', 'null'), [404, { error: 'no tag NoSuch' }]);
-    assert.deepEqual(await call('PUT', '/api/log', 'null'), [500, { error: "Cannot read properties of null (reading 'on')" }]);
-    assert.deepEqual(await call('PUT', '/api/log', '5'), [200, { on: true }]);
+    const before = ctx.sim.exportConfig();
+    for (const [method, url, ...bodies] of [
+      ['PUT', '/api/device', null, [1, 2]], ['PUT', '/api/model', null, []], ['PUT', '/api/settings', null, 'x'],
+      ['POST', '/api/tags', null, []], ['PUT', '/api/tags/Speed', null], ['PUT', '/api/log', null, 5],
+      ['PUT', '/api/groups', null, {}, { groups: 'x' }, [null]], ['PUT', '/api/scenarios', {}, { scenarios: {} }, [null]],
+      ['PUT', '/api/postings', {}, [null]], ['PUT', '/api/alarms/catalog', {}, [null]], ['PUT', '/api/faults/random', {}, [null]],
+      ['PUT', '/api/alarms/ack-tags', null], ['POST', '/api/faults', null, [1]],
+      ['POST', '/api/tags/import', null, {}, { tags: 'x' }, [null]],
+      ['POST', '/api/config/import', null, [], {}, { device: { name: 'x' } }, { tags: [] }]
+    ]) {
+      for (const b of bodies) { assert.equal(await call(method, url, b), 400, `${method} ${url} ${JSON.stringify(b)}`); }
+    }
+    assert.deepEqual(ctx.sim.exportConfig(), before);
   } finally { await ctx.shutdown(); }
 });

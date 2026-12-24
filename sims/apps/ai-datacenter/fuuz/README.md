@@ -17,7 +17,7 @@ The live dashboard (`/simsAidc/plantSimAiDataCenterDashboard`, sims/fuuz/dashboa
 
 | Record | Ids |
 |---|---|
-| Devices | `simsAidcModbus` (modbusTCP, `ai-datacenter:502`), `simsAidcPrometheus` (HTTPClient, `http://ai-datacenter:9090`), `simsAidcIngestServer` (HTTPServer :5742), `simsAidcIngestClient` (HTTPClient → 127.0.0.1:5742) |
+| Devices | `simsAidcModbus` (modbusTCP, `host.docker.internal:5581`), `simsAidcPrometheus` (HTTPClient, `http://host.docker.internal:9491`), `simsAidcIngestServer` (HTTPServer :5742), `simsAidcIngestClient` (HTTPClient → 127.0.0.1:5742) |
 | Subscriptions | `sims.simsAidcModbus.{site,cduA,cduB,upsA,upsB,plant,racks,crahs,setpoints}` (modbusValues, `continuousValues: true`), `sims.simsAidcIngestServer.gpu` (httpEndpoint) |
 | Flow | `simsAidcPoll` (Edge, module `simsAidc`), bound as `sims-gateway.simsAidcPoll` |
 | Dashboard | screen `plantSimAiDataCenterDashboard`, route `simsAidcDashboard`, in the shared Plant Simulators role |
@@ -46,8 +46,7 @@ event reasons and last XID plus the Slurm exporter in a single call. A GPU that 
 slot in the snapshot stays `null` and the heat map shows it outlined in red.
 
 ## Status
-**1.0.0** exported from mesIsa95 on 2026-11-29 (`Plant Sim AI Data Center@1.0.0.fuuz`, linter clean, version now
-read-only). It carries the shared `simsDeviceDashboard` flow as deployed then (1.22.0, which includes this pod's
+The current version is `package.version` in config.json, the `.fuuz` in `sims/apps/ai-datacenter`. History: **1.0.0** was exported from mesIsa95 on 2026-11-29 (`Plant Sim AI Data Center@1.0.0.fuuz`, linter clean). It carries the shared `simsDeviceDashboard` flow as deployed then (1.22.0, which includes this pod's
 layout). Live in mesIsa95: the gateway reads the Modbus blocks every second, `simsAidcPoll` posts the GPU snapshot
 every 5 s, and the dashboard showed a clogged-tray scenario (four throttling GPUs on r02-ct07) within seconds over
-both paths. Not yet installed in a second tenant. Bump `package.version` in config.json for the next change.
+both paths. Bump `package.version` in config.json for the next change.

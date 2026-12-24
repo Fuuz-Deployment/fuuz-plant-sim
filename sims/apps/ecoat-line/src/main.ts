@@ -102,7 +102,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     port, resourcePath: env.resourcePath, altHosts, version: pkg.version,
     advertised: env.advertised,
     pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
-  });
+  }).catch(async (e: unknown) => { rt.stop(); await ctx.shutdown(); throw e; });
   console.log(`[ecoat-line] ${server.endpointUrl} with ${ctx.sim.tags().length} tags, cycle ${rt.line.world.cycle.period} simulated minutes (${rt.line.world.cycle.planned} carriers), speed x${ctx.sim.cfg.device.timeFactor}`);
   const shutdown = async () => { await server.close(); rt.stop(); await ctx.shutdown(); };
   return { ...ctx, runtime: rt, server, shutdown };

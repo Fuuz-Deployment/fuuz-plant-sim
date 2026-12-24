@@ -113,7 +113,7 @@ export class RobotModel implements DeviceModel {
   release(): void {}
   set(state: string): string | null {
     const prev = this.state;
-    if (state === 'Running') { if (this.prog.status === PRG_STATUS.PAUSED) { this._resume(); } else { this._start(this.selected || this._pnsName(1)); } }
+    if (state === 'Running') { if (this.prog.status === PRG_STATUS.PAUSED) { this._resume(); } else { this._tryStart(this.selected || this._pnsName(1)); } }
     else if (state === 'Paused') { this._pause(true); }
     else if (state === 'Idle') { this._abort(); }
     else if (state === 'Faulted') { this.raise('SRVO_050'); }
@@ -169,17 +169,17 @@ export class RobotModel implements DeviceModel {
     if (!this.booted) { return; }
     const s = this.settings();
     const now = this.now();
-    const next = this._refreshUI();
+    const prev = this.ui, next = this._refreshUI();
+    this.ui = next;     /* first: the handlers read the other inputs of the same write (PNS bits with the strobe, *IMSTP with RESET) */
     const minP = Math.max(0, +s.minPulseMs || 0);
     for (let k = 1; k <= 18; k++) {
-      const was = this.ui[k], is = next[k];
+      const was = prev[k], is = next[k];
       if (is && !was) { this.edge[k] = { t: now, acted: false }; }
       const ed = this.edge[k];
       if (is && ed && !ed.acted && now - ed.t >= minP) { ed.acted = true; this._rising(k); }
       if (!is && was) { const e = this.edge[k]; this.edge[k] = null; if (e && now - e.t >= minP) { this._falling(k); } }
     }
     /* level-sensitive safety inputs */
-    this.ui = next;
     if (!next[UI.IMSTP]) { if (this.servoOn || !this._active('SRVO_037')) { this.raise('SRVO_037'); } }
     if (!next[UI.HOLD] && this.prog.status === PRG_STATUS.RUNNING) { this._pause(true); }
     if (!next[UI.SFSPD] && this.prog.status === PRG_STATUS.RUNNING) { this.raise('SRVO_004'); }
@@ -291,11 +291,9 @@ export class RobotModel implements DeviceModel {
       if (eff.fault) { this.alarmsActive = [occ, ...this.alarmsActive.filter(o => o.id !== a.id)]; }
       if (eff.servoOff) { this.servoOn = false; }
       if (eff.abort) { this._abort(); } else if (eff.stop) { this._pause(false); }
-      this.putEl('GO', 1, code ? ((code.facilityId ?? 0) * 1000 + code.number) & 0xFFFF : 0);
     } else if (e.op === 'cleared' || e.op === 'removed') {
       this.alarmsActive = this.alarmsActive.filter(o => o.id !== a.id);
       if (!this.alarmsActive.some(o => severityEffect(o.severity).servoOff) && this.ui[UI.IMSTP]) { this.servoOn = true; }
-      if (!this.alarmsActive.length) { this.putEl('GO', 1, 0); }
     }
     this._outputs();
   }
@@ -341,6 +339,8 @@ export class RobotModel implements DeviceModel {
     if (q.macro) { this.prog = { ...this.prog, line: q.steps[q.steps.length - 1]!.line + 1, status: PRG_STATUS.ABORTED }; this.sequence = null; return; }
     const r = [...((this.val('R') || []) as readonly number[])];
     if (r.length >= 4) {
+      /* the program restarts its counters together before R[1] passes the INT16 a PLC reads (HR 0) */
+      if ((r[0] || 0) >= 32767) { r[0] = r[2] = r[3] = 0; }
       const reject = this.rng.chance(Number(this.settings().rejectRate) || 0);
       r[0] = (r[0] || 0) + 1;
       r[1] = Math.round((this.sim.simT - this.cycleStart) * 1000);
@@ -379,7 +379,9 @@ export class RobotModel implements DeviceModel {
     };
     for (const [k, id] of Object.entries(UO_TAGS)) { this.put(id, !!out[k]); }
     this.put('Prg_Name', this.prog.name); this.put('Prg_Line', this.prog.line); this.put('Prg_Status', this.prog.status); this.put('Prg_Parent', this.prog.parent);
-    this.put('Alm_Active', this.alarmsActive[0]?.message || '');
+    const top = this.alarmsActive[0];
+    this.put('Alm_Active', top?.message || '');
+    this.putEl('GO', 1, top ? (top.facilityId * 1000 + top.number) & 0xFFFF : 0);
     this.state = faulted ? 'Faulted' : running ? 'Running' : paused ? 'Paused' : 'Idle';
   }
 }

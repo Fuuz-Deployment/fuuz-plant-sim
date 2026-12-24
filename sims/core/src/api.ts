@@ -8,11 +8,12 @@
  * portal on the same machine or tailnet name) or from origins in SIM_ALLOWED_ORIGINS. A page anywhere else can no
  * longer change a simulator: a write that carries a foreign Origin is refused, and CORS is not granted to it.
  * Clients that send no Origin (the Fuuz gateway, flows, curl, scripts) are not affected, unless SIM_API_TOKEN is set:
- * then every write needs the token (x-sim-token header, or Authorization: Bearer). Reads stay open.
+ * then every write needs the token (x-sim-token header, or Authorization: Bearer). Reads stay open, but only under a
+ * host name that cannot be a public site pointed at this machine (hostAllowed: DNS rebinding).
  * Errors are { error, details? } with 400 / 403 / 404 / 409.
  *
  * Request bodies: schemas.ts checks the top-level shape where a route reads fields or a list (bodyFields,
- * bodyObject, bodyList); the Simulator's own validation (config.ts) checks the rest, with the messages it has always had.
+ * bodyList); the Simulator's own validation (config.ts) checks the rest, with the messages it has always had.
  */
 import http from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
@@ -37,7 +38,7 @@ import type { AlarmAck, DeviceConfig, Group, TagInput } from './config.ts';
 import type { PostingDef, PostingEvent } from './postings.ts';
 import type { ClientEvent, LogEntry } from './clients.ts';
 import type { DeviceEvent, FaultEvent, ScenarioEvent, SettingsEvent, Simulator, StructureEvent, ValueChange } from './engine.ts';
-import { bodyFields, bodyList, bodyObject, decodeEnv } from './schemas.ts';
+import { bodyFields, bodyList, decodeEnv } from './schemas.ts';
 import type { EnvInput } from './schemas.ts';
 
 const CORS_BASE = { 'access-control-allow-headers': 'content-type, x-sim-token, authorization', 'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS', vary: 'Origin' };
@@ -56,32 +57,45 @@ export function apiSecurity(env: EnvInput = process.env): ApiSecurity {
   return { origins, token: e.SIM_API_TOKEN || null };
 }
 
+/* a Host header without its port */
+const hostName = (host: string | null | undefined): string => String(host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+
 /* is a browser page at `origin` allowed to call this API, reached under the Host header `host`? */
 export function originAllowed(origin: string | null | undefined, host: string | null | undefined, origins: readonly string[] = []): boolean {
   if (!origin) { return true; }                          // not a browser cross-origin call
   if (origins.includes('*') || origins.includes(origin)) { return true; }
   let o: URL;
   try { o = new URL(origin); } catch { return false; }   // includes Origin: null (sandboxed frames, file://)
-  const h = String(host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  const h = hostName(host);
   /* the same machine name, any port (the UI itself, the sims portal). Only for names that cannot be a public site
      pointed at this machine (DNS rebinding): localhost, IP literals, single-label and private-suffix names. */
   return o.hostname.replace(/^\[|\]$/g, '').toLowerCase() === h && privateHost(h);
 }
 export const privateHost = (h: string): boolean => h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(h);
 
+/* May this API be read under the Host header `host`? A public name could be another site's, resolving to this machine (DNS
+   rebinding): the browser then sends no Origin, so only the Host tells. Names in SIM_ALLOWED_ORIGINS count as this machine's. */
+export function hostAllowed(host: string | null | undefined, origins: readonly string[] = []): boolean {
+  const h = hostName(host);
+  return privateHost(h) || origins.some(o => o === '*' || (URL.canParse(o) && hostName(new URL(o).host) === h));
+}
+
 export interface ApiError { error: string; code?: string; details?: unknown }
 export interface AccessResult { origin: string | undefined; allowed: boolean; deny: [number, ApiError] | null }
 
+const hostError = (req: IncomingMessage): ApiError => ({ error: `this simulator does not answer as ${req.headers.host} (add http://<name> to SIM_ALLOWED_ORIGINS)`, code: 'host' });
+
 /*
  * accessCheck(req, security): the same rules as this API, for an app's own HTTP listener (coil-line's control port).
- * → { origin, allowed, deny }: deny is null, or [status, body] for a write from a foreign origin or without the token.
+ * → { origin, allowed, deny }: deny is null, or [status, body] for a foreign host name, and for a write from a foreign origin or without the token.
  */
 export function accessCheck(req: IncomingMessage, security: ApiSecurity = apiSecurity()): AccessResult {
   const origin = req.headers.origin;
   const allowed = originAllowed(origin, req.headers.host, security.origins);
   const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method as string);
   let deny: [number, ApiError] | null = null;
-  if (write && !allowed) { deny = [403, { error: `origin ${origin} may not change this simulator (SIM_ALLOWED_ORIGINS)`, code: 'origin' }]; }
+  if (!hostAllowed(req.headers.host, security.origins)) { deny = [403, hostError(req)]; }
+  else if (write && !allowed) { deny = [403, { error: `origin ${origin} may not change this simulator (SIM_ALLOWED_ORIGINS)`, code: 'origin' }]; }
   else if (write && security.token && !sameSecret(tokenOf(req), security.token)) { deny = [401, { error: 'this simulator needs its API token for changes (SIM_API_TOKEN)', code: 'token' }]; }
   return { origin, allowed, deny };
 }
@@ -243,26 +257,33 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     limitTypes: LIMIT_TYPES, stepActions: STEP_ACTIONS,
     presets: presets ? presets.list() : [],
     fuuz: fuuz ? { ...fuuz, gatewayProbe: undefined } : null,
-    /* the "all simulators" landing page; empty = the UI works it out (sims/portal: :8099 locally, port 80 on the tailnet) */
+    /* the "All simulators" page (the fuuz-sim app's dashboard sets it); empty = its usual address */
     portalUrl: process.env['SIM_PORTAL_URL'] || null,
     host: hostInfo(),
     /* the UI asks for the token when a write is refused; it never learns it from here */
-    tokenRequired: !!security.token
+    tokenRequired: !!security.token,
+    logging: sim.log.on
   });
 
   route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
   route('GET', '/api/meta', metaView);
-  route('GET', '/api/fuuz/status', async () => (fuuz ? { gateway: await probeGateway(fuuz.gatewayProbe), clients: sim.clients.list().length } : [404, { error: 'not installed with a Fuuz gateway' }]));
+  /* clients: connections that read this simulator. A simulator that publishes to a broker lists its own broker sessions
+     as clients; those say nothing about Fuuz, which subscribes at the broker, so they are left out: publisher is true */
+  route('GET', '/api/fuuz/status', async () => {
+    if (!fuuz) { return [404, { error: 'not installed with a Fuuz gateway' }]; }
+    const all = sim.clients.list(), readers = all.filter(c => !/^mqtts?:\/\//.test(c.remote || ''));
+    return { gateway: await probeGateway(fuuz.gatewayProbe), clients: readers.length, publisher: all.length > readers.length };
+  });
   route('GET', '/api/snapshot', () => sim.snapshot());
 
   /* device */
   route('GET', '/api/device', () => sim.deviceView());
-  route('PUT', '/api/device', ({ body }) => sim.setDevice(bodyFields(body, 'name') as Partial<DeviceConfig>));
-  route('POST', '/api/device/state', ({ body }) => { const b = bodyFields(body, 'release'); return b['release'] ? sim.releaseState() : sim.setState(b['state'] as string, b['hold'] !== false); });
+  route('PUT', '/api/device', ({ body }) => sim.setDevice(bodyFields(body) as Partial<DeviceConfig>));
+  route('POST', '/api/device/state', ({ body }) => { const b = bodyFields(body); return b['release'] ? sim.releaseState() : sim.setState(b['state'] as string, b['hold'] !== false); });
   route('GET', '/api/model', () => sim.cfg.model);
-  route('PUT', '/api/model', ({ body }) => sim.setModel(body));
+  route('PUT', '/api/model', ({ body }) => sim.setModel(bodyFields(body)));
   route('GET', '/api/settings', () => sim.cfg.settings);
-  route('PUT', '/api/settings', ({ body, q }) => sim.setSettings(body, q.get('replace') === '1'));
+  route('PUT', '/api/settings', ({ body, q }) => sim.setSettings(bodyFields(body), q.get('replace') === '1'));
   route('GET', '/api/groups', () => sim.cfg.groups);
   route('PUT', '/api/groups', ({ body }) => sim.setGroups(bodyList(body, 'groups') as Group[]));
 
@@ -271,33 +292,33 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     if (q.get('format') === 'csv') { return [200, tagsToCsv(sim.cfg.tags), 'text/csv', { 'content-disposition': `attachment; filename="${sim.app.id}-tags.csv"` }]; }
     return sim.tagsView();
   });
-  route('POST', '/api/tags', ({ body }) => [201, sim.addTag(bodyObject(body) as TagInput)]);
+  route('POST', '/api/tags', ({ body }) => [201, sim.addTag(bodyFields(body) as TagInput)]);
   route('POST', '/api/tags/import', ({ body, q }) => {
-    const b = bodyFields(body, 'csv');
-    const list = b['csv'] !== undefined ? csvToTags(b['csv'] as string) : (isList(body) ? body : b['tags']);
+    const b = isList(body) ? {} : bodyFields(body);
+    const list = typeof b['csv'] === 'string' ? csvToTags(b['csv']) : bodyList(body, 'tags');
     return sim.importTags(list as TagInput[], q.get('mode') || b['mode'] || 'merge');
   });
   route('GET', '/api/tags/:id', ({ params }) => sim.tagView(params['id']!) ?? [404, { error: 'no tag ' + params['id'] }]);
-  route('PUT', '/api/tags/:id', ({ params, body }) => sim.updateTag(params['id']!, body));
+  route('PUT', '/api/tags/:id', ({ params, body }) => sim.updateTag(params['id']!, bodyFields(body)));
   route('DELETE', '/api/tags/:id', ({ params }) => sim.removeTag(params['id']!));
-  route('POST', '/api/tags/:id/write', ({ params, body }) => sim.write(params['id']!, bodyFields(body, 'value')['value'], 'ui'));
+  route('POST', '/api/tags/:id/write', ({ params, body }) => sim.write(params['id']!, bodyFields(body)['value'], 'ui'));
 
   /* faults */
   route('GET', '/api/faults', () => ({ active: sim.faults.list(), random: sim.cfg.randomFaults }));
-  route('POST', '/api/faults', ({ body }) => [201, sim.injectFault(bodyFields(body, 'target') as FaultSpec)]);
+  route('POST', '/api/faults', ({ body }) => [201, sim.injectFault(bodyFields(body) as FaultSpec)]);
   route('DELETE', '/api/faults', ({ q }) => sim.clearFaults(q.get('target')));
   route('DELETE', '/api/faults/:id', ({ params }) => sim.clearFault(params['id']!));
   route('PUT', '/api/faults/random', ({ body }) => sim.setRandomFaults(bodyList(body, 'random') as FaultSpec[]));
 
   /* alarms */
   route('GET', '/api/alarms', () => ({ active: sim.alarms.list(), catalog: sim.cfg.alarms, ackTags: sim.cfg.alarmAck || {} }));
-  route('PUT', '/api/alarms/ack-tags', ({ body }) => sim.setAlarmAck(bodyObject(body) as AlarmAck));
+  route('PUT', '/api/alarms/ack-tags', ({ body }) => sim.setAlarmAck(bodyFields(body) as AlarmAck));
   route('GET', '/api/alarms/history', () => sim.alarms.history);
   route('PUT', '/api/alarms/catalog', ({ body }) => sim.setAlarmCatalog(bodyList(body, 'catalog') as CatalogAlarm[]));
   route('POST', '/api/alarms/ack-all', () => sim.ackAllAlarms());
-  route('POST', '/api/alarms/:id/raise', ({ params, body }) => sim.raiseAlarm(decodeURIComponent(params['id']!), body));
-  route('POST', '/api/alarms/:id/clear', ({ params }) => sim.clearAlarm(decodeURIComponent(params['id']!)));
-  route('POST', '/api/alarms/:id/ack', ({ params }) => sim.ackAlarm(decodeURIComponent(params['id']!)));
+  route('POST', '/api/alarms/:id/raise', ({ params, body }) => sim.raiseAlarm(params['id']!, bodyFields(body)));
+  route('POST', '/api/alarms/:id/clear', ({ params }) => sim.clearAlarm(params['id']!));
+  route('POST', '/api/alarms/:id/ack', ({ params }) => sim.ackAlarm(params['id']!));
 
   /* production postings */
   route('GET', '/api/postings', () => sim.postingsView());
@@ -316,15 +337,19 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   route('POST', '/api/clients/:id/kick', ({ params }) => (sim.clients.kick(params['id']!) ? { kicked: params['id'] } : [404, { error: 'no client ' + params['id'] }]));
   route('GET', '/api/log', ({ q }) => sim.log.since(+(q.get('since') || 0)));
   route('DELETE', '/api/log', () => { sim.log.clear(); return { cleared: true }; });
-  route('PUT', '/api/log', ({ body }) => { sim.log.on = bodyFields(body, 'on')['on'] !== false; return { on: sim.log.on }; });
+  route('PUT', '/api/log', ({ body }) => { sim.log.on = bodyFields(body)['on'] !== false; return { on: sim.log.on }; });
 
   /* config */
-  route('GET', '/api/config/export', () => [200, JSON.stringify(sim.exportConfig(), null, 2), 'application/json', { 'content-disposition': `attachment; filename="${sim.app.id}-${sim.cfg.device.name}.json"` }]);
-  route('POST', '/api/config/import', ({ body }) => sim.importConfig(body));
+  route('GET', '/api/config/export', () => [200, JSON.stringify(sim.exportConfig(), null, 2), 'application/json', { 'content-disposition': `attachment; filename="${sim.app.id}-${sim.cfg.device.name.replace(/[^\w .-]+/g, '_')}.json"` }]);
+  route('POST', '/api/config/import', ({ body }) => {
+    const b = bodyFields(body);
+    if (!b['device'] || typeof b['device'] !== 'object' || !isList(b['tags'])) { return [400, { error: 'not a simulator config: it needs device and tags' }]; }
+    return sim.importConfig(b);
+  });
   route('GET', '/api/presets', () => (presets ? presets.list() : []));
   route('POST', '/api/config/reset', ({ body }) => {
     if (!presets) { return [404, { error: 'no presets' }]; }
-    const id = bodyFields(body, 'preset')['preset'] || sim.cfg.preset;
+    const id = bodyFields(body)['preset'] || sim.cfg.preset;
     const cfg = presets.load(id as string);
     if (!cfg) { return [404, { error: 'no preset ' + id }]; }
     return sim.importConfig(cfg);
@@ -334,12 +359,13 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   if (typeof appRoutes === 'function') { appRoutes(route, sim); }
 
   /* ── static UI ── */
+  const uiRoot = path.resolve(uiDir) + path.sep;
   const serveStatic = (_req: IncomingMessage, res: Res, url: URL): void => {
     let rel: string;
     try { rel = decodeURIComponent(url.pathname); } catch { return send(res, 400, { error: 'bad path' }); }
     if (rel === '/' || !path.extname(rel)) { rel = '/index.html'; }
-    const file = path.normalize(path.join(uiDir, rel));
-    if (!file.startsWith(path.normalize(uiDir))) { return send(res, 403, { error: 'forbidden' }); }
+    const file = path.join(uiRoot, rel);
+    if (!file.startsWith(uiRoot)) { return send(res, 403, { error: 'forbidden' }); }
     fs.readFile(file, (err, buf) => {
       if (err) {
         if (rel === '/index.html') { return send(res, 200, uiMissingPage(sim.app.title), 'text/html'); }
@@ -363,6 +389,7 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     if (write && security.token && url.pathname.startsWith('/api/') && !sameSecret(tokenOf(req), security.token)) {
       return send(res, 401, { error: 'this simulator needs its API token for changes (SIM_API_TOKEN)', code: 'token' });
     }
+    if (url.pathname.startsWith('/api/') && !hostAllowed(req.headers.host, security.origins)) { return send(res, 403, hostError(req)); }
     if (!url.pathname.startsWith('/api/')) {
       if (req.method === 'GET' || req.method === 'HEAD') { return serveStatic(req, res, url); }
       return send(res, 404, { error: 'not found' });
@@ -377,7 +404,7 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
         const out = await r.fn({ params, q: url.searchParams, body, req });
         if (isList(out)) {
           const [status, obj, type, headers] = out;
-          if (typeof status === 'number' && out.length >= 2 && out.length <= 4 && (out.length > 2 || (obj && typeof obj === 'object' && !isList(obj)))) { return send(res, status, obj, type as string | undefined, headers as Headers | undefined); }
+          if (Number.isInteger(status) && (status as number) >= 100 && (status as number) < 600 && out.length >= 2 && out.length <= 4 && (out.length > 2 || (obj && typeof obj === 'object'))) { return send(res, status as number, obj, type as string | undefined, headers as Headers | undefined); }
         }
         return send(res, 200, out);
       } catch (e) {
@@ -394,16 +421,19 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   });
 
   /* ── live WebSocket ── */
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 65536 });   /* clients send nothing we read */
   server.on('upgrade', (req: IncomingMessage, sock: Duplex, head: Buffer) => {
     let p: string | null = null;
     try { p = new URL(req.url as string, 'http://x').pathname; } catch { /* bad url */ }
     /* a page on another site could otherwise read the live feed through a visitor's browser */
-    if (p !== '/ws' || !originAllowed(req.headers.origin, req.headers.host, security.origins)) { sock.destroy(); return; }
+    if (p !== '/ws' || !hostAllowed(req.headers.host, security.origins) || !originAllowed(req.headers.origin, req.headers.host, security.origins)) { sock.destroy(); return; }
     wss.handleUpgrade(req, sock, head, ws => wss.emit('connection', ws, req));
   });
-  const broadcast = (msg: unknown) => { const s = JSON.stringify(msg); for (const c of wss.clients) { if (c.readyState === 1 && c.bufferedAmount < 4e6) { c.send(s); } } };
-  wss.on('connection', (ws: WebSocket) => { ws.send(JSON.stringify({ type: 'hello', meta: metaView(), snapshot: sim.snapshot() })); });
+  const broadcast = (msg: unknown) => { if (!wss.clients.size) { return; } const s = JSON.stringify(msg); for (const c of wss.clients) { if (c.readyState === 1 && c.bufferedAmount < 4e6) { c.send(s); } } };
+  wss.on('connection', (ws: WebSocket) => {
+    ws.on('error', () => ws.terminate());   /* a malformed frame */
+    ws.send(JSON.stringify({ type: 'hello', meta: metaView(), snapshot: sim.snapshot() }));
+  });
 
   /* values are coalesced: the last value per tag, flushed every 100 ms */
   let pending = new Map<string, ValueChange>();
@@ -411,8 +441,9 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
   const flush = setInterval(() => {
     if (!pending.size) { return; }
     const out: Array<{ id: string; value: unknown; quality: string; ts: number }> = [];
-    for (const v of pending.values()) { const t = sim.tag(v.id); if (t) { out.push({ id: v.id, value: jsonValue(t, v.value), quality: v.quality, ts: v.ts }); } }
+    const batch = pending;
     pending = new Map();
+    for (const v of batch.values()) { const t = sim.tag(v.id); if (t) { out.push({ id: v.id, value: jsonValue(t, v.value), quality: v.quality, ts: v.ts }); } }
     broadcast({ type: 'values', data: out });
   }, 100);
   const deviceTick = setInterval(() => { if (wss.clients.size) { broadcast({ type: 'device', data: sim.deviceView() }); } }, 1000);

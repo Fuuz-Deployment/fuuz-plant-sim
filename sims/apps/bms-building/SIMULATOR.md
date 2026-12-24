@@ -82,7 +82,8 @@ privileges on most systems) and OPC UA 4840. The environment it reads: `PROTOCOL
   65 °F outside when the outside air is cooler than the return, minimum outside air while occupied, coils limited by
   what the plants deliver (no chilled water: the cooling valve goes to 100 % and the supply air rises). Filters load
   with the air through them (`filterLoadingPerDay`), raising dP and fan power; the FilterReplaced coil cleans them.
-  Mixed air below 38 °F for a minute trips the **freeze stat** (latched until the alarm is cleared or RESET).
+  Mixed air below 38 °F for a minute trips the **freeze stat**. It stays tripped until the unit is switched off (`AHU1_Enable` / `AHU2_Enable` = 0, from any
+  client) with the mixed air back above 40 °F, or the alarm is cleared in the UI.
 - **Central plant.** The chiller starts after 3 minutes of cooling demand above the 50 °F lockout (2-minute start),
   holds CHWS until the load exceeds its capacity, and its kW/ton depends on load and condenser water. The tower fan
   holds condenser water at its setpoint from the wet bulb; above 95 °F condenser water the chiller trips on high head
@@ -118,7 +119,8 @@ Zone alarms are suppressed while unoccupied and clear when the cause is gone. Ra
 
 `chiller-trip`, `dirty-filter`, `heat-wave`, `supply-fan-failure`, `boiler-lockout`, `tower-fan-fault`,
 `fire-alarm`, `stuck-zone-sensor`, `network-flap` (descriptions in the preset and the Scenarios page). Run them with
-`timeFactor` 30–60 to watch the consequences in minutes.
+`timeFactor` 30–60 to watch the consequences in minutes. `heat-wave` sets `weatherOffsetF` to 15 and back to 0 at its end;
+if you stop it early, set the offset back yourself.
 
 ## Device faults
 
@@ -128,6 +130,8 @@ controller not running (values freeze). Tag faults (stuck, offset, drift, noise,
 sensors the controls react to the faulted reading.
 
 ## Settings
+
+Only the configuration is saved: meter totals and temperatures start over when the simulator restarts.
 
 Building: `clockStart`, `utcOffsetH`, `weatherOffsetF`, `weatherVariability`, `optimalStart`, `overrideMin`,
 `chillerLockoutF`, `boilerLockoutF`, `econHighLimitF`, `filterLoadingPerDay`, `filterAlarmInWC`, `zoneAlarmDevF`,
@@ -290,7 +294,7 @@ coils 0 × 29.
 | 32 | `SP_CHWS` | float32 | degF | CentralPlant/Chiller-1/ChilledWaterSupplySetpoint | range 38..55; default 44 |
 | 34 | `SP_CWS` | float32 | degF | CentralPlant/CoolingTower-1/CondenserWaterSetpoint | range 65..90; default 80 |
 | 36 | `SP_HWSMax` | float32 | degF | CentralPlant/Boiler-1/HotWaterResetMax | Hot water supply at 0 °F outside; range 140..200; default 180 |
-| 38 | `SP_OccStartMin` | uint16 | min | Building/Schedule/OccupiedStart | Minutes after local midnight (420 = 07:00); range 0..1439; default 420 |
+| 38 | `SP_OccStartMin` | uint16 | min | Building/Schedule/OccupiedStart | Minutes after local midnight (420 = 07:00); later than the end = a night schedule; range 0..1439; default 420 |
 | 39 | `SP_OccEndMin` | uint16 | min | Building/Schedule/OccupiedEnd | Minutes after local midnight (1080 = 18:00); range 1..1440; default 1080 |
 | 40 | `SP_OccDays` | uint16 |  | Building/Schedule/OccupiedDays | Bit mask, bit 0 Sunday … bit 6 Saturday (62 = Monday-Friday); range 0..127; default 62 |
 
@@ -307,8 +311,8 @@ coils 0 × 29.
 | 6 | `AHU2_Economizer` | bool |  | AHU-2/EconomizerActive |  |
 | 7 | `AHU1_FilterDirty` | bool |  | AHU-1/FilterDirty | Filter dP at or above settings.filterAlarmInWC |
 | 8 | `AHU2_FilterDirty` | bool |  | AHU-2/FilterDirty |  |
-| 9 | `AHU1_FreezeStat` | bool |  | AHU-1/FreezeStat | Low-limit (freeze) thermostat tripped: unit shut down until reset |
-| 10 | `AHU2_FreezeStat` | bool |  | AHU-2/FreezeStat |  |
+| 9 | `AHU1_FreezeStat` | bool |  | AHU-1/FreezeStat | Low-limit (freeze) thermostat tripped: unit shut down until reset (AHU1_Enable off once the mixed air is above 40 °F) |
+| 10 | `AHU2_FreezeStat` | bool |  | AHU-2/FreezeStat | As AHU1_FreezeStat, reset with AHU2_Enable |
 | 11 | `CH1_Running` | bool |  | CentralPlant/Chiller-1/Running |  |
 | 12 | `CHWP1_Running` | bool |  | CentralPlant/Pumps/CHWP-1/Running |  |
 | 13 | `CWP1_Running` | bool |  | CentralPlant/Pumps/CWP-1/Running |  |

@@ -1,10 +1,11 @@
 /*
  * The MQTT side of the auto plant: the mqtt-factory publisher (@fuuz-sims/mqtt-factory: Sparkplug B 3.0
- * edge nodes + UNS JSON), reused by deep import, with two changes for this plant:
+ * edge nodes + UNS JSON), reused by deep import, with three changes for this plant:
  *   - Tags with address.onChange = true (andon, line states, current VINs …) are also published at
  *     once when they change: one retained UNS message and a DDATA with just those metrics (queued in the
  *     edge node's session queue, so it never interleaves with a birth).
  *   - settings.plant (the plant model) changes do not reconnect the MQTT sessions.
+ *   - An empty group or UNS prefix means this plant's (ACME-Spartanburg, acme/spartanburg), not mqtt-factory's.
  * UNS `_status` is a JSON envelope ({"value":"online",…}, Will {"value":"offline"}) in mqtt-factory itself, so a
  * consumer that parses every message under acme/spartanburg/# as JSON (the Fuuz mqttClient with payloadEncoding
  * json) never sees a bare string. UNS <metric>/cmd and Sparkplug NCMD / DCMD are handled by mqtt-factory.
@@ -58,6 +59,11 @@ export class AutoFactory extends Factory {
     sim.on('values', onValues);
   }
 
+  override settings(): ReturnType<Factory['settings']> {
+    const s = super.settings(), own = this.sim.cfg.settings;
+    return { ...s, groupId: s.groupId || 'ACME-Spartanburg', unsPrefix: own?.['unsPrefix'] ? s.unsPrefix : 'acme/spartanburg' };
+  }
+
   async flushChanged(): Promise<void> {
     const ids = [...this.pending];
     this.pending.clear();
@@ -74,13 +80,7 @@ export class AutoFactory extends Factory {
       if (!d) { continue; }
       const tags = d.tags.filter(t => changed.has(t.id));
       const u = this.uns.get(devId);
-      if (u?.conn.connected && devId !== this.offlineDevice) {
-        for (const t of tags) {
-          const v = this.sim.get(t.id);
-          /* recorded as sent, like mqtt-factory's own publishes, so report by exception does not send it again */
-          if (v && await u._pub(`${u.base()}/${t.address.metric}`, u.payloadFor(t, v, u.env()))) { u.sentQ.set(t.id, v.quality || 'good'); u.sentV.set(t.id, v.value); }
-        }
-      }
+      if (u?.conn.connected && !u.offline()) { await u.publishTags(d, tags); }
       const n = this.nodes.get(d.edgeNode);
       if (n && d.styles.includes('sparkplug')) {
         /* in the node's session queue (never between an NBIRTH and its DBIRTHs); a failed publish fails the session */

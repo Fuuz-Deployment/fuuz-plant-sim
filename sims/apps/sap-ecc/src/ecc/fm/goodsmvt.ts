@@ -2,8 +2,8 @@
  * Inventory management BAPIs: BAPI_GOODSMVT_CREATE, BAPI_GOODSMVT_CANCEL, BAPI_GOODSMVT_GETDETAIL.
  */
 import { msg, ret2, alphaOut } from '../abap.ts';
-import { postGoodsMovement, MVT, REVERSAL } from '../mm.ts';
-import type { GmError } from '../mm.ts';
+import { postGoodsMovement, reversalItem, reversedItems, REVERSAL } from '../mm.ts';
+import type { GmError, GmItem } from '../mm.ts';
 import { isoUnit } from '../pp.ts';
 import { fm } from './define.ts';
 import type { FunctionSpec } from './define.ts';
@@ -51,14 +51,14 @@ const FUNCTIONS: FunctionSpec[] = [
       if (!mkpf) { return { RETURN: [ret2(msg('E', 'M7', '060', 'Material document &1 &2 does not exist', p.MATERIALDOCUMENT, p.MATDOCUMENTYEAR))] }; }
       let lines = luw.select('MSEG', r => r.MBLNR === mkpf.MBLNR && r.MJAHR === mkpf.MJAHR);
       if (p.GOODSMVT_MATDOCITEM.length) { const want = new Set(p.GOODSMVT_MATDOCITEM.map(i => i.MATDOC_ITEM)); lines = lines.filter(l => want.has(l.ZEILE)); }
-      const reversed = new Set(luw.select('MSEG', r => r.SMBLN === mkpf.MBLNR && r.SJAHR === mkpf.MJAHR).map(r => r.SMBLP));
+      const reversed = reversedItems(luw, mkpf.MBLNR, mkpf.MJAHR);
       const errs = [];
-      const items = [];
+      const items: GmItem[] = [];
       for (const l of lines) {
         if (reversed.has(l.ZEILE)) { errs.push(ret2(msg('E', 'M7', '062', 'Item &1 of material document &2 has already been reversed', +l.ZEILE, l.MBLNR))); continue; }
         if (!REVERSAL[l.BWART]) { errs.push(ret2(msg('E', 'M7', '063', 'Movement type &1 cannot be reversed here', l.BWART))); continue; }
-        if (MVT[l.BWART]!.transfer && l.SHKZG === 'S') { continue; }   /* the receiving leg reverses with the issuing one */
-        items.push({ MATERIAL: l.MATNR, PLANT: l.WERKS, STGE_LOC: l.LGORT, MOVE_TYPE: REVERSAL[l.BWART], ENTRY_QNT: l.MENGE, ENTRY_UOM: l.MEINS, ORDERID: l.AUFNR, RESERV_NO: l.RSNUM, RES_ITEM: l.RSPOS, MVT_IND: l.KZBEW, COSTCENTER: l.KOSTL, MOVE_STLOC: l.UMLGO, REF_DOC: l.MBLNR, REF_DOC_YR: l.MJAHR, REF_DOC_IT: l.ZEILE });
+        const item = reversalItem(l);
+        if (item) { items.push(item); }
       }
       if (errs.length) { return { RETURN: errs }; }
       const r = postGoodsMovement(ctx, { PSTNG_DATE: p.GOODSMVT_PSTNG_DATE, PR_UNAME: p.GOODSMVT_PR_UNAME, HEADER_TXT: `Reversal of ${mkpf.MBLNR}` }, '06', items, { anyCode: true });

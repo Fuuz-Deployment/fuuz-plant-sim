@@ -10,13 +10,12 @@ import { main } from '../src/main.ts';
 
 const sim = JSON.parse(fs.readFileSync(new URL('../install/sim.json', import.meta.url), 'utf8'));
 
-test('install/sim.json: the controller on 198.18.0.92:44818, package 1.1.5 points there', () => {
+test('install/sim.json: the controller on 198.18.0.92:44818, its package is here', () => {
   assert.deepEqual(sim.ports, [7092, 44818]);
   assert.equal(sim.env.BIND_HOST, '198.18.0.92');
   assert.equal(sim.env.ADVERTISE_IP, '198.18.0.92');
   assert.equal(sim.env.ADVERTISE_HOST, '198.18.0.92');
   assert.equal(sim.env.PROTOCOL_PORT, undefined);
-  assert.equal(sim.fuuz.packageVersion, '1.1.5');
   assert.ok(fs.existsSync(new URL(`../${sim.fuuz.package}@${sim.fuuz.packageVersion}.fuuz`, import.meta.url)));
 });
 

@@ -23,17 +23,24 @@ export function niFrame(payload: Buffer): Buffer {
 
 export class NiDecoder {
   max: number;
-  buf: Buffer;
-  constructor(max = MAX_NI_PAYLOAD) { this.max = max; this.buf = Buffer.alloc(0); }
+  private chunks: Buffer[] = [];
+  private size = 0;
+  private need = 4;   /* bytes to wait for: the length prefix, then the frame. Joining only then keeps a large frame linear */
+  constructor(max = MAX_NI_PAYLOAD) { this.max = max; }
   push(chunk: Buffer): Buffer[] {
-    this.buf = this.buf.length ? Buffer.concat([this.buf, chunk]) : Buffer.from(chunk);
+    this.chunks.push(chunk);
+    this.size += chunk.length;
     const out: Buffer[] = [];
-    while (this.buf.length >= 4) {
-      const n = this.buf.readUInt32BE(0);
+    while (this.size >= this.need) {
+      const buf = this.chunks.length === 1 ? this.chunks[0]! : Buffer.concat(this.chunks);
+      const n = buf.readUInt32BE(0);
       if (n > this.max) { throw new RangeError(`NI frame of ${n} bytes exceeds ${this.max}`); }
-      if (this.buf.length < 4 + n) { break; }
-      out.push(this.buf.subarray(4, 4 + n));
-      this.buf = this.buf.subarray(4 + n);
+      const whole = buf.length >= 4 + n;
+      const rest = whole ? buf.subarray(4 + n) : buf;
+      if (whole) { out.push(buf.subarray(4, 4 + n)); }
+      this.chunks = [rest];
+      this.size = rest.length;
+      this.need = whole ? 4 : 4 + n;
     }
     return out;
   }

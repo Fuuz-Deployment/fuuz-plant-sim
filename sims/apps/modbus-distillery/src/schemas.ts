@@ -66,7 +66,7 @@ export const SETTINGS_DEFAULTS = {
   /* protocol */
   wordOrder: 'lowFirst', unitIdPolicy: 'any', unitId: 1, maxConnections: 8, idleTimeoutS: 0, unmapped: 'range', partialWrite: 'merge',
   /* process */
-  fermenterCapacityL: 60000, beerWellCapacityL: 80000, doublerChargeL: 4000, doublerWaterL: 1500,
+  beerWellCapacityL: 80000, doublerChargeL: 4000, doublerWaterL: 1500,
   barrelGal: 53, angelsSharePctYr: 4, initialBarrels: 38000, dumpBarrelsPerDay: 60, bottlingMtbfMin: 45, autoFaults: true, utcOffsetH: -5
 };
 
@@ -79,7 +79,6 @@ export interface Settings {
   idleTimeoutS: number;
   unmapped: 'range' | 'zero' | 'exception';
   partialWrite: 'merge' | 'exception';
-  fermenterCapacityL: number;
   beerWellCapacityL: number;
   doublerChargeL: number;
   doublerWaterL: number;
@@ -92,7 +91,6 @@ export interface Settings {
   utcOffsetH: number;
 }
 
-const CAPACITY = 'fermenterCapacityL must be > 0 and beerWellCapacityL >= 20000';
 /* checked on the settings merged over the defaults (as before: an absent key is its default) */
 const SettingsChecks = Schema.Struct({
   wordOrder: oneOf(['lowFirst', 'highFirst'], 'wordOrder must be lowFirst or highFirst'),
@@ -107,8 +105,7 @@ const SettingsChecks = Schema.Struct({
   bottlingMtbfMin: rule(x => Number(x) > 0, 'bottlingMtbfMin must be > 0'),
   doublerChargeL: rule(x => Number(x) >= 500 && Number(x) <= 20000, 'doublerChargeL must be 500..20000'),
   doublerWaterL: rule(x => Number(x) >= 0, 'doublerWaterL must be >= 0'),
-  fermenterCapacityL: rule(x => Number(x) > 0, CAPACITY),
-  beerWellCapacityL: rule(x => Number(x) >= 20000, CAPACITY),
+  beerWellCapacityL: rule(x => Number(x) >= 20000, 'beerWellCapacityL must be >= 20000'),
   barrelGal: rule(x => Number(x) >= 5 && Number(x) <= 65, 'barrelGal must be 5..65'),
   initialBarrels: rule(x => int(x) && Number(x) >= 0, 'initialBarrels must be an integer >= 0'),
   utcOffsetH: rule(x => Number(x) >= -12 && Number(x) <= 14, 'utcOffsetH must be -12..14')
@@ -130,7 +127,7 @@ export function settingsOf(raw: unknown): Settings {
     wordOrder: s('wordOrder', 'lowFirst' as WordOrder), unitIdPolicy: s('unitIdPolicy', 'any' as Settings['unitIdPolicy']),
     unitId: n('unitId'), maxConnections: n('maxConnections'), idleTimeoutS: n('idleTimeoutS'),
     unmapped: s('unmapped', 'range' as Settings['unmapped']), partialWrite: s('partialWrite', 'merge' as Settings['partialWrite']),
-    fermenterCapacityL: n('fermenterCapacityL'), beerWellCapacityL: n('beerWellCapacityL'), doublerChargeL: n('doublerChargeL'),
+    beerWellCapacityL: n('beerWellCapacityL'), doublerChargeL: n('doublerChargeL'),
     doublerWaterL: n('doublerWaterL'), barrelGal: n('barrelGal'), angelsSharePctYr: n('angelsSharePctYr'), initialBarrels: n('initialBarrels'),
     dumpBarrelsPerDay: v['dumpBarrelsPerDay'] === undefined || v['dumpBarrelsPerDay'] === null ? 60 : Number(v['dumpBarrelsPerDay']),
     bottlingMtbfMin: n('bottlingMtbfMin'), autoFaults: !!v['autoFaults'], utcOffsetH: n('utcOffsetH')

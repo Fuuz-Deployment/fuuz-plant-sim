@@ -36,4 +36,5 @@ For development, demos and training, not for production use.
 ## The simulator's source
 
 This folder holds the simulator's source and tests. See [SIMULATOR.md](SIMULATOR.md) for the device, its protocol
-and how to run it. Each suite release ships it. It is built on the suite's shared core ([sims/core](../../core)).
+and how to run it. Each suite release ships it. It is a front door around SAP's open-source mock server and does not use the suite's shared
+core.

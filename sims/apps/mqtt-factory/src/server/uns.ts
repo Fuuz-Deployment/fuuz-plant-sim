@@ -34,6 +34,7 @@ export class UnsDevice {
   readonly published: Set<string>;
   readonly sentQ = new Map<string, string>(); readonly sentV = new Map<string, unknown>();   /* tag id → quality / value last published */
   sessBase: string | null = null;                   /* the device path this session connected with */
+  cmdDepth = 0;                                     /* metric levels this session has a /cmd subscription for */
   readonly conn: Conn;
 
   /* published: retained topics an earlier session of this device left on the broker (a rebuild hands them over) */
@@ -55,11 +56,22 @@ export class UnsDevice {
   device(): Device | null { return this.f.device(this.deviceId); }
   base(): string { const d = this.device(); return `${this.f.settings().unsPrefix || 'acme/detroit'}/${d?.options.unsPath || this.f.slug(this.deviceId)}`; }
   env(): string { return this.device()?.options.envelope || this.f.settings().unsEnvelope || 'envelope'; }
+  offline(): boolean { return this.f.offlineDevice === this.deviceId; }   /* Sim_DeviceOffline: connected, but silent */
   start(): void { this.conn.open(); }
 
+  /* one /cmd filter per metric depth; a deeper metric added later gets its own */
+  async subscribeCommands(): Promise<void> {
+    const depth = Math.max(3, ...(this.device()?.tags ?? []).map(t => t.address.metric.split('/').length));
+    if (depth <= this.cmdDepth) { return; }
+    const filters = Array.from({ length: depth }, (_, i) => this.base() + '/+'.repeat(i + 1) + '/cmd').slice(this.cmdDepth);
+    this.cmdDepth = depth;
+    await this.conn.subscribe(filters, 1);
+  }
+
   async _onConnect(c: Conn): Promise<void> {
-    await c.subscribe([this.base() + '/+/cmd', this.base() + '/+/+/cmd', this.base() + '/+/+/+/cmd'], 1);
-    if (await c.publish(this.base() + '/_status', this.status('online'), { qos: 1, retain: true })) { this.published.add(this.base() + '/_status'); }
+    this.cmdDepth = 0;
+    await this.subscribeCommands();
+    if (await c.publish(this.base() + '/_status', this.status(this.offline() ? 'offline' : 'online'), { qos: 1, retain: true })) { this.published.add(this.base() + '/_status'); }
     this.sentQ.clear(); this.sentV.clear();
     await this.publishAll(true);
   }
@@ -108,27 +120,32 @@ export class UnsDevice {
 
   async publishAll(all = false): Promise<void> {
     const d = this.device();
-    if (!d || !this.conn.connected) { return; }
+    if (!d || !this.conn.connected || this.offline()) { return; }
     const l = this.sim.link();
     if (l.latencyMs) { await sleep(l.latencyMs); }
     const env = this.env();
     const changed = !all && this.f.settings().publishMode === 'changed' ? this.f.changedSince(d.id, 'uns') : null;
-    let n = 0;
+    const n = await this.publishTags(d, changed ? d.tags.filter(t => { const v = this.sim.get(t.id); return v && this._report(d, t, v, changed); }) : d.tags);
+    if (this.sim.log.on && n) { this.conn.log('out', `UNS ${this.base()}: ${n} retained message${n > 1 ? 's' : ''} (${env})`); }
+    await this.prune();
+  }
+
+  /* publish these tags now, the way the device's envelope carries them (object: the whole device); returns the messages sent */
+  async publishTags(d: Device, tags: DeviceTag[]): Promise<number> {
+    const env = this.env();
     if (env === 'object') {
       const obj: Record<string, unknown> = { timestamp: this.ts(Date.now()) };
       for (const t of d.tags) { const v = this.sim.get(t.id)!; obj[t.address.metric] = jsonValue(t, v.value); }
-      n += await this._pub(this.base(), JSON.stringify(obj)) ? 1 : 0;
-    } else {
-      for (const t of d.tags) {
-        const v = this.sim.get(t.id);
-        if (!v) { continue; }
-        if (changed && !this._report(d, t, v, changed)) { continue; }
-        if (await this._pub(`${this.base()}/${t.address.metric}`, this.payloadFor(t, v, env))) { n++; this.sentQ.set(t.id, v.quality || 'good'); this.sentV.set(t.id, v.value); }
-        else if (!this.conn.connected) { return; }
-      }
+      return await this._pub(this.base(), JSON.stringify(obj)) ? 1 : 0;
     }
-    if (this.sim.log.on && n) { this.conn.log('out', `UNS ${this.base()}: ${n} retained message${n > 1 ? 's' : ''} (${env})`); }
-    await this.prune();
+    let n = 0;
+    for (const t of tags) {
+      const v = this.sim.get(t.id);
+      if (!v) { continue; }
+      if (await this._pub(`${this.base()}/${t.address.metric}`, this.payloadFor(t, v, env))) { n++; this.sentQ.set(t.id, v.quality || 'good'); this.sentV.set(t.id, v.value); }
+      else if (!this.conn.connected) { break; }
+    }
+    return n;
   }
 
   /* tombstone every retained topic this device published that it no longer uses */
@@ -172,14 +189,13 @@ export class UnsDevice {
     const v = unsCommandValue(text);   /* JSON, { "value": … } unwrapped, or the text */
     try {
       this.sim.write(tag.id, v, 'client');
-      const nv = this.sim.get(tag.id)!;
-      this._pub(`${this.base()}/${metric}`, this.payloadFor(tag, nv, this.env())).then(ok => { if (ok) { this.sentQ.set(tag.id, nv.quality || 'good'); this.sentV.set(tag.id, nv.value); } });
+      if (!this.offline()) { void this.publishTags(d, [tag]); }
     } catch (e) { this.conn.log('error', `UNS write ${metric} refused: ${(e as Error).message}`); }
   }
 
-  /* Retained flood / clear (scenario controls). */
-  async flood(n: number): Promise<void> { for (let i = 0; i < n; i++) { await this.conn.publish(`${this.base()}/_flood/${i}`, JSON.stringify({ value: i, timestamp: Date.now() }), { retain: true }); } }
-  async clearFlood(n: number): Promise<void> { for (let i = 0; i < n; i++) { await this.conn.publish(`${this.base()}/_flood/${i}`, '', { retain: true }); } }
+  /* Retained flood / clear (scenario controls); base: the path the flood went to. */
+  async flood(base: string, n: number): Promise<void> { for (let i = 0; i < n; i++) { await this.conn.publish(`${base}/_flood/${i}`, JSON.stringify({ value: i, timestamp: Date.now() }), { retain: true }); } }
+  async clearFlood(base: string, n: number): Promise<void> { for (let i = 0; i < n; i++) { await this.conn.publish(`${base}/_flood/${i}`, '', { retain: true }); } }
 
   /* retired: the topics were cleared, so do not leave an offline _status behind either */
   async stop({ retired = false }: { retired?: boolean } = {}): Promise<void> {

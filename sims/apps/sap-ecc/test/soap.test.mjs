@@ -90,8 +90,15 @@ test('the LUW across requests: commit only counts with the sap-contextid cookie'
   const c = await soap('BAPI_TRANSACTION_COMMIT', { WAIT: 'X' }, { cookie: b.cookie });
   assert.equal(c.status, 200);
   assert.equal(c.res.RETURN.TYPE, '');
+  assert.equal(c.cookie, 'sap-contextid=', 'nothing open any more: the session ends with the commit');
+  assert.ok(!(await t.api('GET', '/api/ecc/summary')).sessions.some(s => s.last === 'BAPI_TRANSACTION_COMMIT'));
   assert.equal(await exists(b.res.MATERIALDOCUMENT, b.res.MATDOCUMENTYEAR), true);
   await fetch(`${t.base}/sap/bc/soap/rfc?sap-sessioncmd=logoff`, { method: 'POST', headers: { cookie: b.cookie } });
+});
+
+test('a cookie that does not decode (another application of the host) does not matter', async () => {
+  const r = await soap('RFC_PING', {}, { cookie: 'other=%zz' });
+  assert.equal(r.status, 200);
 });
 
 test('production order BAPIs commit themselves over SOAP too', async () => {

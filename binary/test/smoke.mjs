@@ -95,7 +95,7 @@ try {
   assert.ok(wiz.gateway && 'docker' in wiz.gateway && wiz.commands.up.includes('up -d'), JSON.stringify(wiz).slice(0, 300));
   console.log('setup: docker ' + JSON.stringify(wiz.gateway.docker) + ', gateway ' + JSON.stringify(wiz.gateway.container));
   const setup = await json(CONSOLE + '/api/hub/mcp');
-  assert.ok(setup.claudeCode.startsWith('claude mcp add fuuz-sim -- ') && setup.args.includes('mcp'), JSON.stringify(setup));
+  assert.ok(/^claude mcp add fuuz-sim --env \S*FUUZ_SIM_HOME=.* -- /.test(setup.claudeCode) && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();
   assert.match(page, /<div id="root">|<script/i, 'console index.html');
   const info = await json(CONSOLE + '/api/hub/info');
@@ -193,8 +193,13 @@ try {
   const cli = await runExe('types', '--json');
   assert.equal(cli.code, 0);
   assert.ok(JSON.parse(cli.out).data.some(t => t.id === 'smoke-plant' && t.custom), 'fuuz-sim types sees it');
-  const cfg = await runExe('mcp-config');
+  const cfg = await runExe('mcp-config', '--hub-port', '4999');
   assert.ok(cfg.out.includes('mcpServers') && cfg.out.includes(path.basename(exe)), cfg.out);
+  assert.ok(cfg.out.includes('"4999"') && cfg.out.includes('--env ') && cfg.out.includes('"FUUZ_SIM_HOME"'), 'the setup keeps the dashboard port and the home\n' + cfg.out);
+  for (const args of [['--port', 'abc'], ['--bogus'], ['mcp', '--hub-port', '0'], ['constructor']]) { assert.equal((await runExe(...args)).code, 2, args.join(' ') + ' is a usage error'); }
+  const notices = await fetch('http://localhost:' + P.console + '/third-party-notices.txt').then(r => r.text());
+  assert.ok(/^Third-party notices/.test(notices) && notices.includes('react@') && notices.includes('Node.js v'), 'the third-party notices are served');
+  assert.match(await fetch('http://localhost:' + P.console + '/license.txt').then(r => r.text()), /Apache License/, 'the licence is served');
   await stop(run);
   console.log('SMOKE OK');
 } catch (e) {

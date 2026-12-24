@@ -27,7 +27,7 @@ export function loadPlant(root, type, size = 'M') {
   const cat = safeCatalog(root);
   const profile = cat.profiles.get(type);
   if (!profile) { throw httpError(404, 'unknown plant type ' + type + (cat.error ? ' (' + cat.error + ')' : '')); }
-  if (!profile.sizes || !profile.sizes[size]) { throw httpError(400, 'plant type ' + type + ' has no size ' + size); }
+  if (!profile.sizes || !Object.hasOwn(profile.sizes, size)) { throw httpError(400, 'plant type ' + type + ' has no size ' + size); }
   const binding = cat.bindings.get(type) || null;
   const plant = resolvePlant({ profile, archetypes: cat.archetypes, binding, size });
   return { plant, profile, binding, catalog: cat };

@@ -31,6 +31,10 @@ const VIEWS = {
   'zpl-printer': () => import('./PrinterView.jsx')
 };
 
+/* what a simulator shows under its scene, 3D floor and drawing alike */
+const PANELS = { 'mqtt-amr-fleet': lazy(() => import('./AmrTransactions.jsx')) };
+export const panelFor = appId => PANELS[appId];
+
 const cache = new Map();
 export const viewFor = appId => {
   if (!VIEWS[appId]) { return GenericView; }

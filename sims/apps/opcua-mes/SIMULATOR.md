@@ -121,3 +121,7 @@ The result lands in `ReturnStatus` / `ResultText` / `LastJobOrderID`, and `Seq` 
 `methodDelayMs`; and as JSON: `workCenters`, `items`, `materials`, `operators`, `shifts`.
 Endpoint and security changes restart the OPC UA server; master data changes restart the MES
 engine with a fresh schedule.
+
+Finished jobs (Ended.Closed, Aborted) stay until the list comes within two of `maxJobOrders`; then the rolling
+schedule's own go first and a client's last. With the preset (20 jobs, about 16 of them open) the last one or two of a
+client's finished jobs stay readable: read the result when the job ends, or set `autoSchedule` to false to keep more.

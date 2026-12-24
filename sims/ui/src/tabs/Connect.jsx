@@ -72,20 +72,22 @@ export default function Connect({ state }) {
 
   const gw = status?.gateway;
   const link = gatewayLink(state.clients, state.meta);
-  const readingNow = state.clients.length > 0;
+  /* a simulator that publishes to a broker cannot see who reads it: its clients are its own sessions, so you tick the last step */
+  const publisher = !!link.publisher;
+  const readingNow = !publisher && state.clients.length > 0;
   /* Once the gateway has read this simulator, the gateway, pairing, package and "see it live" steps stay done: the
      gateway reconnects between polls, so the client list comes and goes, and the page must not flicker with it. */
   useEffect(() => {
     if (readingNow && !ticks.live) { tick('live', true); }
   }, [readingNow]); // eslint-disable-line react-hooks/exhaustive-deps
-  const reading = readingNow || !!ticks.live;
+  const reading = readingNow || (!publisher && !!ticks.live);
   const steps = {
     sim: state.connected ? 'done' : 'bad',
     gateway: reading ? 'done' : !gw ? 'waiting' : gw.up ? 'done' : 'bad',
     pair: reading ? 'done' : ticks.pair ? 'done' : undefined,
     pkg: reading || ticks.pkg ? 'done' : undefined,
     role: ticks.role ? 'done' : undefined,
-    live: reading ? 'done' : 'waiting'
+    live: reading || (publisher && ticks.live) ? 'done' : publisher ? undefined : 'waiting'
   };
   const doneCount = Object.values(steps).filter(s => s === 'done').length;
   const total = Object.keys(steps).length;
@@ -109,10 +111,10 @@ export default function Connect({ state }) {
 
         <Step n={2} title="Gateway running" status={steps.gateway}>
           The Fuuz device gateway runs in Docker next to the simulators, shared by all of them.
-          {gw && !gw.up && <> It is not answering yet ({gw.error}). It takes up to a minute after install; if it stays like this, run the installer again.</>}
+          {gw && !gw.up && <> It is not answering yet{gw.error ? ` (${gw.error})` : ''}. It takes up to a minute to start; if it stays like this, check it in Docker.</>}
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }} title={link.detail}>
             <StatusDot status={link.tone} pulse={link.tone === 'ok' && !allDone} size={10} />
-            <span>Heartbeat seen by the simulator: <b>{link.label}</b>{link.gateways?.length ? <> ({link.detail})</> : null}</span>
+            <span>{publisher ? 'Link to the MQTT broker' : 'Heartbeat seen by the simulator'}: <b>{link.label}</b>{link.gateways?.length ? <> ({link.detail})</> : null}</span>
           </Box>
         </Step>
 
@@ -131,9 +133,12 @@ export default function Connect({ state }) {
           <ol>
             <li>{f.packageUrl
               ? <>Download <Link href={f.packageUrl} {...ext}>{f.packageName || 'the package'}{f.packageVersion ? ` ${f.packageVersion}` : ''}</Link>.</>
-              : <>Get <b>{f.packageName || 'the package'}</b>{f.packageVersion ? ` ${f.packageVersion}` : ''} from the Fuuz Marketplace.</>}</li>
-            <li>In Fuuz, open <b>Packages</b> (search the menu for it) and install the file.</li>
+              : <>In Fuuz Kōjō, open this simulator&apos;s <b>Fuuz package</b> tab and copy the install URL of <b>{f.packageName || 'the package'}</b>{f.packageVersion ? ` ${f.packageVersion}` : ''}.</>}</li>
+            <li>{f.packageUrl
+              ? <>In Fuuz, open <b>Package Management › Fuuz Packages › Manual Installation</b> and install the file.</>
+              : <>In Fuuz, open <b>Package Management › Fuuz Packages › Manual Installation</b>, choose <b>Install From URL</b>, paste it, click <b>Standalone</b> until its box is empty (the install button stays disabled until you click it), and install.</>}</li>
             <li>It creates {devices.length ? <>the device{devices.length > 1 ? 's' : ''} {devices.map((d, i) => <span key={d.id}>{i ? ', ' : ''}<Box component="span" sx={MONO}>{d.id}</Box>{d.address ? <span> ({d.address})</span> : null}</span>)}</> : 'the devices'}, their subscriptions and the dashboard, all bound to {f.gatewayName}.</li>
+            <li>Restart the gateway so it loads the new devices.</li>
           </ol>
         </Step>
 
@@ -147,8 +152,10 @@ export default function Connect({ state }) {
           </ol>
         </Step>
 
-        <Step n={6} title="See it live" status={steps.live}>
-          {readingNow
+        <Step n={6} title="See it live" status={steps.live} manual={publisher} onToggle={v => tick('live', v)}>
+          {publisher
+            ? <>This simulator publishes to the MQTT broker and the gateway reads it there, so it cannot see the gateway from here. Open the dashboard: its values should change every few seconds.</>
+            : readingNow
             ? <>The gateway is reading this simulator ({state.clients.length} connection{state.clients.length > 1 ? 's' : ''}, see Clients).</>
             : reading ? <>Done: the gateway has read this simulator. It reconnects on its own schedule, so Clients can be empty between reads.</>
             : <>Waiting for the gateway to connect to the simulator. That happens once it is paired and the package is installed.</>}

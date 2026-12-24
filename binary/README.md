@@ -95,6 +95,11 @@ plus **Remove with its data**.
   `https://github.com/owner/name/releases/latest/download/sims.json`, `owner/name@1.2.0` pins
   `.../releases/download/v1.2.0/sims.json`; also an https URL of a `sims.json`, or a folder (or `sims.json`) on this
   computer with the archives next to it. Archives come from each entry's `url`, else next to the listing.
+- **Signed**: Fuuz's release signs its listing (`sims.json.sig`, Ed25519; the public keys are in
+  `src/release-keys.mjs`). From `Fuuz-Deployment/factory-simulation-suite` a listing that is not signed, a pinned
+  release that carries another release's listing, or a "latest" older than the app, is refused, also when that
+  repository is given as a URL. The signature covers the simulators, not the app's own download. Any other source is not checked and is shown as not
+  signed by Fuuz.
 - **Install**: download, check the size and sha256 against the listing (a mismatch stops it, nothing changes), unpack
   into `<data>/sims/<id>.tmp-<pid>` (Node only, no `tar` needed; entries outside the folder are refused), check its
   `install/sim.json` id, then move it to `<data>/sims/<id>`.
@@ -106,6 +111,10 @@ plus **Remove with its data**.
   Simulators in a `--sims-dir` or a suite checkout are never deleted.
 - **Start**: as before, `fuuz-sim <start>` (the release's `dist/main.js`) in the folder with `sim.json`'s env,
   `UI_PORT` and `STATE_FILE`, on fuuz-sim's own Node 22 (so `node:sqlite` for sap-ecc).
+- **This computer only**: each simulator's own page and control API listen on 127.0.0.1 (`UI_HOST`, set by fuuz-sim),
+  like the dashboard. Its protocol ports stay open to the network, for the Fuuz gateway in Docker. Two pages stay open
+  because Fuuz reads that same port: the weigh scale (its package calls the REST API on 7141) and SAP Gateway OData
+  (8122 is the OData service itself).
 - **What it needs**: a simulator with `needs: ["broker"]` shows "Needs the shared MQTT broker" until port 1883
   answers, with the `docker compose -p fuuz-sims-broker -f broker.compose.yml up -d` command; one whose env binds an
   address this computer does not have (198.18.0.x) shows the command to add it for this OS (as
@@ -267,7 +276,8 @@ the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `rem
 `POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
 `POST /api/hub/quit`. The dashboard (4880) and the control API (4851) listen on
 127.0.0.1 and ::1 only, answer only a `localhost` Host, and take changes only from their own page (Origin). OPC UA and
-the simulators' own ports stay reachable from the network, for the Fuuz gateway.
+the simulators' protocol ports stay reachable from the network, for the Fuuz gateway; their own pages do not (This
+computer only, above).
 
 **Shortcuts.** The first start makes them (not with `--no-shortcuts` or `FUUZ_SIM_NO_SHORTCUTS=1`);
 `fuuz-sim install-shortcuts` makes or refreshes them and `fuuz-sim uninstall-shortcuts` removes
@@ -288,7 +298,7 @@ A shell-script app can do neither, so the app has to stay and handle "reopen".
 ## The MCP server
 `fuuz-sim mcp` (`cli/src/mcp.mjs`) follows the MCP specification (modelcontextprotocol.io), over stdio:
 - **Protocol versions**: 2025-11-25 and older (`initialize`) and 2026-07-28 (`server/discover`, the version in each
-  request's `_meta`). An unsupported version gets -32602 with the supported ones.
+  request's `_meta`). An unsupported version gets -32022 with the supported ones.
 - **Skills**: the plant authoring skill, from the repo's `.claude/skills/` (the build copies it in), is served through
   the skills extension (`io.modelcontextprotocol/skills`), as resources (`skill://plant-sim-authoring/SKILL.md`) and
   as a prompt. The server's `instructions` tell the assistant to read it first.
@@ -445,9 +455,11 @@ RFC calls, OData `$batch`).
   1. Bundles the app with esbuild. Every `import.meta.*` is rewritten to the same path inside the
      runtime folder.
   2. Bundles the backfill worker.
-  3. Copies the data: the plants, hierarchy, schemas, DDL, console build, nodesets, and the
+  3. Copies the data: the plants, hierarchy, schemas and what their fields mean, DDL, console build, nodesets, and the
      `package.json` of packages that look themselves up.
-  4. Gzips everything into `runtime.pack`.
+  4. Writes `LICENSE.txt` (this project's own licence) and `THIRD_PARTY_NOTICES.txt` (`notices.mjs`): the licence of every bundled package, the console's and
+     Node's included. A package without a licence text stops the build. About links to both.
+  5. Gzips everything into `runtime.pack`.
 - `build.mjs exe --target <os-arch>`:
   1. Makes the SEA blob with this Node (22.x).
   2. Injects it (postject) into the official Node binary of the same version for the target. For

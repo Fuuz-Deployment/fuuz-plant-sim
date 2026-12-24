@@ -39,8 +39,8 @@ test('settings: every preset passes, and its plant program', () => {
   assert.deepEqual(cheeseErrors(undefined), []);
   assert.deepEqual(cheeseErrors({}), []);
   assert.deepEqual(cheeseErrors(DEFAULTS), []);
-  assert.deepEqual(cheeseErrors({ tankerIntervalMin: '30', blockKg: '20', vatRecipes: ['MOZZ-LMPS'], faultMtbfH: { PKG_SEAL_FAULT: '0' }, other: 'kept' }), []);
-  assert.deepEqual(cheeseErrors({ recipes: { X: { fillL: '15000', product: 'cheddar' } }, vatRecipes: ['X', 'CHEDDAR-MILD'] }), []);
+  assert.deepEqual(cheeseErrors({ tankerIntervalMin: 30, blockKg: 20, vatRecipes: ['MOZZ-LMPS'], faultMtbfH: { PKG_SEAL_FAULT: 0 }, other: 'kept' }), []);
+  assert.deepEqual(cheeseErrors({ recipes: { X: { fillL: 15000, product: 'cheddar' } }, vatRecipes: ['X', 'CHEDDAR-MILD'] }), []);
   assert.deepEqual(validateSettings({ cheese: { tankerIntervalMin: 30 } }), []);
 });
 
@@ -84,7 +84,10 @@ test('settings.cheese: each bad value is named, in the old order and words', () 
   assert.deepEqual(cheeseErrors({ vatRecipes: Array(7).fill('CHEDDAR-MILD') }), ['cheese.vatRecipes must list 1-6 recipe names (one per vat)']);
   assert.deepEqual(cheeseErrors({ vatRecipes: 'CHEDDAR-MILD' }), ['cheese.vatRecipes must list 1-6 recipe names (one per vat)']);
   assert.deepEqual(cheeseErrors({ vatRecipes: ['A', 'A', 5] }), ['cheese.vatRecipes: unknown recipe A', 'cheese.vatRecipes: unknown recipe A', 'cheese.vatRecipes: unknown recipe 5']);
-  assert.deepEqual(cheeseErrors({ tankerIntervalMin: 'soon', blockKg: null, shipBlocksPerH: null }), ['cheese.tankerIntervalMin must be 1..1440', 'cheese.blockKg must be 1..300']);
+  assert.deepEqual(cheeseErrors({ tankerIntervalMin: 'soon', blockKg: null, shipBlocksPerH: null }), ['cheese.tankerIntervalMin must be 1..1440', 'cheese.blockKg must be 1..300', 'cheese.shipBlocksPerH must be 0..10000']);
+  /* the plant calculates with these: a number in quotes would join as text */
+  assert.deepEqual(cheeseErrors({ blockKg: '20', faultMtbfH: { PKG_SEAL_FAULT: '1' }, recipes: { X: { fillL: '15000' } } }), ['cheese.recipes.X.fillL must be a positive number', 'cheese.blockKg must be 1..300', 'cheese.faultMtbfH must be { KIND: hours ≥ 0 }']);
+  for (const tankerVolumeL of [null, 5, {}, { min: 20000, max: 10000 }, { min: 'a', max: 20000 }]) { assert.deepEqual(cheeseErrors({ tankerVolumeL }), ['cheese.tankerVolumeL must be { min, max } in litres, 1000..60000'], JSON.stringify(tankerVolumeL)); }
   assert.deepEqual(cheeseErrors({ faultMtbfH: 5 }), ['cheese.faultMtbfH must be { KIND: hours ≥ 0 }']);
   assert.deepEqual(cheeseErrors({ faultMtbfH: { VAT_AGITATOR: 'often' } }), ['cheese.faultMtbfH must be { KIND: hours ≥ 0 }']);
   /* values that used to throw inside validateSettings are now named */
@@ -94,12 +97,13 @@ test('settings.cheese: each bad value is named, in the old order and words', () 
   assert.deepEqual(validateSettings({ slot: 300, cheese: { blockKg: 0 } }), ['slot must be an integer 0..255', 'cheese.blockKg must be 1..300']);
 });
 
-test('cheeseConfigOf: the defaults under settings.cheese, a recipe replaced whole', () => {
+test('cheeseConfigOf: the defaults under settings.cheese, a recipe given in part keeps the rest of its default', () => {
   assert.deepEqual(cheeseConfigOf(undefined), cheeseConfigOf({}));
   assert.equal(cheeseConfigOf({}).tankerIntervalMin, 50);
   const c = cheeseConfigOf({ cheese: { tankerIntervalMin: 30, recipes: { X: { fillL: 9000 } }, faultMtbfH: { PKG_SEAL_FAULT: 0 } } });
   assert.equal(c.tankerIntervalMin, 30);
-  assert.deepEqual(c.recipes.X, { fillL: 9000 });
+  assert.deepEqual(c.recipes.X, { ...c.recipes['CHEDDAR-MILD'], fillL: 9000 });
+  assert.equal(cheeseConfigOf({ cheese: { recipes: { X: { product: 'mozzarella' } } } }).recipes.X.cookTemp, c.recipes['MOZZ-LMPS'].cookTemp);
   assert.equal(c.recipes['CHEDDAR-MILD'].fillL, 18000);
   assert.equal(c.faultMtbfH.PKG_SEAL_FAULT, 0);
   assert.equal(c.faultMtbfH.VAT_AGITATOR, 300);

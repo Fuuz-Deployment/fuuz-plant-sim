@@ -48,6 +48,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
 export const SEED_FILE = path.join(ROOT, 'data', 'ecc-plant-1000.json');
 const MODIFY = new Set(['POST', 'PUT', 'PATCH', 'MERGE', 'DELETE']);
+const MAX_SESSIONS = 1000;
 
 /* what the gate hook answers instead of the request: a status, a text or JSON body, headers */
 export interface GateAnswer { status: number; body: unknown; headers?: Record<string, string> }
@@ -87,8 +88,16 @@ export async function start(opts: StartOptions = {}): Promise<S4Server> {
   const world = { S: fresh() };
   const engine = new Engine({ schema, handlers: HANDLERS, world, metadataDir: path.join(ROOT, 'service'), clock });
   const realm = `SAP NetWeaver Application Server [${sid}/${client}]`;
-  const tokens = new Map<string, string>();   /* token -> user */
-  const reset = () => { world.S = fresh(); tokens.clear(); };
+  /* security sessions, as SAP Gateway keeps them: the SAP_SESSIONID cookie -> who logged on and the CSRF token, which is
+     good only with that cookie. The oldest go when a client that never sends its cookie back piles them up */
+  const sessions = new Map<string, { user: string; token: string }>();
+  const cookieName = `SAP_SESSIONID_${sid}_${client}`;
+  const sessionOf = (req: IncomingMessage, user: string) => {
+    const id = String(req.headers.cookie || '').split(';').map(c => c.trim()).find(c => c.startsWith(`${cookieName}=`))?.slice(cookieName.length + 1);
+    const s = id ? sessions.get(id) : undefined;
+    return s?.user === user ? s : undefined;
+  };
+  const reset = () => { world.S = fresh(); sessions.clear(); };
 
   const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
@@ -179,12 +188,17 @@ export async function start(opts: StartOptions = {}): Promise<S4Server> {
       const asked = String(req.headers['x-csrf-token'] || '');
       const headers: Record<string, string> = { dataserviceversion: '2.0' };
       if (!MODIFY.has(method) && asked.toLowerCase() === 'fetch') {
-        const token = crypto.randomBytes(18).toString('base64');
-        tokens.set(token, u.user);
-        headers['x-csrf-token'] = token;
-        headers['set-cookie'] = `SAP_SESSIONID_${sid}_${client}=${crypto.randomBytes(16).toString('hex')}; path=/; HttpOnly`;
+        let s = sessionOf(req, u.user);
+        if (!s) {
+          const id = crypto.randomBytes(16).toString('hex');
+          s = { user: u.user, token: crypto.randomBytes(18).toString('base64') };
+          sessions.set(id, s);
+          if (sessions.size > MAX_SESSIONS) { sessions.delete(sessions.keys().next().value as string); }
+          headers['set-cookie'] = `${cookieName}=${id}; path=/; HttpOnly`;
+        }
+        headers['x-csrf-token'] = s.token;
       }
-      if (MODIFY.has(method) && (!asked || tokens.get(asked) !== u.user)) {
+      if (MODIFY.has(method) && (!asked || sessionOf(req, u.user)?.token !== asked)) {
         res.writeHead(403, { 'x-csrf-token': 'Required', 'content-type': 'text/plain' });
         res.end('CSRF token validation failed');
         note(u, 403, service, rest.slice(service.length), 'CSRF token validation failed');

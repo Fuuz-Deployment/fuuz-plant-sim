@@ -80,16 +80,23 @@ export const BOOL_FIELDS = ['cduAPump1Fail', 'cduAPump2Fail', 'cduBPump1Fail', '
 const POSITIVE = ['checkpointEveryMin', 'checkpointS', 'restartS', 'iterationS'] as const;
 const TRAY = /^r0[1-4]-ct(0[1-9]|1[0-8])$/;
 const GPU = /^r0[1-4]-ct(0[1-9]|1[0-8]):[0-3]$/;
-const SETTING_KEYS = ['trainingRacks', ...POSITIVE, ...BOOL_FIELDS, 'blockedTray', 'xidGpu', 'unmapped'] as const;
+/* [lowest, highest] */
+const BOUNDS = {
+  inferencePeakPct: [0, 100], inferenceTroughPct: [0, 100], gpuSlowdownC: [30, 150], gpuShutdownC: [30, 150],
+  startHour: [0, 24], outdoorMeanC: [-60, 60], outdoorSwingC: [0, 60], outdoorOffsetC: [-60, 60]
+} as const;
+const BOUNDED = Object.keys(BOUNDS) as Array<keyof typeof BOUNDS>;
+const SETTING_KEYS = ['trainingRacks', ...POSITIVE, ...BOOL_FIELDS, 'blockedTray', 'xidGpu', 'unmapped', ...BOUNDED] as const;
 
 /* checked on the settings merged over the defaults (as before: an absent key is its default), in the old order */
 const SettingsChecks = Schema.Struct({
   trainingRacks: rule(x => Number.isInteger(Number(x)) && Number(x) >= 0 && Number(x) <= 4, 'trainingRacks must be 0..4'),
-  ...Object.fromEntries(POSITIVE.map(k => [k, rule(x => Number(x) > 0, k + ' must be > 0')])) as Record<typeof POSITIVE[number], ReturnType<typeof rule>>,
+  ...Object.fromEntries(POSITIVE.map(k => [k, rule(x => Number(x) > 0 && Number.isFinite(Number(x)), k + ' must be > 0')])) as Record<typeof POSITIVE[number], ReturnType<typeof rule>>,
   ...Object.fromEntries(BOOL_FIELDS.map(k => [k, rule(x => typeof x === 'boolean', k + ' must be true or false')])) as Record<typeof BOOL_FIELDS[number], ReturnType<typeof rule>>,
   blockedTray: rule(x => !x || TRAY.test(String(x)), 'blockedTray must look like r02-ct07'),
   xidGpu: rule(x => !x || GPU.test(String(x)), 'xidGpu must look like r03-ct11:2'),
-  unmapped: rule(x => x === undefined || x === 'zero' || x === 'exception', 'unmapped must be zero or exception')
+  unmapped: rule(x => x === undefined || x === 'zero' || x === 'exception', 'unmapped must be zero or exception'),
+  ...Object.fromEntries(BOUNDED.map(k => [k, rule(x => Number(x) >= BOUNDS[k][0] && Number(x) <= BOUNDS[k][1], `${k} must be ${BOUNDS[k][0]}..${BOUNDS[k][1]}`)])) as Record<keyof typeof BOUNDS, ReturnType<typeof rule>>
 });
 const decodeSettingsResult = Schema.decodeUnknownResult(SettingsChecks, ALL);
 
@@ -97,7 +104,9 @@ const decodeSettingsResult = Schema.decodeUnknownResult(SettingsChecks, ALL);
 export function settingsErrors(raw: unknown): string[] {
   const s: Record<string, unknown> = { ...SETTINGS_DEFAULTS, ...(isRecord(raw) ? raw : {}) };
   /* every key present (undefined when unset), so each rule runs on what the old code saw */
-  return messages(decodeSettingsResult(Object.fromEntries(SETTING_KEYS.map(k => [k, s[k]]))));
+  const errors = messages(decodeSettingsResult(Object.fromEntries(SETTING_KEYS.map(k => [k, s[k]]))));
+  if (!errors.length && Number(s['gpuShutdownC']) <= Number(s['gpuSlowdownC'])) { errors.push('gpuShutdownC must be above gpuSlowdownC'); }
+  return errors;
 }
 
 /* ── tag addresses ── */
@@ -133,10 +142,12 @@ export function writeMultipleError(w: { qty: number; byteCount: number; pduLengt
 
 /* ── Prometheus /api/v1/query ── */
 
+/* Unix seconds of a time parameter: a number, or an RFC 3339 time; NaN when it is neither */
+export const promTime = (t: string): number => (/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)$/i.test(t) ? Date.parse(t) / 1000 : t.trim() === '' ? NaN : Number(t));
 const EMPTY_QUERY = 'invalid parameter "query": empty query';
 const PromQuery = Schema.Struct({
   query: Schema.String.annotate(msg(EMPTY_QUERY)).check(Schema.makeFilter(q => q.length > 0, msg(EMPTY_QUERY))),
-  time: Schema.NullOr(Schema.String)
+  time: Schema.NullOr(Schema.String).check(Schema.makeFilter(t => !t || Number.isFinite(promTime(t)) || `invalid parameter "time": cannot parse ${JSON.stringify(t)} to a valid timestamp`))
 });
 const decodePromQueryResult = Schema.decodeUnknownResult(PromQuery);
 

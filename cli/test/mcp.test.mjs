@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { TOOLS, frontmatter, SKILLS_EXTENSION } from '../src/mcp.mjs';
+import { TOOLS, frontmatter, argumentError, serveMcp, SKILLS_EXTENSION } from '../src/mcp.mjs';
 import crypto from 'node:crypto';
+import { PassThrough } from 'node:stream';
 import { COMMANDS } from '../src/cli.mjs';
 
 const CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -157,7 +158,8 @@ test('instructions and the authoring skill, over both protocol eras', async () =
     assert.equal(read.contents[0].mimeType, 'text/markdown');
     await assert.rejects(c.request('resources/read', { _meta: meta, uri: 'skill://nope/SKILL.md' }), e => e.code === -32602);
     await assert.rejects(c.request('resources/read', { uri: 'skill://nope/SKILL.md' }), e => e.code === -32002, 'the 2025 code without the 2026 _meta');
-    await assert.rejects(c.request('tools/list', { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }), /Unsupported protocol version/);
+    await assert.rejects(c.request('tools/list', { _meta: { ...meta, 'io.modelcontextprotocol/protocolVersion': '2099-01-01' } }), e => e.code === -32022 && /Unsupported protocol version/.test(e.message));
+    await assert.rejects(c.request('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } }), e => e.code === -32602, 'the client\'s capabilities are required');
 
     const res = await c.request('resources/list');
     assert.ok(res.resources.some(r => r.uri === skill.uri && r.mimeType === 'text/markdown'));
@@ -170,4 +172,73 @@ test('instructions and the authoring skill, over both protocol eras', async () =
     assert.equal((await c.request('tools/list', { _meta: meta })).resultType, 'complete');
     assert.deepEqual(c.stray, []);
   } finally { await c.close(); }
+});
+
+/* the server on streams: lines in → the messages it wrote, once the input has ended */
+async function exchange(lines, { extraTools = {}, base = {} } = {}) {
+  const input = new PassThrough(), output = new PassThrough();
+  let text = '';
+  output.on('data', d => { text += d; });
+  const done = serveMcp({ base: { roots: [REPO], writeRoot: REPO, api: 'http://127.0.0.1:9', fetch: globalThis.fetch, prog: 'plant-sim', ...base }, info: { name: 't', version: '0' }, input, output, log: () => {}, extraTools });
+  input.end(lines.map(l => (typeof l === 'string' ? l : JSON.stringify(l)) + '\n').join(''));
+  await done;
+  return text.trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+}
+const rpc = (id, method, params) => ({ jsonrpc: '2.0', ...(id === undefined ? {} : { id }), method, params });
+const toolCall = (id, name, args) => rpc(id, 'tools/call', { name, arguments: args });
+
+test('lines that are not requests: an error for a bad one, silence for a notification or a response, and the server goes on', async () => {
+  const out = await exchange(['null', '5', '{bad', { jsonrpc: '2.0', id: 1 }, { jsonrpc: '2.0', id: null, method: 'ping' }, { jsonrpc: '2.0', id: 9, result: {} },
+    rpc(undefined, 'tools/list'), toolCall(undefined, 'delete_plant', { plantType: 'x' }), rpc(2, 'ping')]);
+  assert.deepEqual(out.map(m => [m.id, m.error?.code ?? 'ok']).sort(), [[null, -32600], [null, -32600], [null, -32700], [1, -32600], [null, -32600], [2, 'ok']].sort());
+});
+
+test('batches: answered as one in 2025-03-26, refused in every other version', async () => {
+  const init = v => rpc(1, 'initialize', { protocolVersion: v });
+  const batch = [rpc(2, 'ping'), rpc(undefined, 'notifications/initialized'), rpc(3, 'ping')];
+  const old = await exchange([init('2025-03-26'), batch]);
+  assert.deepEqual(old.find(Array.isArray).map(m => m.id), [2, 3]);
+  assert.equal((await exchange([init('2025-06-18'), batch])).find(m => m.id === null).error.code, -32600);
+});
+
+test('arguments are checked before a tool runs, extra tools included; inherited names are no tool', async () => {
+  const ran = [];
+  const extraTools = { assign: { description: 'd', inputSchema: { type: 'object', properties: { simulator: { type: 'string' }, tenant: { type: 'string' } }, required: ['simulator'], additionalProperties: false }, run: async a => { ran.push(a); return {}; } } };
+  const out = await exchange([toolCall(1, 'assign', { simulator: 's', tenantId: 'B' }), toolCall(2, 'assign', {}), toolCall(3, 'assign', { simulator: 's', tenant: null }), toolCall(4, 'constructor', {}), toolCall(5, 'preview_plant', { plantType: 'food-beverage', size: 5 })], { extraTools });
+  const at = id => out.find(m => m.id === id);
+  assert.match(at(1).result.content[0].text, /unknown argument tenantId \(known: simulator, tenant\)/);
+  assert.equal(at(1).result.isError, true);
+  assert.match(at(2).result.content[0].text, /simulator is required/);
+  assert.equal(at(3).result.isError, false);
+  assert.equal(at(4).error.code, -32602);
+  assert.match(at(5).result.content[0].text, /size must be a string/);
+  assert.deepEqual(ran, [{ simulator: 's', tenant: null }]);
+
+  const speed = TOOLS.set_speed.inputSchema;
+  assert.equal(argumentError(speed, { timeFactor: 60 }), null);
+  assert.match(argumentError(speed, { timeFactor: 9999 }), /from 0.1 to 600/);
+  assert.match(argumentError(TOOLS.start_plant.inputSchema, { plantType: 'x', seed: 1.5 }), /seed must be an integer/);
+  assert.match(argumentError(TOOLS.list_archetypes.inputSchema, { kind: 'bogus' }), /one of machine, module/);
+  assert.match(argumentError(speed, []), /must be an object/);
+});
+
+test('tool calls run one at a time, in order', async () => {
+  const log = [];
+  const tool = (name, ms) => ({ description: name, inputSchema: { type: 'object', properties: {}, required: [], additionalProperties: false }, run: async () => { log.push(name + ' starts'); await new Promise(r => setTimeout(r, ms)); log.push(name + ' ends'); if (name === 'save') { throw new Error('no'); } return {}; } });
+  await exchange([toolCall(1, 'save', {}), toolCall(2, 'start', {})], { extraTools: { save: tool('save', 50), start: tool('start', 0) } });
+  assert.deepEqual(log, ['save starts', 'save ends', 'start starts', 'start ends']);
+});
+
+test('shipped plants are read-only over MCP in a checkout too, and tools that overwrite say so', async () => {
+  const file = path.join(REPO, 'profiles', 'food-beverage', 'profile.json'), before = fs.readFileSync(file, 'utf8');
+  const root = scratchRoot();
+  fs.mkdirSync(path.join(root, 'profiles', 'food-beverage'));
+  fs.writeFileSync(path.join(root, 'profiles', 'food-beverage', 'profile.json'), before);
+  const out = await exchange([toolCall(1, 'save_plant', { profile: { id: 'food-beverage' } }), toolCall(2, 'delete_plant', { plantType: 'food-beverage' }), toolCall(3, 'delete_archetype', { id: 'chiller' }),
+    toolCall(4, 'create_plant', { id: 'mine' }), toolCall(5, 'create_plant', { id: 'mine' })], { base: { roots: [root], writeRoot: root } });
+  const doc = id => JSON.parse(out.find(m => m.id === id).result.content[0].text);
+  for (const id of [1, 2, 3]) { assert.equal(doc(id).error.code, 'READ_ONLY'); assert.ok(!doc(id).error.message.includes('--'), doc(id).error.message); }
+  assert.equal(fs.readFileSync(path.join(root, 'profiles', 'food-beverage', 'profile.json'), 'utf8'), before);
+  assert.match(doc(5).error.message, /save_plant/);
+  for (const name of ['save_plant', 'save_archetype', 'delete_plant', 'delete_archetype', 'start_plant']) { assert.equal(TOOLS[name].annotations.destructiveHint, true, name); }
 });

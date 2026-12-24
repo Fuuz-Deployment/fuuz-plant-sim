@@ -27,6 +27,12 @@ const FACT_HISTORY = 2000;
 const CMD_HISTORY = 500;
 const SLOW_FACTOR = 0.5;           /* speed while a failure mode's atFailure.state is Slow */
 const THREAD_LENGTH_M = 6;         /* head end fed through the mill at threadSpeed */
+/* limits on what a command may ask for: a tiny piece length or a huge slit count would keep one step busy for hours */
+const MIN_PIECE_M = 0.01;
+const MAX_MULTS = 64;
+const MAX_SEQ = 0xFFFFFFFF;        /* PLC/Cmd/LastSeq is a UInt32, and starts at 0 */
+const isSeq = x => (typeof x === 'number' || typeof x === 'string') && Number.isInteger(Number(x)) && Number(x) >= 1 && Number(x) <= MAX_SEQ;
+const validPieceLength = len => len >= MIN_PIECE_M && Number.isFinite(len);
 const PRODUCING = new Set(['Running', 'Slow', 'Starting']);
 const STATE_INDEX = Object.fromEntries(STATES.map((s, i) => [s, i]));
 
@@ -184,7 +190,7 @@ export class Machine {
     const margin = resume && !resume.clean ? 1 : 0;
     this.eventsSeq = Math.max(seq0, resume ? (resume.events || 0) + margin * 1000 : 0);
     this.factsSeq = Math.max(seq0, resume ? (resume.facts || 0) + margin * 100 : 0);
-    this.cmdLastSeq = resume?.cmdLastSeq ?? 0;
+    this.cmdLastSeq = isSeq(resume?.cmdLastSeq) ? resume.cmdLastSeq : 0;   /* an older version could save one no command can pass */
     this.cmdLastResult = '';
     this.cmdRequest = '';
     this.eventRing = []; this.eventHist = []; this._eventsJson = '[]';
@@ -1133,7 +1139,7 @@ export class Machine {
   writeRequest(raw, t, source = 'opcua') {
     let req;
     try { req = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return { processed: false, error: 'request is not JSON: ' + e.message }; }
-    if (!req || typeof req !== 'object' || !Number.isSafeInteger(Number(req.seq))) { return { processed: false, error: 'request needs a whole number seq' }; }
+    if (!req || typeof req !== 'object' || !isSeq(req.seq)) { return { processed: false, error: 'request needs a whole number seq (1 to ' + MAX_SEQ + ')' }; }
     /* a refused write leaves the mailbox as it was; an accepted one (even an ignored repeat) is what the PLC holds */
     this.cmdRequest = typeof raw === 'string' ? raw : JSON.stringify(raw);
     const seq = Number(req.seq);
@@ -1177,11 +1183,11 @@ export class Machine {
         if (this.uow) { return { ok: false, message: 'a coil is already mounted (' + this.uow.id + ')' }; }
         if (!p.lotNumber) { return { ok: false, message: 'missing lotNumber' }; }
         if (this.coilFed) {
-          for (const f of ['weightKg', 'thicknessMm', 'widthMm']) { if (!(Number(p[f]) > 0)) { return { ok: false, message: 'missing or invalid ' + f }; } }
+          for (const f of ['weightKg', 'thicknessMm', 'widthMm']) { if (!(Number(p[f]) > 0 && Number.isFinite(Number(p[f])))) { return { ok: false, message: 'missing or invalid ' + f }; } }
         }
-        if (p.mults !== undefined && !(strip && Number.isInteger(Number(p.mults)) && Number(p.mults) >= 1)) { return { ok: false, message: 'mults must be an integer ≥ 1 on a strip line' }; }
+        if (p.mults !== undefined && !(strip && Number.isInteger(Number(p.mults)) && Number(p.mults) >= 1 && Number(p.mults) <= MAX_MULTS)) { return { ok: false, message: 'mults must be an integer from 1 to ' + MAX_MULTS + ' on a strip line' }; }
         const over = { lotNumber: String(p.lotNumber), materialCode: p.materialCode ? String(p.materialCode) : undefined };
-        for (const f of ['weightKg', 'thicknessMm', 'widthMm', 'lengthM']) { if (Number(p[f]) > 0) { over[f] = Number(p[f]); } }
+        for (const f of ['weightKg', 'thicknessMm', 'widthMm', 'lengthM']) { if (Number(p[f]) > 0 && Number.isFinite(Number(p[f]))) { over[f] = Number(p[f]); } }
         if (p.mults !== undefined) { over.mults = Number(p.mults); }   /* single-job slit (v1.2): N mults per cut */
         const u = this._newUow(t, over);
         this._mount(u, t);
@@ -1213,8 +1219,8 @@ export class Machine {
         if (running) { return { ok: false, message: 'cut line ' + (cl.slit ? 'slit run ' + cl.slit.runCode : (cl.packing ? 'packing run' : cl.sequence)) + ' in progress' }; }
         const qty = Math.round(Number(p.quantity));
         const len = Number(p.lengthM);
-        if (!(qty >= 1)) { return { ok: false, message: 'invalid quantity' }; }
-        if (strip && !(len > 0)) { return { ok: false, message: 'invalid lengthM' }; }
+        if (!(qty >= 1 && Number.isSafeInteger(qty))) { return { ok: false, message: 'invalid quantity' }; }
+        if (strip && !validPieceLength(len)) { return { ok: false, message: 'invalid lengthM (at least ' + MIN_PIECE_M + ' m)' }; }
         if (this.roof) { const bad = this.roof.checkCutLine(p); if (bad) { return bad; } }
         this._loadCutLine({ workOrderNumber: this.job.workOrderNumber, sequence: Number(p.sequence) || 0, lengthM: strip ? len : (len > 0 ? len : null), quantity: qty, done: 0, scrap: 0, packing: false, finished: false }, t);
         return { ok: true, message: 'cut line ' + p.sequence + ': ' + qty + ' × ' + (strip ? len + ' m' : 'pcs') };
@@ -1243,8 +1249,8 @@ export class Machine {
       case 'LoadPackingRun': {
         const n = Math.round(Number(p.pieces));
         const len = Number(p.pieceLengthM);
-        if (!(n >= 1)) { return { ok: false, message: 'invalid pieces' }; }
-        if (strip && !(len > 0)) { return { ok: false, message: 'invalid pieceLengthM' }; }
+        if (!(n >= 1 && Number.isSafeInteger(n))) { return { ok: false, message: 'invalid pieces' }; }
+        if (strip && !validPieceLength(len)) { return { ok: false, message: 'invalid pieceLengthM (at least ' + MIN_PIECE_M + ' m)' }; }
         this._flushCount(t);
         if (running && !cl.packing) { this.interrupted = cl; }
         this._loadCutLine({ workOrderNumber: null, sequence: null, lengthM: strip ? len : null, quantity: n, done: 0, scrap: 0, packing: true, finished: false }, t);

@@ -4,6 +4,7 @@
  */
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const REPLACE = { ...WRITE, destructiveHint: true };
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const ID = { type: 'string', description: 'Scenario id (list_scenarios)' };
 
@@ -14,7 +15,7 @@ export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThi
     let r;
     try { r = await fetch(hub + '/api/hub/' + p, init); } catch { throw Object.assign(new Error('Fuuz Kōjō is not running at ' + hub + ': ask the user to open it'), { code: 'NOT_RUNNING' }); }
     const b = await r.json();
-    if (!r.ok) { throw Object.assign(new Error((b.error || 'HTTP ' + r.status) + (b.details ? ': ' + b.details.join('; ') : '')), { code: r.status === 404 ? 'NOT_FOUND' : 'FAILED' }); }
+    if (!r.ok) { throw Object.assign(new Error((b.error || 'HTTP ' + r.status) + (b.details && !b.error?.includes(b.details[0]) ? ': ' + b.details.join('; ') : '')), { code: r.status === 404 ? 'NOT_FOUND' : 'FAILED' }); }
     return b;
   };
   const post = (p, body = {}) => call(p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -22,12 +23,12 @@ export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThi
     steps: r.steps.map(s => ({ at: s.at, sim: s.sim, instance: s.instance, action: s.action, label: s.label, status: s.status, result: s.result || null, error: s.error || null })), restored: r.restored, log: r.log.slice(-40) });
   return {
     list_scenarios: {
-      description: 'The demo scenarios in Fuuz Kōjō (built in and imported): id, name, what they do, how long they take, their steps, the simulators each needs (installed, running) and whether it can run now, and whether one is running.',
+      description: 'The demo scenarios in Fuuz Kōjō (built in and imported): id, name, what they do, how long they take, their steps, the simulators each needs (installed, running) and whether it can run now, and whether one is running. Also the actions a step can take and the fault types for a device and for a tag.',
       inputSchema: obj({}), annotations: READ,
       run: async () => {
         const r = await call('scenarios');
         return {
-          actions: r.actions,
+          actions: r.actions, deviceFaults: r.deviceFaults, tagFaults: r.tagFaults,
           scenarios: r.scenarios.map(s => (s.errors ? { id: s.id, file: s.file, invalid: s.errors } : {
             id: s.id, name: s.name, description: s.description, builtin: s.builtin, durationS: s.durationS, ready: s.ready, running: !!s.activeRun,
             needs: s.needs.map(n => ({ simulator: n.sim, title: n.title, instances: n.instances, installed: n.installed, running: n.up, ok: n.ok, why: n.why })),
@@ -52,8 +53,8 @@ export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThi
       run: async a => ({ runs: (await call('scenario-runs')).runs.filter(r => !a.id || r.scenario === a.id).slice(0, a.limit || 5).map(brief) })
     },
     save_scenario: {
-      description: 'Add a scenario to Fuuz Kōjō (or replace one of the user\'s own with replace). The JSON: { id, name, description?, restore? (default true), steps: [{ at (seconds), sim (simulator id), instance?, action, label?, ...}] }; list_scenarios gives the actions and their fields. Use only tag ids, alarm ids and scenario ids the simulator has (its own page or its /api/tags).',
-      inputSchema: obj({ scenario: { type: 'object', description: 'The scenario JSON' }, replace: { type: 'boolean', description: 'Replace the user\'s scenario with this id' } }, ['scenario']), annotations: WRITE,
+      description: 'Add a scenario to Fuuz Kōjō (or replace one of the user\'s own with replace). The JSON: { id, name, description?, restore? (default true), steps: [{ at (seconds), sim (simulator id), instance?, action, label?, ...}] }; list_scenarios gives the actions, their fields and the fault types. Use only tag ids, alarm ids and scenario ids the simulator has (its own page or its /api/tags).',
+      inputSchema: obj({ scenario: { type: 'object', description: 'The scenario JSON' }, replace: { type: 'boolean', description: 'Replace the user\'s scenario with this id' } }, ['scenario']), annotations: REPLACE,
       run: async a => post('scenarios', { scenario: a.scenario, replace: !!a.replace })
     }
   };

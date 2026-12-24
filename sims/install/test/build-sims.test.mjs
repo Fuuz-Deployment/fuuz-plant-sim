@@ -86,6 +86,9 @@ test('every simulator builds; the archives start with plain node outside the rep
         await extractTarGz(fs.readFileSync(path.join(tmp, 'out', s.archive)), home);
         const dir = path.join(home, s.folder);
         assert.ok(!fs.existsSync(path.join(dir, 'src')), 'no TypeScript sources');
+        assert.match(fs.readFileSync(path.join(dir, 'LICENSE'), 'utf8'), /Apache License/);
+        const notices = fs.readFileSync(path.join(dir, 'node_modules', '@fuuz-sims', 'ui', 'THIRD_PARTY_NOTICES.txt'), 'utf8');
+        for (const p of ['react@', 'three@', '@mui/material@', 'scheduler@']) { assert.ok(notices.includes('\n' + p), 'the UI\'s notices have ' + p); }
         const r = await startBuilt(dir);
         console.log(`# ${id}: ${r.url} answered in ${r.ms} ms`);
       });

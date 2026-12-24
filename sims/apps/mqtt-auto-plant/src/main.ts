@@ -54,7 +54,6 @@ export const meta: ApiMeta = {
     const s = sim.cfg.settings || {};
     return [
       { label: 'Broker', url: str(s['brokerUrl']) || BROKER },
-      { label: 'Broker (host)', url: 'mqtt://localhost:1885' },
       { label: 'UNS', url: `${str(s['unsPrefix']) || 'acme/spartanburg'}/#` },
       { label: 'Sparkplug', url: `spBv1.0/${str(s['groupId']) || 'ACME-Spartanburg'}/#` }
     ];

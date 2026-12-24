@@ -114,22 +114,99 @@
       }
     },
     {
-      "id": "DriveFault",
-      "name": "04.01 tripping fault",
-      "description": "ACS880 fault code, e.g. 0x2310 overcurrent; write it to trip the drive",
+      "id": "DriveCwPrev",
+      "name": "control word in use at the last update (reset edge)",
+      "description": "",
       "dataType": "uint16",
       "unit": "",
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "(floor(DriveCw / 128) % 2) == 1 ? 0 : (DriveFault > 0 ? DriveFault : 0)"
+        "expr": "DriveCwUsed"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      }
+    },
+    {
+      "id": "DriveCwUsed",
+      "name": "control word in use",
+      "description": "",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(floor(DriveCw / 1024) % 2) == 1 ? DriveCw : DriveCwUsed - DriveCwUsed % 8 + DriveCw % 8"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      }
+    },
+    {
+      "id": "DriveRef1Used",
+      "name": "reference 1 in use",
+      "description": "",
+      "dataType": "float64",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(floor(DriveCw / 1024) % 2) == 1 ? DriveRef1 : DriveRef1Used"
+      },
+      "address": {
+        "unit": 1,
+        "table": "internal"
+      }
+    },
+    {
+      "id": "DriveFault",
+      "name": "04.01 tripping fault",
+      "description": "ACS880 fault code, e.g. 0x2310 overcurrent",
+      "dataType": "uint16",
+      "unit": "",
+      "writable": false,
+      "generator": {
+        "type": "expr",
+        "expr": "(floor(DriveCwUsed / 128) % 2) == 1 && (floor(DriveCwPrev / 128) % 2) == 0 ? 0 : (DriveFault > 0 ? DriveFault : 0)"
       },
       "address": {
         "unit": 1,
         "table": "holdingRegister",
         "address": 400,
         "format": "uint16"
-      }
+      },
+      "alarms": [
+        {
+          "id": "F2310",
+          "type": "discrete",
+          "on": 8976,
+          "code": "2310",
+          "text": "Overcurrent",
+          "severity": 900,
+          "category": "drive"
+        },
+        {
+          "id": "F4210",
+          "type": "discrete",
+          "on": 16912,
+          "code": "4210",
+          "text": "IGBT overtemperature",
+          "severity": 900,
+          "category": "drive"
+        },
+        {
+          "id": "F3220",
+          "type": "discrete",
+          "on": 12832,
+          "code": "3220",
+          "text": "DC link undervoltage",
+          "severity": 800,
+          "category": "drive"
+        }
+      ]
     },
     {
       "id": "DriveRunning",
@@ -140,7 +217,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "((floor(DriveCw / 1) % 2) == 1 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 && (floor(DriveCw / 8) % 2) == 1 && (floor(DriveCw / 1024) % 2) == 1 && DriveFault == 0)"
+        "expr": "((floor(DriveCwUsed / 1) % 2) == 1 && (floor(DriveCwUsed / 2) % 2) == 1 && (floor(DriveCwUsed / 4) % 2) == 1 && (floor(DriveCwUsed / 8) % 2) == 1 && DriveFault == 0)"
       },
       "address": {
         "unit": 1,
@@ -156,7 +233,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "DriveRunning && (floor(DriveCw / 16) % 2) == 1 && (floor(DriveCw / 64) % 2) == 1 ? DriveRef1 / 20000 * 1800 : 0"
+        "expr": "DriveRunning && (floor(DriveCwUsed / 16) % 2) == 1 && (floor(DriveCwUsed / 64) % 2) == 1 ? DriveRef1Used / 20000 * 1800 : 0"
       },
       "address": {
         "unit": 1,
@@ -172,7 +249,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "DriveRunning && (floor(DriveCw / 16) % 2) == 1 && (floor(DriveCw / 32) % 2) == 0 ? DriveSpeed : DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -450 * dt, 450 * dt)"
+        "expr": "DriveRunning && (floor(DriveCwUsed / 16) % 2) == 1 && (floor(DriveCwUsed / 32) % 2) == 0 ? DriveSpeed : DriveSpeed + clamp(DriveSpeedTarget - DriveSpeed, -450 * dt, 450 * dt)"
       },
       "address": {
         "unit": 1,
@@ -212,7 +289,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "DriveRunning ? 38 + 6 * sin(t / 47) + gauss(0, 1.5) : 0"
+        "expr": "DriveRunning ? (DriveSpeed < 0 ? -1 : 1) * (38 + 6 * sin(t / 47) + gauss(0, 1.5)) : 0"
       },
       "address": {
         "unit": 1,
@@ -305,7 +382,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "DriveSpeed / 1800 * 460"
+        "expr": "abs(DriveSpeed) / 1800 * 460"
       },
       "address": {
         "unit": 1,
@@ -525,7 +602,7 @@
       "writable": false,
       "generator": {
         "type": "expr",
-        "expr": "(DriveFault == 0 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 ? 1 : 0) + (DriveFault == 0 && (floor(DriveCw / 1) % 2) == 1 && (floor(DriveCw / 2) % 2) == 1 && (floor(DriveCw / 4) % 2) == 1 ? 2 : 0) + (DriveRunning ? 4 : 0) + (DriveFault > 0 ? 8 : 0) + ((floor(DriveCw / 2) % 2) == 1 ? 16 : 0) + ((floor(DriveCw / 4) % 2) == 1 ? 32 : 0) + (DriveInvTemp >= 94 ? 128 : 0) + (DriveRunning && abs(DriveSpeed - DriveSpeedTarget) < 15 ? 256 : 0) + ((floor(DriveCw / 1024) % 2) == 1 ? 512 : 0) + (DriveSpeed > 1700 ? 1024 : 0) + 4096"
+        "expr": "(DriveFault == 0 && (floor(DriveCwUsed / 2) % 2) == 1 && (floor(DriveCwUsed / 4) % 2) == 1 ? 1 : 0) + (DriveFault == 0 && (floor(DriveCwUsed / 1) % 2) == 1 && (floor(DriveCwUsed / 2) % 2) == 1 && (floor(DriveCwUsed / 4) % 2) == 1 ? 2 : 0) + (DriveRunning ? 4 : 0) + (DriveFault > 0 ? 8 : 0) + ((floor(DriveCwUsed / 2) % 2) == 1 ? 16 : 0) + ((floor(DriveCwUsed / 4) % 2) == 1 ? 32 : 0) + (DriveInvTemp >= 94 ? 128 : 0) + (DriveRunning && abs(DriveSpeed - DriveSpeedTarget) < 15 ? 256 : 0) + ((floor(DriveCw / 1024) % 2) == 1 ? 512 : 0) + (abs(DriveSpeed) > 1700 ? 1024 : 0) + 4096"
       },
       "address": {
         "unit": 1,
@@ -630,29 +707,7 @@
       }
     }
   ],
-  "alarms": [
-    {
-      "id": "F2310",
-      "code": "2310",
-      "text": "Overcurrent",
-      "severity": 900,
-      "category": "drive"
-    },
-    {
-      "id": "F4210",
-      "code": "4210",
-      "text": "IGBT overtemperature",
-      "severity": 900,
-      "category": "drive"
-    },
-    {
-      "id": "F3220",
-      "code": "3220",
-      "text": "DC link undervoltage",
-      "severity": 800,
-      "category": "drive"
-    }
-  ],
+  "alarms": [],
   "scenarios": [
     {
       "id": "overcurrent-trip",
@@ -664,11 +719,6 @@
           "action": "write",
           "tag": "DriveFault",
           "value": 8976
-        },
-        {
-          "atS": 0,
-          "action": "alarm",
-          "id": "F2310"
         }
       ]
     },

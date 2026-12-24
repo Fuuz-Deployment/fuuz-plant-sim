@@ -220,3 +220,61 @@ test('Standby holds the plant; release returns to Production; a stopped PLC free
     await until(async () => (await ir16(c, 603)) !== hb, 3000);
   } finally { await app.stop(); }
 });
+
+/* the model alone, advanced by hand */
+test('full tanks lose the alcohol with the overflow: low wines and the receiver never pass their real strength', async () => {
+  const app = await startApp(QUIET);
+  noRandom(app);
+  try {
+    const m = app.sim.model;
+    app.sim.write('CMD_FillAuto', false, 'client');
+    app.sim.write('CMD_DoublerAuto', false, 'client');
+    m.lw.vol = 19990; m.lw.lpa = 19990 * 0.58;
+    for (let i = 0; i < 2000; i++) { m.tick(10); }
+    assert.ok(m.lw.vol > 19990 && m.lw.vol <= 20000, 'full: ' + m.lw.vol);
+    assert.ok(m.lw.lpa / m.lw.vol < 0.7, 'low wines ABV ' + m.lw.lpa / m.lw.vol);
+    Object.assign(m.dbl, { state: 4, since: 0, potVol: 4000, potLpa: 1500, lpa0: 2320, d: 0.32 });
+    m.sr.vol = 29990; m.sr.lpa = 29990 * 0.685;
+    const pg = m.sr.pgTotal, lpa = m.sr.lpa;
+    for (let i = 0; i < 200; i++) { m.tick(10); }
+    assert.ok(m.sr.vol <= 30000 && m.sr.lpa / m.sr.vol < 0.75, 'receiver ABV ' + m.sr.lpa / m.sr.vol);
+    assert.ok(Math.abs((m.sr.pgTotal - pg) * 3.785411784 / 2 - (m.sr.lpa - lpa)) < 0.01, 'proof gallons = what the receiver took');
+  } finally { await app.stop(); }
+});
+
+test('mash bill: rye is limited to what corn leaves, malt is never negative, and the largest cooks still start', async () => {
+  const app = await startApp(QUIET);
+  noRandom(app);
+  try {
+    const m = app.sim.model;
+    app.sim.write('SP_CornPct', 90, 'client'); app.sim.write('SP_RyePct', 39, 'client'); app.sim.write('SP_CookGrainKg', 15000, 'client');
+    assert.deepEqual(m._mashBill(), { grain: 15000, corn: 13500, rye: 1500, malt: 0 });
+    /* between cooks the hopper stood above the mill's restart level but below what the next cook needs */
+    Object.assign(m.mill, { state: 0, hopper: 10000 });
+    for (let i = 0; i < 200; i++) { m._mill(10); }
+    assert.ok(m.mill.hopper >= 13500, 'the mill refills for the next cook: ' + m.mill.hopper);
+  } finally { await app.stop(); }
+});
+
+test('a beer well smaller than one batch still takes it; longer fermentation and a smaller charge never run backwards', async () => {
+  const app = await startApp({ ...QUIET, beerWellCapacityL: 20000 });
+  noRandom(app);
+  try {
+    const m = app.sim.model, f = m.fv[0];
+    Object.assign(f, { state: 4, vol: 50000, abv: 8.3, a: 1, hours: 80 });
+    m.bw.vol = 900; m.bw.lpa = 70;
+    m._fermenter(f, 10);
+    assert.equal(f.state, 5, 'dropping');
+    Object.assign(f, { state: 3, vol: 50000, og: 1.062, fg: 0.998, a: 0, abv: 0, hours: 0 });
+    m._ferment(f, 40 * 3600, 48, 32, true);
+    const abv = f.abv;
+    m._ferment(f, 60, 168, 32, true);
+    assert.ok(f.abv >= abv && f.co2 >= 0, `${abv} → ${f.abv}`);
+    Object.assign(m.dbl, { state: 1, charged: 3000, potVol: 4000, potLpa: 1500 });
+    app.sim.setSettings({ doublerChargeL: 2000 });
+    const lw = m.lw.vol;
+    m._doubler(10);
+    assert.equal(m.lw.vol, lw, 'nothing flows back');
+    assert.equal(m.dbl.state, 2, 'charged: heating');
+  } finally { await app.stop(); }
+});

@@ -29,12 +29,12 @@ the `simsTorqueSt10` TCP socket device, the Edge flows that hold the session (`s
 | 0001 / 0003 | Communication start (answered with 0002: cell, channel, controller name) / stop |
 | 0060 / 0063 | Subscribe / unsubscribe to the last tightening result |
 | 0061 | Last tightening result (revision 1, 23 parameters), pushed after every rundown; the client acks with 0062 |
-| 0018 / 0019 | Select a parameter set / set the batch size |
+| 0018 / 0019 | Select a parameter set (3 digits) / set the batch size (3-digit parameter set, 2-digit size) |
 | 0042 / 0043 | Disable / enable the tool (no rundowns while disabled) |
 | 9999 | Keep alive. With no message for 15 s the controller closes the socket |
 
 Anything else gets **0004** with the spec's error code (99 unknown MID, 96 already connected, 9 / 10 subscription
-exists / missing, 97 revision not supported or communication not started). Framing and the result layout are in
+exists / missing, 1 invalid data such as a wrong length header, 97 revision not supported or communication not started). Framing and the result layout are in
 [src/server/openprotocol.ts](src/server/openprotocol.ts).
 
 ## Preset `fastening-station`
@@ -49,6 +49,9 @@ exists / missing, 97 revision not supported or communication not started). Frami
 
 While the station is Running and the tool is enabled, a rundown happens every `CycleTimeS` (simulated time, ± 20 %).
 Torque and angle are drawn around their targets, and `NokRate` of them land outside the limits.
+
+The tightening id continues after a restart: the last one is kept in `openprotocol-torque-id.txt` next to the saved
+configuration (delete it to start from 1). The OK / NOK and batch counters start over.
 
 ## Run it
 

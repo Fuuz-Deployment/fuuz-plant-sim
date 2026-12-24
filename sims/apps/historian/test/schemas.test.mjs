@@ -14,24 +14,26 @@ const sim = JSON.parse(fs.readFileSync(new URL('../install/sim.json', import.met
 
 test('the shipped settings (install/sim.json env, as the fuuz-sim app passes it) pass every decoder', () => {
   const env = { ...sim.env, UI_PORT: String(sim.ui), STATE_FILE: '/data/historian/config.json' };
-  assert.deepEqual(decodeMainEnv(env), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', hfPort: 7127, stateFile: '/data/historian/config.json', url: '', token: '' });
+  assert.deepEqual(decodeMainEnv(env), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', uiHost: '0.0.0.0', hfPort: 7127, stateFile: '/data/historian/config.json', url: '', token: '' });
   /* what main.ts hands the feeders: its own InfluxDB's loopback URL, no status port for the 1-minute one */
   const common = { ...env, HISTORIAN_URL: 'http://127.0.0.1:50123', STATUS_PORT: '' };
   assert.deepEqual(decodeFeederEnv(common), {
     url: 'http://127.0.0.1:50123', token: '', days: 28, end: '', seed: '20261203', ttlHours: 24, reset: false, port: null, batch: 25000, live: true
   });
   assert.deepEqual(decodeHfEnv({ ...common, STATUS_PORT: '7127' }), {
-    url: 'http://127.0.0.1:50123', token: '', assets: 8, rateHz: 10, ttlHours: 4, backfillMinutes: 15, seed: '20261203', end: '', reset: false, port: 7127
+    url: 'http://127.0.0.1:50123', token: '', assets: 8, rateHz: 10, ttlHours: 4, backfillMinutes: 15, seed: '20261203', end: '', reset: false, port: 7127, host: '0.0.0.0'
   });
   assert.deepEqual(decodeServerEnv(env), { exe: '', queryFileLimit: 20000, logFilter: 'warn', memoryCaps: true });
 });
 
 test('main env: defaults, an empty HF_STATUS_PORT turns the 10 Hz status off, bad ports and URLs refused at start', () => {
-  assert.deepEqual(decodeMainEnv({}), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', hfPort: 7127, stateFile: '', url: '', token: '' });
-  assert.deepEqual(decodeMainEnv({ UI_PORT: '', HISTORIAN_DB_PORT: '', HF_STATUS_PORT: '' }), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', hfPort: null, stateFile: '', url: '', token: '' });
+  assert.deepEqual(decodeMainEnv({}), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', uiHost: '0.0.0.0', hfPort: 7127, stateFile: '', url: '', token: '' });
+  assert.deepEqual(decodeMainEnv({ UI_PORT: '', HISTORIAN_DB_PORT: '', HF_STATUS_PORT: '' }), { uiPort: 7124, dbPort: 9124, bind: '0.0.0.0', uiHost: '0.0.0.0', hfPort: null, stateFile: '', url: '', token: '' });
   assert.deepEqual(decodeMainEnv({ UI_PORT: '8124', HISTORIAN_DB_PORT: '9200', HISTORIAN_BIND: '127.0.0.1', HISTORIAN_URL: 'http://influx:8181', HISTORIAN_TOKEN: 't' }),
-    { uiPort: 8124, dbPort: 9200, bind: '127.0.0.1', hfPort: 7127, stateFile: '', url: 'http://influx:8181', token: 't' });
+    { uiPort: 8124, dbPort: 9200, bind: '127.0.0.1', uiHost: '127.0.0.1', hfPort: 7127, stateFile: '', url: 'http://influx:8181', token: 't' });
   assert.equal(decodeMainEnv({ UI_PORT: '0' }).uiPort, 0);
+  const local = decodeMainEnv({ UI_HOST: '127.0.0.1' });
+  assert.deepEqual([local.uiHost, local.bind], ['127.0.0.1', '0.0.0.0'], 'the page on this computer only, InfluxDB still reachable for the gateway');
   assert.throws(() => decodeMainEnv({ UI_PORT: 'abc' }), /^Error: UI_PORT must be a TCP port 0-65535$/);
   assert.throws(() => decodeMainEnv({ HISTORIAN_DB_PORT: '70000', HF_STATUS_PORT: '1.5' }), /^Error: HISTORIAN_DB_PORT must be a TCP port 0-65535; HF_STATUS_PORT must be a TCP port 0-65535$/);
   assert.throws(() => decodeMainEnv({ HISTORIAN_URL: 'influx:8181' }), /HISTORIAN_URL must be an http:\/\/ or https:\/\/ URL/);
@@ -56,7 +58,7 @@ test('1-minute feeder env: the old arithmetic (an empty TTL keeps everything), L
 });
 
 test('10 Hz feeder env: defaults, an empty HF_BACKFILL_MINUTES fills nothing, the model clamps the rest, bad values named', () => {
-  assert.deepEqual(decodeHfEnv({}), { url: 'http://127.0.0.1:9124', token: '', assets: 8, rateHz: 10, ttlHours: 4, backfillMinutes: 15, seed: '20261203', end: '', reset: false, port: null });
+  assert.deepEqual(decodeHfEnv({}), { url: 'http://127.0.0.1:9124', token: '', assets: 8, rateHz: 10, ttlHours: 4, backfillMinutes: 15, seed: '20261203', end: '', reset: false, port: null, host: '0.0.0.0' });
   assert.equal(decodeHfEnv({ HF_BACKFILL_MINUTES: '' }).backfillMinutes, 0);
   assert.equal(decodeHfEnv({ HF_TTL_HOURS: '' }).ttlHours, 4);
   assert.equal(decodeHfEnv({ HF_TTL_HOURS: '0' }).ttlHours, 1);

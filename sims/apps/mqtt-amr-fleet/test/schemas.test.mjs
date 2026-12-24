@@ -43,7 +43,7 @@ test('settings: numbers or numeric strings; each bad value named, in the old ord
     visualizationIntervalMs: 50, fleetIntervalMs: 100, fleetTopic: 'a/#', restPort: 70000, fleet: { nope: 1 }
   }), [
     'mqttVersion must be 4 (3.1.1) or 5',
-    'brokerUrl must start with mqtt://, mqtts://, ws:// or wss://',
+    'brokerUrl must start with mqtt://, mqtts://, ws:// or wss://, then a host and an optional port (1 to 65535)',
     'interfaceName: one topic segment (letters, digits, _ - .)',
     'majorVersion must look like v2',
     'stateIntervalMs must be 250..30000 (VDA 5050: at least every 30 s)',

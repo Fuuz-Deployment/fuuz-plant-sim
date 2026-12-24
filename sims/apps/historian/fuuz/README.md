@@ -7,11 +7,13 @@ file in the simulator's folder, where the fuuz-sim app finds it. This folder hol
   (`simsHistorianTags`, `History`, `Latest`, `Events`, `Query`, `Write`), in JSONata, for the InfluxDB 3 HTTP API.
 - [influx-package.mjs](influx-package.mjs): edits those records inside a `.fuuz` and repacks it, nothing else.
 
-Make a new package version (on the computer that has the SDK checked out):
+After a change to flows.mjs, copy it to `sims/fuuz/historian/flows.mjs` and write it into the package. From `sims/`:
 
 ```
-node fuuz/influx-package.mjs --in "Plant Sim Historian@0.1.0.fuuz" --out <tmp> --sdk <factory-sim-sdk>/sdk/tools/package-retarget.mjs
-node <factory-sim-sdk>/sdk/tools/package-retarget.mjs --in "<tmp>/Plant Sim Historian@0.1.0.fuuz" --version 0.2.0 --map 172.30.0.124:9000=host.docker.internal:9124 --out .
+node fuuz/refresh-packages.mjs --note "<what changed>" historian
 ```
+
+A changed flow and the package get a new version, everywhere the version is written. influx-package.mjs made 0.2.0 from
+the QuestDB version, 0.1.0.
 
 `npm run test:e2e` runs every flow against a real InfluxDB 3 Core (test/flows.mjs).

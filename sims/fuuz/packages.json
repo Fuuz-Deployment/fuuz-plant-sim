@@ -5,8 +5,8 @@
     {
       "id": "simsFoodPlant",
       "name": "Plant Sim OPC UA Food Plant",
-      "version": "1.3.5",
-      "versionNotes": "1.3.5: the device reaches the simulator on the computer it runs on (host.docker.internal:4841), where the fuuz-sim app runs it, instead of its old plant-floor container address; 1.3.4 is skipped: factory-sim-opc-ua-food-plant shipped a 1.3.4 without the subscriptions flow. The subscriptions flow stays (same package as the simulator repo's 1.3.5). 1.3.3: the device subscriptions are created by the package's simsFoodPlantSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "version": "1.3.7",
+      "versionNotes": "1.3.7: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.3.5: the device reaches the simulator on the computer it runs on (host.docker.internal:4841), where the fuuz-sim app runs it, instead of its old plant-floor container address; 1.3.4 is skipped: factory-sim-opc-ua-food-plant shipped a 1.3.4 without the subscriptions flow. The subscriptions flow stays (same package as the simulator repo's 1.3.5). 1.3.3: the device subscriptions are created by the package's simsFoodPlantSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "OPC UA food processing plant (sims/apps/opcua-food-plant): the opcuaClient device and 11 node subscriptions across receiving, HTST, CIP, filling and cold storage.",
       "tags": [
         "opcua",
@@ -31,8 +31,8 @@
     {
       "id": "simsMes",
       "name": "Plant Sim OPC UA MES",
-      "version": "1.3.4",
-      "versionNotes": "1.3.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4842), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsMesSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "version": "1.3.6",
+      "versionNotes": "1.3.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.3.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4842), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsMesSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "On-premise MES over OPC UA (sims/apps/opcua-mes): the opcuaClient device and 12 node subscriptions (system info, work centers, job orders, shift).",
       "tags": [
         "opcua",
@@ -58,8 +58,8 @@
     {
       "id": "simsLogix",
       "name": "Plant Sim ControlLogix EtherNet-IP",
-      "version": "1.3.3",
-      "versionNotes": "1.3.3: the devices reach the L83E at 198.18.0.31, its own fixed address on the simulator's computer, on EtherNet/IP's port 44818 (the ethernetIpPlc driver takes an IP and a slot, no host name or port; the simulator now runs on the host, not on the plant-floor network). 1.3.2: the device subscriptions are created by the package's simsLogixSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.1: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). Also: two scan groups on the PLC (simsLogixL83e at 1 s, simsLogixL83eSlow at 10 s for Line.SpeedSP and Recipe.Name); the shared sims-gateway; and a native dashboard screen (route /simsLogix/plantSimControlLogixNative) with three tabs: the HTML dashboard, a native canvas tab (KPI tiles, speed and performance gauges, speed vs set point and good count trends with throughput, line state timeline, tag table; fed by the simsLogixLive screen flow, no page-side tokens) and the Event Console. The Plant Simulators policy covers the new screen and its simsLogixRead flow. 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "version": "1.3.5",
+      "versionNotes": "1.3.5: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.3.3: the devices reach the L83E at 198.18.0.31, its own fixed address on the simulator's computer, on EtherNet/IP's port 44818 (the ethernetIpPlc driver takes an IP and a slot, no host name or port; the simulator now runs on the host, not on the plant-floor network). 1.3.2: the device subscriptions are created by the package's simsLogixSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.1: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). Also: two scan groups on the PLC (simsLogixL83e at 1 s, simsLogixL83eSlow at 10 s for Line.SpeedSP and Recipe.Name); the shared sims-gateway; and a native dashboard screen (route /simsLogix/plantSimControlLogixNative) with three tabs: the HTML dashboard, a native canvas tab (KPI tiles, speed and performance gauges, speed vs set point and good count trends with throughput, line state timeline, tag table; fed by the simsLogixLive screen flow, no page-side tokens) and the Event Console. The Plant Simulators policy covers the new screen and its simsLogixRead flow. 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "Allen-Bradley ControlLogix 1756-L83E (sims/apps/enip-logix) as two ethernetIpPlc devices on one PLC (198.18.0.31, slot 0): simsLogixL83e scans 6 tags every 1 s, simsLogixL83eSlow scans the set point and recipe every 10 s. The gateway reads each device’s tags as one group per scan and publishes only changes.",
       "tags": [
         "ethernet-ip",
@@ -110,8 +110,8 @@
     {
       "id": "simsRobot",
       "name": "Plant Sim FANUC Robot (Modbus TCP)",
-      "version": "1.3.4",
-      "versionNotes": "1.3.4: the device reaches the simulator on the computer it runs on (host.docker.internal:5502), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsRobotSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "version": "1.3.6",
+      "versionNotes": "1.3.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.3.4: the device reaches the simulator on the computer it runs on (host.docker.internal:5502), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsRobotSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "FANUC R-30iB Plus robot controller over Modbus TCP (sims/apps/modbus-fanuc-robot): the modbusTCP device and 6 register-block subscriptions (UO, UI, R as int and float, GI, active alarm).",
       "tags": [
         "modbus",
@@ -132,8 +132,8 @@
     {
       "id": "simsMqtt",
       "name": "Plant Sim MQTT Factory",
-      "version": "1.3.4",
-      "versionNotes": "1.3.4: same content as 1.3.3; the MQTT device stays on the shared broker, mqtt-broker:1883. The version follows factory-sim-mqtt-factory, whose 1.3.2 had no subscriptions flow. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsMqttSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
+      "version": "1.3.6",
+      "versionNotes": "1.3.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.3.4: same content as 1.3.3; the MQTT device stays on the shared broker, mqtt-broker:1883. The version follows factory-sim-mqtt-factory, whose 1.3.2 had no subscriptions flow. The subscriptions flow stays (same package as the simulator repo's 1.3.4). 1.3.3: the device subscriptions are created by the package's simsMqttSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.3.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.3.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.3.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.2.0: the current dashboard (shared-ui kit look, live data tree, monotone trends, edge-to-edge page lined up with the tab bar) with the Event Console on its own tab, so the page no longer auto-scrolls; the shared Plant Simulators role and policy now cover every simulator dashboard. 1.1.0: live dashboard, route and the shared Plant Simulators role. 1.0.0: first release.",
       "description": "MQTT factory with 10 devices (sims/apps/mqtt-factory): the mqttClient device on the plant broker and 2 topic subscriptions (UNS JSON acme/detroit/#, Sparkplug B spBv1.0/#).",
       "tags": [
         "mqtt",
@@ -150,7 +150,7 @@
     {
       "id": "simsAerospace",
       "name": "Plant Sim Aerospace Plant",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Composite aerostructures plant over OPC UA (sims/apps/opcua-aerospace): the opcuaClient device and 18 node subscriptions across cleanroom layup, autoclave cure, 5-axis trim, NDT, CMM, assembly jigs and AS9100 traceability.",
       "tags": [
         "opcua",
@@ -178,12 +178,12 @@
         "ut1_indications",
         "work_order"
       ],
-      "versionNotes": "1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4891), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsAerospaceSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 18 OPC UA node subscriptions, live dashboard, route and the shared Plant Simulators role."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4891), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsAerospaceSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 18 OPC UA node subscriptions, live dashboard, route and the shared Plant Simulators role."
     },
     {
       "id": "simsCheese",
       "name": "Plant Sim Cheese Plant",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Cheddar and mozzarella plant on a ControlLogix 1756-L85E over EtherNet-IP (sims/apps/enip-cheese): the ethernetIpPlc device (198.18.0.92, slot 0) and 18 tag subscriptions across reception, HTST, vats, cheddaring, brine, ripening and packaging.",
       "tags": [
         "ethernetip",
@@ -212,12 +212,12 @@
         "vat1_phase_text",
         "vat1_temp"
       ],
-      "versionNotes": "1.1.4: the device reaches the controller at 198.18.0.92, its own fixed address on the simulator's computer, on EtherNet/IP's port 44818 (the ethernetIpPlc driver takes an IP and a slot, no host name or port; the simulator now runs on the host, not on the plant-floor network). 1.1.3: the device subscriptions are created by the package's simsCheeseSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 18 Logix tag subscriptions, live dashboard, route and the shared Plant Simulators role."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the device reaches the controller at 198.18.0.92, its own fixed address on the simulator's computer, on EtherNet/IP's port 44818 (the ethernetIpPlc driver takes an IP and a slot, no host name or port; the simulator now runs on the host, not on the plant-floor network). 1.1.3: the device subscriptions are created by the package's simsCheeseSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 18 Logix tag subscriptions, live dashboard, route and the shared Plant Simulators role."
     },
     {
       "id": "simsDistillery",
       "name": "Plant Sim Distillery",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Bourbon distillery behind one Modbus TCP PLC (sims/apps/modbus-distillery): the modbusTCP device and 8 register-block subscriptions across the mash cooker, fermenters, stills and cuts, spirit receiver, rickhouse and bottling.",
       "tags": [
         "modbus",
@@ -235,12 +235,12 @@
         "STILL",
         "WHSE"
       ],
-      "versionNotes": "1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:5593), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsDistillerySubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 8 Modbus register-block subscriptions, live dashboard, route and the shared Plant Simulators role."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:5593), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsDistillerySubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, 8 Modbus register-block subscriptions, live dashboard, route and the shared Plant Simulators role."
     },
     {
       "id": "simsAutoPlant",
       "name": "Plant Sim Auto Assembly Plant",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Automotive OEM vehicle assembly plant over MQTT (sims/apps/mqtt-auto-plant): the mqttClient device on the shared broker (mqtt-broker:1883) and 2 topic subscriptions, UNS JSON and Sparkplug B, across press, body, paint, general assembly with andon, end-of-line test and OEE.",
       "tags": [
         "mqtt",
@@ -253,12 +253,12 @@
         "sparkplug",
         "uns"
       ],
-      "versionNotes": "1.1.4: the MQTT device uses the shared broker, mqtt-broker:1883, instead of the simulator's own broker (auto-broker). The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsAutoPlantSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, UNS and Sparkplug B topic subscriptions, live dashboard, route and the shared Plant Simulators role."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the MQTT device uses the shared broker, mqtt-broker:1883, instead of the simulator's own broker (auto-broker). The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsAutoPlantSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Device, UNS and Sparkplug B topic subscriptions, live dashboard, route and the shared Plant Simulators role."
     },
     {
       "id": "simsEnergy",
       "name": "Plant Sim Energy (Meters + Drive)",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Energy equipment on Modbus TCP (sims/apps/modbus-energy): the MSB-1 main incomer (Schneider PowerLogic PM5560 behind a Link150 gateway, unit 1) with 7 register-block subscriptions (currents, voltages, power, frequency, energy, demand, THD), and the Line 3 filler drive (ABB ACS880 with an FENA-21 adapter) with 6 (control and status words, speed, torque, power, frequency, energy counter, fault, temperatures).",
       "tags": [
         "modbus",
@@ -292,12 +292,12 @@
           ]
         }
       ],
-      "versionNotes": "1.1.4: the devices reach the simulator on the computer it runs on (host.docker.internal:5565, host.docker.internal:5566), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsEnergySubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Two Modbus TCP devices (main incomer meter, filler drive), 13 register-block subscriptions, one live dashboard for both, route and the shared Plant Simulators role. The modbusTCP driver has no unit id setting, so only the Link150 gateway default unit (1, the main incomer) is read."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the devices reach the simulator on the computer it runs on (host.docker.internal:5565, host.docker.internal:5566), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsEnergySubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. Two Modbus TCP devices (main incomer meter, filler drive), 13 register-block subscriptions, one live dashboard for both, route and the shared Plant Simulators role. The modbusTCP driver has no unit id setting, so only the Link150 gateway default unit (1, the main incomer) is read."
     },
     {
       "id": "simsS7",
       "name": "Plant Sim Siemens S7 (OPC UA)",
-      "version": "1.1.4",
+      "version": "1.1.6",
       "description": "Siemens S7-1516-3 PN/DP packaging line PLC (sims/apps/s7-siemens), read through the CPU's built-in OPC UA server (as on a real S7-1500: opc.tcp port 4840, TIA symbols in ns=3). The Fuuz gateway has no S7comm driver; the same simulated CPU still serves S7comm on port 102 for other clients. The opcuaClient device and 24 node subscriptions: line state, speed, counts, OEE factors, power and energy, tank, pressure, flow, vibration, motor currents and the alarm word.",
       "tags": [
         "opcua",
@@ -333,13 +333,13 @@
         "m4Current",
         "alarmWord0"
       ],
-      "versionNotes": "1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4941), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsS7Subscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. OPC UA device on the S7-1516 CPU server, 24 node subscriptions, live dashboard, route and the shared Plant Simulators role."
+      "versionNotes": "1.1.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.1.4: the device reaches the simulator on the computer it runs on (host.docker.internal:4941), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.1.4). 1.1.3: the device subscriptions are created by the package's simsS7Subscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.1.2: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.1.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.1.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.0.0: first release. OPC UA device on the S7-1516 CPU server, 24 node subscriptions, live dashboard, route and the shared Plant Simulators role."
     },
     {
       "id": "simsAmr",
       "name": "Plant Sim AMR Fleet",
-      "version": "1.2.5",
-      "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 5 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, and the fleet manager's KPIs, missions and events, and an HTTP Client on the fleet manager's REST API; a live dashboard with the fleet map and a mission request form (flow simsAmrMissionRequest).",
+      "version": "1.3.10",
+      "description": "Autonomous mobile robot fleet over MQTT (sims/apps/mqtt-amr-fleet): 10 AMRs (pallet movers, cart robots, tuggers) in the ACME Columbus distribution center speaking VDA 5050 2.0, plus their fleet manager. The mqttClient device on the shared broker (mqtt-broker) with 7 topic subscriptions: VDA 5050 state, visualization, connection and factsheet per robot, the fleet manager's KPIs, missions and events, the steps of missions and the robots' requests for one, answered over the same device; a live dashboard with the fleet map and a mission request form (flow simsAmrMissionRequest). The flow simsAmrMissionAck acknowledges every step of a requested mission, and the simulator shows the response time.",
       "tags": [
         "mqtt",
         "vda5050",
@@ -348,7 +348,7 @@
         "intralogistics",
         "simulator"
       ],
-      "versionNotes": "1.2.5: the REST device reaches the simulator on the computer it runs on (host.docker.internal:8053), where the fuuz-sim app runs it, instead of its old plant-floor container address; the MQTT device stays on the shared broker, mqtt-broker:1883. The subscriptions flow stays (same package as the simulator repo's 1.2.5). 1.2.4: the device subscriptions are created by the package's simsAmrSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.2.3: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.2.2: ships simsAmrMissionRequest 1.2.0, so it installs over a tenant whose 1.1.0 of that flow was deployed directly (\"A record already exists in the DataFlowVersion model … number 1.1.0\"). 1.2.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.2.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.1.0: mission requests from the dashboard: the fleet manager REST device (HTTP Client), the simsAmrMissionRequest flow, the request form and live tracking of your missions; the policy allows the new flow. 1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role.",
+      "versionNotes": "1.3.10: Missions tab: missions cancelled while waiting are listed under Cancelled only. 1.3.9: Missions tab: node times leave out failed runs. 1.3.8: Missions tab: the time of every node of the two mission flows, from the execution metrics of Fuuz. 1.3.7: Missions tab: the time of each stage in the table, and an arrow on each mission that opens every step. 1.3.6: a robot reads only its next mission, by an index; a mission only ever goes to one robot. 1.3.5: a robot reads only its next mission, by an index; a mission only ever goes to one robot. 1.3.4: faster: the flows have fewer steps, read less and use the Execute Device Function node; the Missions tab counts right. 1.3.3: the flows call the MQTT function by its Fuuz id. 1.3.2: missions, acknowledgments and news go to the robots over MQTT; the HTTP Client device is gone. 1.3.1: the mission history model installs. 1.3.0: robots ask Fuuz for their next mission: missions are records in Fuuz with their whole life cycle, a user adds them one by one or as samples, and the Missions tab shows them on a timeline. 1.2.10: a mission request carries the time it left Fuuz, so the simulator shows how long it takes to reach the edge. 1.2.9: Fuuz acknowledges every step of a requested mission: new subscription sims.simsAmrFleetMqtt.steps and Integration flow simsAmrMissionAck, which posts its result to the fleet manager, so the simulator shows how long each step takes. 1.2.5: the REST device reaches the simulator on the computer it runs on (host.docker.internal:8053), where the fuuz-sim app runs it, instead of its old plant-floor container address; the MQTT device stays on the shared broker, mqtt-broker:1883. The subscriptions flow stays (same package as the simulator repo's 1.2.5). 1.2.4: the device subscriptions are created by the package's simsAmrSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.2.3: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.2.2: ships simsAmrMissionRequest 1.2.0, so it installs over a tenant whose 1.1.0 of that flow was deployed directly (\"A record already exists in the DataFlowVersion model … number 1.1.0\"). 1.2.1: the Native tab's Live stream card follows every message (its heartbeat is now a value row, \"Last message\", in All values). 1.2.0: the dashboard has three tabs. Dashboard (HTML, shared-ui kit) with gauges color-banded, Native (native canvas elements: device health, tiles with their update time, state pills, progress bars, alarm bit grids, MTConnect conditions, UNS cards, the GPU heat map, gauges, trends and every value, live from the device subscriptions and its starting values) and an Event Console that scrolls inside its own box instead of growing the page. Ships the Native flows (simsNativeSeed, <device>Live) with the shared simsDeviceDashboard render flow. Sim values stay inside each tag's range (no negative line speeds). 1.1.0: mission requests from the dashboard: the fleet manager REST device (HTTP Client), the simsAmrMissionRequest flow, the request form and live tracking of your missions; the policy allows the new flow. 1.0.0: first release. Device, 5 VDA 5050 / fleet manager topic subscriptions, live dashboard with the fleet map, route and the shared Plant Simulators role.",
       "devices": [
         {
           "id": "simsAmrFleetMqtt",
@@ -357,22 +357,23 @@
             "visualization",
             "connection",
             "factsheet",
-            "fleet"
+            "fleet",
+            "steps",
+            "needs"
           ]
-        },
-        {
-          "id": "simsAmrFleetRest",
-          "subscriptions": []
         }
       ],
       "flows": [
-        "simsAmrMissionRequest"
+        "simsAmrMissionRequest",
+        "simsAmrMissionNeed",
+        "simsAmrMissionAck",
+        "simsAmrMissionHistory"
       ]
     },
     {
       "id": "simsBms",
       "name": "Plant Sim Building Management",
-      "version": "1.0.3",
+      "version": "1.0.5",
       "description": "Building management system for a two-floor office and light-assembly building behind one building automation controller on Modbus TCP (sims/apps/bms-building): the modbusTCP device and 11 register-block subscriptions across the building and weather, two VAV air handlers, eight zones, the chiller / tower / boiler plant, lighting, metering, status bits, setpoints and commands.",
       "tags": [
         "modbus",
@@ -395,7 +396,7 @@
         "ZONES1",
         "ZONES2"
       ],
-      "versionNotes": "1.0.3: the device reaches the simulator on the computer it runs on (host.docker.internal:5611), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.3). 1.0.2: the device subscriptions are created by the package's simsBmsSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.1: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.0.0: first release. Device, 11 Modbus register-block subscriptions, the live dashboard (Dashboard, Native and Event Console tabs) with a Site section (OpenStreetMap location, US National Weather Service observation and 7-day forecast beside the building's own outside-air sensor, Google News headlines), fetched in the cloud through HTTP connections (simsBmsNws, simsBmsGoogleNews, simsBmsOsmTiles) by the simsBmsSiteContext flow, route, the alarm notification channel and the shared Plant Simulators role.",
+      "versionNotes": "1.0.5: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.0.3: the device reaches the simulator on the computer it runs on (host.docker.internal:5611), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.3). 1.0.2: the device subscriptions are created by the package's simsBmsSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.1: devices, subscriptions and flows bind to sims-gateway, the shared simulators gateway's ID (earlier exports used older gateway IDs). 1.0.0: first release. Device, 11 Modbus register-block subscriptions, the live dashboard (Dashboard, Native and Event Console tabs) with a Site section (OpenStreetMap location, US National Weather Service observation and 7-day forecast beside the building's own outside-air sensor, Google News headlines), fetched in the cloud through HTTP connections (simsBmsNws, simsBmsGoogleNews, simsBmsOsmTiles) by the simsBmsSiteContext flow, route, the alarm notification channel and the shared Plant Simulators role.",
       "flows": [
         "simsBmsSiteContext"
       ],
@@ -408,8 +409,8 @@
     {
       "id": "simsTorque",
       "name": "Plant Sim Torque Station (Open Protocol)",
-      "version": "1.0.2",
-      "versionNotes": "1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4545), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsTorqueSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The torque controller on the standard TCP Socket driver: the Open Protocol session, keep-alive and command flows, the results subscription and a live dashboard.",
+      "version": "1.0.5",
+      "versionNotes": "1.0.5: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4545), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsTorqueSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The torque controller on the standard TCP Socket driver: the Open Protocol session, keep-alive and command flows, the results subscription and a live dashboard.",
       "description": "Open Protocol torque controller (sims/apps/openprotocol-torque): the TCP Socket device simsTorqueSt10 at host.docker.internal:4545 and its results subscription (every tightening, MID 0061, as base64 chunks). Three flows speak Open Protocol over the standard driver: simsTorqueOpenProtocol (Edge, the session: start, subscribe, acknowledge), simsTorqueKeepAlive (Edge, a write every 10 s) and simsTorqueCommand (System: disable / enable the tool, select a parameter set, set a batch size).",
       "tags": [
         "open-protocol",
@@ -439,8 +440,8 @@
     {
       "id": "simsOmron",
       "name": "Plant Sim Omron Flow Wrapper",
-      "version": "1.0.3",
-      "versionNotes": "1.0.3: the devices reach the simulator on the computer it runs on (host.docker.internal:5545, host.docker.internal:4945, host.docker.internal:5546), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.3). 1.0.2: the device subscriptions are created by the package's simsOmronSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.1: the machine state shows its name (it read \"Running,#2e7d32\"), and the four interlock lamps show their coils from the start (the coil starting values come back as coilValues, which the dashboard didn't read). Ships the shared render and Native seed flows with the coil fix. 1.0.0: first release. The NX102-9000 over Modbus TCP and its OPC UA server, and the CP2E-N30DT-D over Modbus TCP, with a live dashboard for the NX102.",
+      "version": "1.0.6",
+      "versionNotes": "1.0.6: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.0.3: the devices reach the simulator on the computer it runs on (host.docker.internal:5545, host.docker.internal:4945, host.docker.internal:5546), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.3). 1.0.2: the device subscriptions are created by the package's simsOmronSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.1: the machine state shows its name (it read \"Running,#2e7d32\"), and the four interlock lamps show their coils from the start (the coil starting values come back as coilValues, which the dashboard didn't read). Ships the shared render and Native seed flows with the coil fix. 1.0.0: first release. The NX102-9000 over Modbus TCP and its OPC UA server, and the CP2E-N30DT-D over Modbus TCP, with a live dashboard for the NX102.",
       "description": "Omron controller simulators running an HFFS flow wrapper with a checkweigher (sims/apps/omron-nx). NX102-9000 over its Modbus TCP server program (3 block reads: status, set points, command / status bits) and its built-in OPC UA server (4 nodes: alarm text and code, mode, error status), and a CP2E-N30DT-D over its Modbus TCP server function block (the same 3 blocks).",
       "tags": [
         "omron",
@@ -480,8 +481,8 @@
     {
       "id": "simsCoilLine",
       "name": "Plant Sim Coil Line",
-      "version": "1.0.2",
-      "versionNotes": "1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4850), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsCoilLineSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The coil processing plant over OPC UA with 24 node subscriptions and a live dashboard.",
+      "version": "1.0.7",
+      "versionNotes": "1.0.7: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4850), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsCoilLineSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The coil processing plant over OPC UA with 24 node subscriptions and a live dashboard.",
       "description": "Coil processing plant over OPC UA (sims/apps/coil-line): the opcuaClient device simsCoilLine and 24 node subscriptions across roll formers RF01 and RF02, cut-to-length line CTL01 and slitter SL01 (state, speed, good and scrap counts, coil length remaining, plus stands torque, shear strokes, recoil tension and tag printer labels).",
       "tags": [
         "opcua",
@@ -525,8 +526,8 @@
     {
       "id": "simsEcoat",
       "name": "Plant Sim E-coat Line",
-      "version": "1.0.2",
-      "versionNotes": "1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4870), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsEcoatSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The e-coat line over OPC UA with 24 node subscriptions and a live dashboard.",
+      "version": "1.0.5",
+      "versionNotes": "1.0.5: the Plant Simulators role and policy cover every simulator dashboard, the Weigh Scale included; an upgrade also corrects subscriptions that still have an older configuration. 1.0.2: the device reaches the simulator on the computer it runs on (host.docker.internal:4870), where the fuuz-sim app runs it, instead of its old plant-floor container address. The subscriptions flow stays (same package as the simulator repo's 1.0.2). 1.0.1: the device subscriptions are created by the package's simsEcoatSubscriptions flow instead of as package records, so the package installs next to other packages with the same subscription type (the installer refused them: \"n documents have conflicting unique fields\"). Same subscription ids and settings; an upgrade keeps the ones already there. 1.0.0: first release. The e-coat line over OPC UA with 24 node subscriptions and a live dashboard.",
       "description": "E-coat line over OPC UA (sims/apps/ecoat-line): the opcuaClient device simsEcoatLine and 24 node subscriptions across the hoist-driven dip line (line state and throughput, pretreatment tank temperatures, the e-coat tank T7 bath, rectifier and film build, two hoists) and the cure oven zones.",
       "tags": [
         "opcua",
@@ -563,256 +564,6 @@
             "Oven_Bake1",
             "Oven_Bake1Sp",
             "Oven_Bake2"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEngineAerospace",
-      "name": "Plant Sim Engine Aerospace Structures",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the aerospace plant type at size S, over OPC UA at host.docker.internal:4850, with 20 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the aerospace plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineAerospace at opc.tcp://host.docker.internal:4850/UA/PlantSim and 20 node subscriptions across HMC-5AX-01, HMC-5AX-02, LAYUP-CR-01, AUTOCLAVE-01, CMM-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "aerospace",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEngineAerospace",
-          "subscriptions": [
-            "HMC5AX01_State",
-            "HMC5AX01_Good",
-            "HMC5AX01_Scrap",
-            "HMC5AX01_CycleTime",
-            "HMC5AX02_State",
-            "HMC5AX02_Good",
-            "HMC5AX02_Scrap",
-            "HMC5AX02_CycleTime",
-            "LAYUPCR01_State",
-            "LAYUPCR01_Good",
-            "LAYUPCR01_Scrap",
-            "LAYUPCR01_RoomTemp",
-            "AUTOCLAVE01_State",
-            "AUTOCLAVE01_Good",
-            "AUTOCLAVE01_Scrap",
-            "AUTOCLAVE01_AirTemp",
-            "CMM01_State",
-            "CMM01_Good",
-            "CMM01_Scrap",
-            "CMM01_LabTemp"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEngineFoodBeverage",
-      "name": "Plant Sim Engine Food and Beverage",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the food-beverage plant type at size S, over OPC UA at host.docker.internal:4850, with 28 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the food-beverage plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineFoodBeverage at opc.tcp://host.docker.internal:4850/UA/PlantSim and 28 node subscriptions across MIXER-1, OVEN-1, COOLER-1, BAGGER-1, HTST-1, FILLER-1, CIP-1 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "food-beverage",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEngineFoodBeverage",
-          "subscriptions": [
-            "MIXER1_State",
-            "MIXER1_Good",
-            "MIXER1_Scrap",
-            "MIXER1_MixerSpeed",
-            "OVEN1_State",
-            "OVEN1_Good",
-            "OVEN1_Scrap",
-            "OVEN1_Zone1Temp",
-            "COOLER1_State",
-            "COOLER1_Good",
-            "COOLER1_Scrap",
-            "COOLER1_AirTemp",
-            "BAGGER1_State",
-            "BAGGER1_Good",
-            "BAGGER1_Scrap",
-            "BAGGER1_SlicerMotorCurrent",
-            "HTST1_State",
-            "HTST1_Good",
-            "HTST1_Scrap",
-            "HTST1_Flow",
-            "FILLER1_State",
-            "FILLER1_Good",
-            "FILLER1_Scrap",
-            "FILLER1_FillVolume",
-            "CIP1_State",
-            "CIP1_Good",
-            "CIP1_Scrap",
-            "CIP1_SupplyTemp"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEngineMetalFab",
-      "name": "Plant Sim Engine Metal Fabrication",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the metal-fab plant type at size S, over OPC UA at host.docker.internal:4850, with 24 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the metal-fab plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineMetalFab at opc.tcp://host.docker.internal:4850/UA/PlantSim and 24 node subscriptions across MILL-01, MILL-02, LATHE-01, GRINDER-01, PRESS-01, TORQUE-STN-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "metal-fab",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEngineMetalFab",
-          "subscriptions": [
-            "MILL01_State",
-            "MILL01_Good",
-            "MILL01_Scrap",
-            "MILL01_CycleTime",
-            "MILL02_State",
-            "MILL02_Good",
-            "MILL02_Scrap",
-            "MILL02_CycleTime",
-            "LATHE01_State",
-            "LATHE01_Good",
-            "LATHE01_Scrap",
-            "LATHE01_CycleTime",
-            "GRINDER01_State",
-            "GRINDER01_Good",
-            "GRINDER01_Scrap",
-            "GRINDER01_CycleTime",
-            "PRESS01_State",
-            "PRESS01_Good",
-            "PRESS01_Scrap",
-            "PRESS01_PeakForce",
-            "TORQUESTN01_State",
-            "TORQUESTN01_Good",
-            "TORQUESTN01_Scrap",
-            "TORQUESTN01_FinalTorque"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEnginePlasticsMolding",
-      "name": "Plant Sim Engine Injection Moulding",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the plastics-molding plant type at size S, over OPC UA at host.docker.internal:4850, with 20 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the plastics-molding plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEnginePlasticsMolding at opc.tcp://host.docker.internal:4850/UA/PlantSim and 20 node subscriptions across IMM-01, IMM-02, IMM-03, IMM-04, DRYER-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "plastics-molding",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEnginePlasticsMolding",
-          "subscriptions": [
-            "IMM01_State",
-            "IMM01_Good",
-            "IMM01_Scrap",
-            "IMM01_CycleTime",
-            "IMM02_State",
-            "IMM02_Good",
-            "IMM02_Scrap",
-            "IMM02_CycleTime",
-            "IMM03_State",
-            "IMM03_Good",
-            "IMM03_Scrap",
-            "IMM03_CycleTime",
-            "IMM04_State",
-            "IMM04_Good",
-            "IMM04_Scrap",
-            "IMM04_CycleTime",
-            "DRYER01_State",
-            "DRYER01_Good",
-            "DRYER01_Scrap",
-            "DRYER01_DewPoint"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEngineSteelMill",
-      "name": "Plant Sim Engine Steel Mini-mill",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the steel-mill plant type at size S, over OPC UA at host.docker.internal:4850, with 16 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the steel-mill plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineSteelMill at opc.tcp://host.docker.internal:4850/UA/PlantSim and 16 node subscriptions across EAF-1, LF-1, CCM-1, DC-MIL-01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "steel-mill",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEngineSteelMill",
-          "subscriptions": [
-            "EAF1_State",
-            "EAF1_Good",
-            "EAF1_Scrap",
-            "EAF1_ActivePower",
-            "LF1_State",
-            "LF1_Good",
-            "LF1_Scrap",
-            "LF1_ActivePower",
-            "CCM1_State",
-            "CCM1_Good",
-            "CCM1_Scrap",
-            "CCM1_CastingSpeed",
-            "DCMIL01_State",
-            "DCMIL01_Good",
-            "DCMIL01_Scrap",
-            "DCMIL01_Airflow"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "simsEngineSteelProcessing",
-      "name": "Plant Sim Engine Steel Coil Processing",
-      "version": "1.0.0",
-      "versionNotes": "1.0.0: first release. The plant-sim engine (fuuz-sim executable or the Docker stack) running the steel-processing plant type at size S, over OPC UA at host.docker.internal:4850, with 16 node subscriptions and a live dashboard.",
-      "description": "The plant-sim engine on this computer running the steel-processing plant type at size S (fuuz-sim, or the Docker stack): the opcuaClient device simsEngineSteelProcessing at opc.tcp://host.docker.internal:4850/UA/PlantSim and 16 node subscriptions across RF01, RF02, CTL01, SL01 (state, good and scrap counts, and each machine's first process value). Start the engine with this plant type before installing.",
-      "tags": [
-        "opcua",
-        "plant-sim",
-        "engine",
-        "steel-processing",
-        "simulator"
-      ],
-      "devices": [
-        {
-          "id": "simsEngineSteelProcessing",
-          "subscriptions": [
-            "RF01_State",
-            "RF01_Good",
-            "RF01_Scrap",
-            "RF01_LineSpeed",
-            "RF02_State",
-            "RF02_Good",
-            "RF02_Scrap",
-            "RF02_LineSpeed",
-            "CTL01_State",
-            "CTL01_Good",
-            "CTL01_Scrap",
-            "CTL01_LineSpeed",
-            "SL01_State",
-            "SL01_Good",
-            "SL01_Scrap",
-            "SL01_LineSpeed"
           ]
         }
       ]

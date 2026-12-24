@@ -3426,7 +3426,8 @@
       "range": {
         "min": 0,
         "max": 49
-      }
+      },
+      "description": "Limited to 100 - corn"
     },
     {
       "id": "SP_MaltPct",
@@ -3941,7 +3942,6 @@
     "maxConnections": 8,
     "idleTimeoutS": 0,
     "unmapped": "range",
-    "fermenterCapacityL": 60000,
     "beerWellCapacityL": 80000,
     "doublerChargeL": 4000,
     "doublerWaterL": 1500,

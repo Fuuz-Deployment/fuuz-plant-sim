@@ -26,7 +26,7 @@
 import type { Scale, ScaleSettings } from './scale.ts';
 import { formatTo } from './units.ts';
 
-export interface Field { name: string; desc: string; read(sc: Scale): [string, string]; write?(sc: Scale, v: string): Partial<ScaleSettings> | 'reset' }
+export interface Field { name: string; desc: string; read(sc: Scale): [string, string]; write?(sc: Scale, v: string, mode?: ScaleSettings['tolMode']): Partial<ScaleSettings> | 'reset' }
 
 const flag = (b: boolean): [string, string] => [b ? '1' : '0', ''];
 const numberOf = (v: string) => { const s = v.trim(); return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN; };
@@ -39,10 +39,10 @@ const kgSetpoint = (key: 'targetKg' | 'spillKg' | 'fineFeedKg') => (sc: Scale, v
 };
 const tolerance = (key: 'tolPlus' | 'tolMinus') => ({
   read: (sc: Scale): [string, string] => { const s = sc.settings(); return s.tolMode === 'percent' ? [String(s[key]), '%'] : weight(sc, s[key]); },
-  write: (sc: Scale, v: string): Partial<ScaleSettings> => {
+  write: (sc: Scale, v: string, mode: ScaleSettings['tolMode'] = sc.settings().tolMode): Partial<ScaleSettings> => {
     const n = numberOf(v);
     if (!Number.isFinite(n) || n < 0) { throw new Error(`${v} is not a tolerance >= 0`); }
-    return { [key]: sc.settings().tolMode === 'percent' ? n : sc.toKg(n) };
+    return { [key]: mode === 'percent' ? n : sc.toKg(n) };
   }
 });
 
@@ -133,12 +133,14 @@ export function createSession(h: SessionHooks) {
         if (!pairs.length) { reply(err('write needs field=value')); return; }
         let patch: Partial<ScaleSettings> = {};
         let reset = false;
-        for (const [k, v] of pairs) {
+        /* the tolerance mode first: a tolerance in the same write is in that mode */
+        const isMode = ([k]: [string, string]) => k.toLowerCase() === 'sp0113';
+        for (const [k, v] of [...pairs.filter(isMode), ...pairs.filter(p => !isMode(p))]) {
           const f = FIELD.get(k.toLowerCase());
           if (!f) { reply(err(`unknown field ${k}`)); return; }
           if (!f.write) { reply(err(`${f.name} is read-only`)); return; }
           if (v === '') { reply(err(`no value for ${f.name}`)); return; }
-          try { const p = f.write(h.scale, v); if (p === 'reset') { reset = true; } else { patch = { ...patch, ...p }; } } catch (e) { reply(err(`${f.name}: ${(e as Error).message}`)); return; }
+          try { const p = f.write(h.scale, v, patch.tolMode); if (p === 'reset') { reset = true; } else { patch = { ...patch, ...p }; } } catch (e) { reply(err(`${f.name}: ${(e as Error).message}`)); return; }
         }
         try { if (Object.keys(patch).length) { h.apply(patch); } } catch (e) { reply(err((e as Error).message.replace(/~/g, '-'))); return; }
         if (reset) { h.scale.resetLatch(); }

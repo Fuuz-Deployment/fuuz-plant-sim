@@ -53,7 +53,13 @@ export function simNodeOptions(env = process.env) {
   return /--max-semi-space-size/.test(own) ? own : [own, SIM_NODE_OPTIONS].filter(Boolean).join(' ');
 }
 
-/* the environment fuuz-sim starts it with */
+/*
+ * The environment fuuz-sim starts it with. Its own page and control API (UI_HOST) answer this computer only, as the
+ * dashboard does; its protocol ports stay open, for the Fuuz gateway in Docker and other clients. The simulators in
+ * PAGE_READ_BY_FUUZ stay open: their Fuuz package calls the page's port from the gateway. The list is here, not in
+ * sim.json, so it also holds for a simulator installed from an earlier release. UI_HOST in sim.json env wins.
+ */
+export const PAGE_READ_BY_FUUZ = new Set(['weigh-scale']);
 export function simEnv(sim, dataDir, base = process.env) {
   const f = sim.fuuz || {};
   const fuuz = Object.fromEntries(Object.entries({
@@ -62,7 +68,7 @@ export function simEnv(sim, dataDir, base = process.env) {
     ...(f.package ? { FUUZ_GATEWAY_NAME: 'sims-gateway', FUUZ_GATEWAY_URL: 'http://localhost:5990', FUUZ_GATEWAY_PROBE: 'http://127.0.0.1:5990' } : {})
   }).filter(([, v]) => v));
   const nodeOptions = simNodeOptions(base);
-  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
+  return { ...fuuz, ...(nodeOptions ? { NODE_OPTIONS: nodeOptions } : {}), UI_HOST: PAGE_READ_BY_FUUZ.has(sim.id) ? '0.0.0.0' : '127.0.0.1', ...(sim.env || {}), UI_PORT: String(sim.ui), STATE_FILE: path.join(dataDir, 'config.json') };
 }
 
 function readSim(dir, suite = null) {
@@ -377,7 +383,7 @@ export class SimManager {
     const out = fs.openSync(this.logFile(id), 'a');
     fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' fuuz-sim starts ' + id + '\n');
     const child = spawn(this.runtime.command, [...this.runtime.args, ...s.cmd], {
-      cwd: s.dir, env: { ...process.env, ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
+      cwd: s.dir, env: { ...process.env, ...(this.enginePorts.dashboard ? { SIM_PORTAL_URL: 'http://localhost:' + this.enginePorts.dashboard + '/' } : {}), ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
     });
     fs.closeSync(out);
     const rec = { child, exit: null, at: Date.now() };
@@ -530,7 +536,10 @@ async function readBody(req) {
   const chunks = [];
   let n = 0;
   for await (const c of req) { n += c.length; if (n > 1e5) { throw bad('the request is too large', 413); } chunks.push(Buffer.from(c)); }
-  try { return n ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw bad('the request is not JSON'); }
+  let body;
+  try { body = n ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}; } catch { throw bad('the request is not JSON'); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) { throw bad('the request must be a JSON object'); }
+  return body;
 }
 
 /* local.mjs lets only this computer in; changes here must also come from the dashboard's own page, not another local one */

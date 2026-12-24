@@ -264,3 +264,43 @@ test('device faults: protocol errors, comm loss and power off over OPC UA', asyn
     assert.equal((await read(c.session, LAG)).statusCode, StatusCodes.Good);
   } finally { await c.close(); }
 });
+
+test('a scrapped first article hands the FAI to the next part at the CMM; clearing the bag leak alarm by hand mends the bag', async () => {
+  const rt = ctx.runtime;
+  const cmm = rt.units.find(u => u.key === 'CMM1');
+  const wo = { ...rt.wo, id: 'WO-TEST', faiSerial: 'X-1', faiStatus: 'Failed' };
+  const part = serial => ({ serial, def: rt.wo.def, wo: wo.id, woRef: wo, fai: serial === 'X-1', history: [], ncrs: 0, queuedAt: 0 });
+  const { mrb, queues } = rt, chance = rt.rng.chance, before = [cmm.part, cmm.phase, cmm.phaseT, cmm.total];
+  try {
+    rt.mrb = [{ part: part('X-1'), id: 'NCR-T', text: 'CMM: out', next: null, until: 0 }];
+    rt.rng.chance = () => true;
+    rt.mrbTick();
+    assert.equal(wo.faiSerial, '', 'scrapped');
+    rt.queues = { ...queues, cmm: [part('X-2')] };
+    cmm.tryStart();
+    assert.equal(wo.faiSerial, 'X-2');
+    assert.equal(cmm.total, rt.wo.def.faiFeatures, 'measured as a first article');
+  } finally { rt.mrb = mrb; rt.queues = queues; rt.rng.chance = chance; [cmm.part, cmm.phase, cmm.phaseT, cmm.total] = before; }
+  const ac = rt.units.find(u => u.key === 'AC2');
+  sim.raiseAlarm('AC2_BAG_LEAK');
+  assert.equal(ac.bagLeak, true);
+  sim.clearAlarm('AC2_BAG_LEAK');
+  assert.equal(ac.bagLeak, false);
+});
+
+test('port already in use: the first start fails; after power on it is tried again until it is free', async () => {
+  const second = new ctx.server.constructor(sim, ctx.runtime, { port: PORT, pkiDir: ctx.server.pkiDir });
+  await assert.rejects(second.start(), /EADDRINUSE/);
+  await second.close();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  const squatter = net.createServer();
+  try {
+    assert.ok(await until(() => !ctx.server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(PORT, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.entries.some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(ctx.server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => ctx.server.running), 'listening again');
+  } finally { squatter.close(); }
+});

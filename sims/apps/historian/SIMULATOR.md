@@ -78,9 +78,9 @@ id or UNS topic, so the learner can read the same tag from the simulator).
 Retention is per database in InfluxDB 3 Core, which is why the catalog and the 10 Hz data have databases of their own.
 
 ```sql
--- hourly profile of a fermenter over the last week (database historian)
+-- hourly profile of a fermenter over the last day (database historian)
 SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value), min(value), max(value) FROM tag_history
-WHERE tag = 'FV2.Temperature' AND time > now() - INTERVAL '7 days' GROUP BY 1 ORDER BY 1;
+WHERE tag = 'FV2.Temperature' AND time > now() - INTERVAL '1 day' GROUP BY 1 ORDER BY 1;
 -- the current value of every tag of a site
 SELECT DISTINCT ON (tag) time, tag, value, unit, quality FROM tag_history WHERE site = 'DETROIT' ORDER BY tag, time DESC;
 -- alarms raised in the last 24 hours
@@ -112,7 +112,8 @@ The plants run to a week, in local time (all three are on US Eastern, modelled a
   Monday 06:00 to Saturday 06:00 and bottles on one day shift.
 - **Unplanned stops** of a few minutes to an hour, drawn per unit and day, with a reason (`downtime` events);
   a stopped unit's flows and speeds drop to zero and temperatures drift with a first-order lag.
-- **Alarm excursions** on fixed calendar days (every 6 to 15 days per tag, so any four weeks holds each of them):
+- **Alarm excursions** on fixed calendar days (every 6 to 15 days per tag, so a day holds only a few; `HISTORY_TTL_HOURS=0` keeps
+  the 28 days of backfill, which hold each of them):
   FV2 cooling failure (above 34 °C for most of an hour), HTST hold tube below 72 °C (flow diversion), cooler
   above 4.4 °C, NH3 discharge pressure high-high, e-coat oven over 195 °C, press tonnage over 97 % and others.
   The alarm events are computed from the stored values with the presets' limits, deadbands and delays, and are
@@ -150,7 +151,8 @@ with line-protocol text, for example
 `Query` and `Write`; they answer in the same shapes as before the move to InfluxDB.
 
 **The exercise, in short:** create (or install) the device; run `simsHistorianTags` and `simsHistorianHistory` for
-`FV2.Temperature` over the last day to find an excursion; then read a live tag from a simulator through its own
+`FV2.Temperature` over the last day for its profile (its cooling failure comes every 11 days; `simsHistorianEvents`
+lists the alarms of the day); then read a live tag from a simulator through its own
 gateway device (for example `FV1.Temperature`, Modbus input register 1102, float32 low word first, from
 `modbus-distillery`) on a schedule and pass it to `simsHistorianWrite` with `site: "BARDSTOWN"`; finally read it back
 with `simsHistorianHistory` (`source: "fuuz"`) next to the feeder's own values.
@@ -224,7 +226,8 @@ The fuuz-sim app starts the historian with the `env` of [install/sim.json](insta
 | `UI_PORT` | `7124` | the page |
 | `STATE_FILE` | `.data/config.json` | its folder is the data folder: the InfluxDB program and its database files |
 | `HISTORIAN_DB_PORT` | `9124` | InfluxDB's HTTP API |
-| `HISTORIAN_BIND` | `0.0.0.0` | the address the page and InfluxDB's API (forwarded to InfluxDB on loopback) listen on |
+| `UI_HOST` | `HISTORIAN_BIND` | the address the page and the 10 Hz status listen on; the fuuz-sim app sets `127.0.0.1` |
+| `HISTORIAN_BIND` | `0.0.0.0` | the address InfluxDB's API (forwarded to InfluxDB on loopback) listens on |
 | `HISTORIAN_URL` | (none) | use this InfluxDB 3 instead of starting one (`HISTORIAN_TOKEN`: its token) |
 | `HISTORIAN_INFLUXDB` | (none) | the `influxdb3` program to run instead of downloading the pinned one |
 | `HISTORIAN_QUERY_FILE_LIMIT` | `20000` | InfluxDB's `--query-file-limit` (its default, 432 files, covers about 72 hours) |

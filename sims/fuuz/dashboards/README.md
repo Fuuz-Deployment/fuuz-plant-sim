@@ -33,10 +33,15 @@ The AMR fleet layout lives in `amr.mjs` (`kind: 'amr'`): page.js parses the VDA 
 (`ingestAmr`), fleet KPIs become keys `k:<field>`, and the widgets `amrmap` (the site map from `amr.site`, robots moved
 by CSS transitions, planned paths, chargers, closed aisles, a details panel), `amrrobots`, `amrmissions`, `amralerts`,
 `amrevents` and the tree source `amr` render it (each list scrolls inside a fixed height). Missions are sent with a
-**native** form at the top of the screen (Options inputs fed by the fleet manager's lists and a Flow Button); its inline
+**native** form at the top of the screen (Options inputs with the site's lists and a Flow Button); its inline
 web flow runs the System flow `simsAmrMissionRequest` (`amr-flow.mjs`, pushed with `node push.mjs --only flows`; layouts
 list such flows in `flows`, which `access.mjs` allows and `package.mjs` ships). `amrrequest` is the "your missions"
 tracker: it follows the missions you sent, from the form's answer to done.
+
+The AMR screen has a fourth tab, **Missions** (`missionsTab()` in `build.mjs`): the timeline page `amr-history.js`, rendered and fed by
+the System flow `simsAmrMissionHistory`. An inline web flow hands it each `SimsAmrMission` that changes (Data Changes node). The
+data models, their number sequence and the policy for them are in `amr-missions.mjs`; `amr-package.mjs` puts all of this into the
+package when you run `node fuuz/refresh-packages.mjs mqtt-amr-fleet`.
 
 ## How it works
 

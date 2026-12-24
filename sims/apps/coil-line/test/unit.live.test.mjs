@@ -34,6 +34,9 @@ test('selection, tunables and modes persist; a clean restart continues the seqs,
   await a.startup();
   assert.equal(a.sel.type, 'example');
   assert.deepEqual(a.setParams({ timeFactor: 9999, faultRate: -1, noise: 7, paused: false }), { timeFactor: 600, paused: false, faultRate: 0, noise: 5 });
+  assert.throws(() => a.setParams({ timeFactor: 10, noise: 'loud' }), e => e.status === 400 && /noise must be a number/.test(e.message));
+  await assert.rejects(a.apply({ type: 'example', faultRate: 'x' }), e => e.status === 400);
+  assert.deepEqual(a.params(), { timeFactor: 600, paused: false, faultRate: 0, noise: 5 }, 'nothing changed');
   a.engine.setMode('RF01', 'autonomous');
   a.engine.advanceTo(a.engine.now + 6 * 3600000);
   const m = a.engine.machines[0];
@@ -60,6 +63,11 @@ test('selection, tunables and modes persist; a clean restart continues the seqs,
   const c = mk({ type: 'example', size: 'M', seed: 3 });
   await c.startup();
   assert.ok(c.engine.machines[0].factsSeq >= st2.seqs.RF01.facts + 100, 'unclean restart skips a margin: a visible gap, never a reused id');
+  st2.seqs.RF01.cmdLastSeq = 1e300;   /* written by a version that took any number */
+  fs.writeFileSync(stateFile, JSON.stringify(st2));
+  const locked = mk({ type: 'example', size: 'M', seed: 3 });
+  await locked.startup();
+  assert.equal(locked.engine.machines[0].cmdLastSeq, 0, 'the mailbox takes commands again');
   /* another selection (a preset reset, a seed change): a fresh plant, not the resumed one */
   const d = mk({ type: 'example', size: 'M', seed: 4 });
   await d.startup();

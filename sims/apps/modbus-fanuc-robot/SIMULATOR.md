@@ -38,7 +38,7 @@ Other env vars: `PRESET`, `DEVICE_NAME`, `TIME_FACTOR`, `SEED`, `STATE_FILE` (de
 | | 20000-20255 | F[1..256]; **F[1..18] drive UI[1..18]** (UI on Rack 34) |
 | Input registers (FC 4) | 0-7 / 1000-1007 | GI[1..8] / GO[1..8]: GO[1] selected PNS, GO[2] active alarm (facility×1000+number), GO[3] cycle count |
 | | 2000-2003 / 3000-3003 | AI[1..4] (AI[1] vacuum counts) / AO[1..4] |
-| Holding registers (FC 3/6/16), `$SNPX_ASG` | 0-99 | `R[1]@1.1`: R[1..100] as int16 (R[1] cycles, R[2] cycle ms, R[3] good, R[4] rejected) |
+| Holding registers (FC 3/6/16), `$SNPX_ASG` | 0-99 | `R[1]@1.1`: R[1..100] as int16 (R[1] cycles, R[2] cycle ms, R[3] good, R[4] rejected). After 32 767 cycles the program restarts R[1], R[3] and R[4]; a cycle over 32.7 s reads 32 767 ms here and in full as float at 102 |
 | | 100-199 | `R[1]` `$MULTIPLY 0`: R[1..50] as float32 |
 | | 1000-1049 | `POS[0]`: current position, FANUC 50-word record |
 | | 1050-1099 | `PR[1]`: home position |
@@ -64,6 +64,8 @@ Word order, unit-id policy (any / strict), `$NUM_MODBUS` (default 2; a new conne
 oldest), idle timeout, unmapped addresses (read 0 or exception 02), UOP source (`flags`, `dout`
 with a UI→DO map, or `none`), minimum UOP pulse, REMOTE / AUTO / TP enabled / START for CONTINUE
 only, cycle time, reject rate, and the `$SNPX_ASG` table.
+
+Registers and counters are not saved: they start again when the simulator restarts. Only the configuration is kept.
 
 ## Choices where FANUC behavior is unconfirmed (PROTOCOL.md §8, §9)
 - Unsupported function codes (23, 22, 8, 43 …) answer exception 01. Bad quantities 03, beyond

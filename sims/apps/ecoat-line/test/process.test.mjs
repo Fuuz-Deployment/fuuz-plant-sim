@@ -117,6 +117,9 @@ test('runtime: SimSpeed is the device time factor, both ways, clamped like the o
   await flush();
   assert.equal(sim.cfg.device.timeFactor, 600, 'clamped to 600');
   assert.equal(v('SimSpeed'), 600);
+  sim.write('SimSpeed', 0, 'client');
+  await flush();
+  assert.equal(sim.cfg.device.timeFactor, 0.1, 'clamped to 0.1');
   sim.setDevice({ timeFactor: 30 });
   assert.equal(v('SimSpeed'), 30, 'Device page time factor mirrored into SimSpeed');
   rt.stop();
@@ -168,4 +171,12 @@ test('runtime: a config reset restarts the line; a cloned tag on the same path i
   assert.ok(rt.processMs < 1000, 'line back at time zero');
   assert.equal(sim.tag('Rectifier_Copy'), null);
   rt.stop();
+});
+
+test('hoist move counts carry on from one cycle to the next', () => {
+  const { world } = createLine();
+  const at = min => world.snapshot(min, min * 60, Math.floor(min / world.cycle.period)).cranes.map(x => x.moves);
+  const end = at(world.cycle.period - 0.01), next = at(world.cycle.period + 0.01);
+  assert.ok(end.every(n => n > 0));
+  next.forEach((n, i) => assert.ok(n >= end[i], `hoist ${i + 1}: ${end[i]} then ${n}`));
 });

@@ -14,7 +14,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import type { ClientHandle, Link, Sim } from '@fuuz-sims/sdk';
+import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import type { Scale, ScaleSettings } from '../scale.ts';
 import { sicsCommand } from '../sics.ts';
 import type { SicsIdent } from '../sics.ts';
@@ -28,7 +28,7 @@ export interface Ports { sics: number; continuous: number; sharedData: number }
 export interface ScaleServer { readonly ports: Ports; close(): Promise<void> }
 export interface ServerOptions { ports: Ports; host?: string; ident(): SicsIdent; apply(patch: Partial<ScaleSettings>): void }
 
-interface Listener { port: number; listen(): Promise<void>; close(): Promise<void>; dropAll(): void }
+interface Listener { port: number; readonly open: boolean; listen(): Promise<void>; close(): Promise<void>; dropAll(): void }
 
 /* one TCP listener that follows the core's power and link rules */
 function listener(sim: Sim, name: string, port: number, host: string, onSocket: (sock: Socket, client: ClientHandle) => () => void): Listener {
@@ -46,10 +46,11 @@ function listener(sim: Sim, name: string, port: number, host: string, onSocket: 
   };
   const self: Listener = {
     port,
+    get open() { return server !== null; },
     listen: () => new Promise<void>((res, rej) => {
       const srv = net.createServer(onConnection);
       server = srv;
-      srv.once('error', rej);
+      srv.once('error', e => { server = null; rej(e); });
       srv.listen(self.port, host, () => { self.port = (srv.address() as AddressInfo).port; res(); });
     }),
     dropAll: () => { for (const s of socks.keys()) { s.destroy(); } },
@@ -63,19 +64,20 @@ function listener(sim: Sim, name: string, port: number, host: string, onSocket: 
   return self;
 }
 
-/* a line reader: calls fn with each line (CR LF or LF), in order, one at a time */
+/* a line reader: calls fn with each line (CR LF or LF), in order, one at a time; lines still waiting when the client is gone are dropped */
 function lines(sock: Socket, fn: (line: string) => Promise<void> | void, maxBuffer = 4096) {
   let buf = '';
   let chain: Promise<void> = Promise.resolve();
+  const queue = (line: string) => { chain = chain.then(() => (sock.destroyed ? undefined : fn(line))).catch(() => {}); };
   sock.setEncoding('latin1');
   sock.on('data', (d: string) => {
     buf += d;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
-      chain = chain.then(() => fn(line)).catch(() => {});
+      queue(line);
     }
-    if (buf.length > maxBuffer) { const line = buf; buf = ''; chain = chain.then(() => fn(line)).catch(() => {}); }
+    if (buf.length > maxBuffer) { queue(buf); buf = ''; }
   });
 }
 
@@ -168,14 +170,25 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
   const poll = setInterval(() => { if (sim.link().up) { for (const s of sessions) { s.poll(); } } }, 100);
 
   const all = [sics, cont, shared];
-  let listening = false;
-  const listenAll = async () => { for (const x of all) { await x.listen(); } listening = true; };
-  const closeAll = async () => { for (const x of all) { await x.close(); } listening = false; };
-  const onLink = async (l: Link) => {
-    scale.power(l.powered);
-    if (!l.powered) { if (listening) { await closeAll(); sim.log.add({ dir: 'info', summary: 'power off: ports closed' }); } return; }
-    if (!listening) { await listenAll(); sim.log.add({ dir: 'info', summary: `power on: listening on ${sics.port}, ${cont.port}, ${shared.port}` }); }
+  const listenAll = async () => { for (const x of all) { if (!x.open) { await x.listen(); } } };
+  const closeAll = async () => { for (const x of all) { await x.close(); } };
+  const applyLink = async () => {
+    const l = sim.link();
+    if (!l.powered) { if (all.some(x => x.open)) { await closeAll(); sim.log.add({ dir: 'info', summary: 'power off: ports closed' }); } return; }
+    if (!all.every(x => x.open)) { await listenAll(); sim.log.add({ dir: 'info', summary: `power on: listening on ${sics.port}, ${cont.port}, ${shared.port}` }); }
     if (!l.up) { for (const x of all) { x.dropAll(); } }
+  };
+  /* link changes one at a time; a port taken while the power was off is tried again until it is free */
+  let linkWork = Promise.resolve();
+  let retry: NodeJS.Timeout | undefined;
+  const onLink = () => {
+    clearTimeout(retry);
+    scale.power(sim.link().powered);
+    linkWork = linkWork.then(applyLink).catch((e: unknown) => {
+      sim.log.add({ dir: 'error', summary: `cannot listen: ${(e as Error).message}; trying again` });
+      clearTimeout(retry);
+      retry = setTimeout(onLink, 2000);
+    });
   };
   sim.on('link', onLink);
   if (sim.link().powered) { await listenAll(); } else { scale.power(false); }
@@ -183,6 +196,6 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
   console.log(`[${sim.app.id}] MT-SICS tcp://${where}:${sics.port} · continuous output tcp://${where}:${cont.port} · shared data tcp://${where}:${shared.port}`);
   return {
     get ports() { return { sics: sics.port, continuous: cont.port, sharedData: shared.port }; },
-    close: async () => { clearInterval(poll); sim.off('link', onLink); await closeAll(); }
+    close: async () => { clearInterval(poll); sim.off('link', onLink); clearTimeout(retry); await linkWork; clearTimeout(retry); await closeAll(); }
   };
 }

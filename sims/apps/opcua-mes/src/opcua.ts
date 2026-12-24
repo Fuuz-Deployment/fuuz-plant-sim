@@ -103,6 +103,7 @@ export class MesServer {
   folders = new Map<string, UAObject>();       /* path -> folder node */
   channels = new Map<number, ClientHandle>();  /* channelId -> client handle */
   starting: Promise<void> | null = null;
+  retryTimer: NodeJS.Timeout | undefined;
   suspended = false;
   _jobListCache: unknown = null;
   onMesChange: (() => void) | null = null;
@@ -181,13 +182,14 @@ export class MesServer {
     this._buildJobManagement();
     this._buildTags();
     this._hookRequests();
-    await server.start();
+    try { await server.start(); } catch (e) { await this.stop(); throw e; }
     this.suspended = false;
     void this._applyLink(this.sim.link());
     this.sim.log.add({ dir: 'info', summary: 'OPC UA server listening on ' + this.endpointUrl });
   }
 
   async stop(): Promise<void> {
+    clearTimeout(this.retryTimer);
     const s = this.server;
     if (!s) { return; }
     this.server = null;
@@ -254,7 +256,15 @@ export class MesServer {
     }
   }
 
-  onLink(l: Link): void { this._applyLink(l).catch((e: unknown) => this.sim.log.add({ dir: 'error', summary: 'link change failed: ' + errText(e) })); }
+  /* a port taken while the power was off is tried again until it is free */
+  onLink(l: Link): void {
+    clearTimeout(this.retryTimer);
+    this._applyLink(l).catch((e: unknown) => {
+      this.sim.log.add({ dir: 'error', summary: 'link change failed: ' + errText(e) + '; trying again' });
+      clearTimeout(this.retryTimer);
+      this.retryTimer = setTimeout(() => this.onLink(this.sim.link()), 2000);
+    });
+  }
 
   /* Live device edits: rename / identity → ApplicationName and BuildInfo. */
   onDevice(changed: string[]): void {

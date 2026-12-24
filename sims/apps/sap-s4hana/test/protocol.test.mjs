@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { start, basic, FULL, READ, ROOT, S } from './lib.mjs';
 import { SUBSET } from '../tools/make-metadata.mjs';
+import { fromJson, parseDate } from '../src/edm.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const schema = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'service', 'schema.json'), 'utf8'));
@@ -26,9 +27,10 @@ test('logon: no or wrong credentials and an unknown client get 401 with the SAP 
   assert.equal((await t.raw('GET', S.PO, '/A_ProductionOrder_2?$top=1', { auth: null, headers: { APIKey: 'nope' } })).status, 401);
   /* the API key user is read-only by default */
   const k = await t.raw('GET', S.CONF, '/', { auth: null, headers: { APIKey: 'test-key-123', 'x-csrf-token': 'Fetch' } });
-  const kt = k.headers.get('x-csrf-token');
-  const w = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { auth: null, headers: { APIKey: 'test-key-123', 'x-csrf-token': kt }, body: { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: '1' } });
+  const kt = k.headers.get('x-csrf-token'), cookie = k.headers.get('set-cookie').split(';')[0];
+  const w = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { auth: null, headers: { APIKey: 'test-key-123', 'x-csrf-token': kt, cookie }, body: { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: '1' } });
   assert.equal(w.status, 403);
+  assert.match(await w.text(), /not authorized/);
 });
 
 test('the API key is off unless configured', async () => {
@@ -147,6 +149,17 @@ test('errors in SAP shape: unknown set, unknown key, bad filter, unknown propert
   assert.equal(r.status, 405);
 });
 
+test('names and literals from the URL that JavaScript knows are only names: 404 or 400, and nothing leaks into later requests', async () => {
+  const status = async (srv, p) => (await t.raw('GET', srv, p)).status;
+  assert.equal(await status(S.PROD, '/constructor'), 404);
+  assert.equal(await status(S.PROD, "/A_Product?$filter=constructor('a') eq 'a'"), 400);
+  assert.equal(await status(S.PO, "/A_ProductionOrder_2?$filter=MfgOrderPlannedStartTime eq time'abc'"), 400);
+  assert.equal(await status(S.PO, "/A_ProductionOrder_2?$filter=MfgOrderPlannedStartDate ge datetime'2026-02-31T00:00:00'"), 400);
+  await status(S.PROD, '/A_Product?$top=1&$select=__proto__/Leaked');
+  await status(S.PROD, '/A_Product?$top=1&$expand=__proto__/Leaked');
+  assert.equal({}.Leaked, undefined, 'the server runs in this process: Object.prototype is untouched');
+});
+
 test('CSRF: a change without the fetched token is refused 403 Required; a token belongs to its user', async () => {
   const body = { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: '1' };
   let r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body });
@@ -155,11 +168,21 @@ test('CSRF: a change without the fetched token is refused 403 Required; a token 
   assert.equal(await r.text(), 'CSRF token validation failed');
   r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body, headers: { 'x-csrf-token': 'not-a-token' } });
   assert.equal(r.status, 403);
-  const f = await t.raw('GET', S.CONF, '/', { headers: { 'x-csrf-token': 'Fetch' } });
-  assert.ok(f.headers.get('x-csrf-token'));
+  const f = await t.raw('GET', S.CONF, '/', { headers: { 'x-csrf-token': 'Fetch', cookie: '' } });
+  const tok = f.headers.get('x-csrf-token');
+  assert.ok(tok);
   assert.match(f.headers.get('set-cookie'), /^SAP_SESSIONID_S4H_100=/);
-  r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body, auth: READ, headers: { 'x-csrf-token': f.headers.get('x-csrf-token') } });
-  assert.equal(r.status, 403);
+  const cookie = f.headers.get('set-cookie').split(';')[0];
+  r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body, auth: READ, headers: { 'x-csrf-token': tok, cookie } });
+  assert.equal(await r.text(), 'CSRF token validation failed', 'another user');
+  /* and to its session: without the cookie the token is refused; fetching with the cookie returns the same one */
+  r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body, headers: { 'x-csrf-token': tok, cookie: '' } });
+  assert.equal(await r.text(), 'CSRF token validation failed', 'no session cookie');
+  const again = await t.raw('GET', S.CONF, '/', { headers: { 'x-csrf-token': 'Fetch', cookie } });
+  assert.equal(again.headers.get('x-csrf-token'), tok);
+  assert.equal(again.headers.get('set-cookie'), null);
+  r = await t.raw('POST', S.CONF, '/ProdnOrdConf2', { body: { ...body, Bogus: 1 }, headers: { 'x-csrf-token': tok, cookie } });
+  assert.equal(r.status, 400, 'past the CSRF check');
 });
 
 test('the read-only user reads, fetches a token, and is refused every change with an SAP error body', async () => {
@@ -180,6 +203,17 @@ test('write payloads are checked against the metadata: unknown property, wrong t
   r = await t.post(S.CONF, '/ProdnOrdConf2', { OrderID: '10000020000000', OrderOperation: '0010', ConfirmationYieldQuantity: '1' });
   assert.equal(r.status, 400);
   assert.match(r.body.error.message.value, /maximum length 12/);
+  /* a quantity is DEC 13,3; a date must exist, and an offset counts */
+  for (const q of ['0.0004', '99999999999']) {
+    r = await t.post(S.CONF, '/ProdnOrdConf2', { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: q });
+    assert.equal(r.status, 400, q);
+  }
+  for (const d of ['2026-02-31', '/Date(99999999999999999)/', '2026-13-01T00:00:00']) {
+    r = await t.post(S.CONF, '/ProdnOrdConf2', { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: '1', PostingDate: d });
+    assert.equal(r.status, 400, d);
+  }
+  assert.equal(parseDate('2026-12-03T10:00:00+02:00'), Date.UTC(2026, 11, 3, 8));
+  assert.equal(fromJson({ name: 'Q', type: 'Edm.Decimal' }, 0.1 + 0.2), 0.1 + 0.2, 'binary noise is no extra decimal');
   r = await t.post(S.CONF, '/ProdnOrdConf2', '{not json');
   assert.equal(r.status, 400);
 });
@@ -202,6 +236,9 @@ test('ETag: PATCH without If-Match is 428, with a stale ETag 412, with the curre
   assert.equal(r.status, 412, 'the old ETag no longer matches');
   r = await t.send('MERGE', S.PO, "/A_ProductionOrder_2('1000003')", { Material: '100002' }, { headers: { 'if-match': after.__metadata.etag } });
   assert.equal(r.status, 400);
+  assert.equal(r.body.error.code, 'CO/102');
+  /* the same through a POST with X-HTTP-Method, for clients that cannot send MERGE */
+  r = await t.post(S.PO, "/A_ProductionOrder_2('1000003')", { Material: '100002' }, { headers: { 'x-http-method': 'MERGE', 'if-match': after.__metadata.etag } });
   assert.equal(r.body.error.code, 'CO/102');
   r = await t.send('PATCH', S.PO, "/A_ProductionOrder_2('1000000')", { TotalQuantity: '10' }, { headers: { 'if-match': '*' } });
   assert.equal(r.status, 400, 'TECO order');
@@ -233,6 +270,14 @@ test('$batch: reads, and a change set that is all or nothing', async () => {
   assert.match(text, /HTTP\/1\.1 201 Created/);
   assert.match(text, /HTTP\/1\.1 400 Bad Request/);
   assert.match(text, /BS\/013/);
+  /* a URL that does not decode fails its change set like any other error: nothing of it stays */
+  const bad = batchBody('cs4', [httpReq('POST', 'ProdnOrdConf2', { OrderID: '1000002', OrderOperation: '0010', ConfirmationYieldQuantity: '2', APIConfHasNoGoodsMovements: true }), httpReq('POST', 'Prodn%ZZ', {})]);
+  const count = async () => (await t.get(S.CONF, "/ProdnOrdConf2?$filter=OrderID eq '1000002'&$inlinecount=allpages&$top=0")).__count;
+  const n0 = await count();
+  const rb = await t.raw('POST', S.CONF, '/$batch', { body: batchBody('b4', [`Content-Type: multipart/mixed; boundary=cs4\r\n\r\n${bad}`]), headers: { 'x-csrf-token': tok, 'content-type': 'multipart/mixed; boundary=b4' } });
+  assert.equal(rb.status, 202);
+  assert.match(await rb.text(), /HTTP\/1\.1 400 Bad Request/);
+  assert.equal(await count(), n0);
   /* a GET inside a change set is refused */
   const r2 = await t.raw('POST', S.CONF, '/$batch', { body: batchBody('b2', [`Content-Type: multipart/mixed; boundary=cs3\r\n\r\n${batchBody('cs3', [httpReq('GET', 'ProdnOrdConf2')])}`]), headers: { 'x-csrf-token': tok, 'content-type': 'multipart/mixed; boundary=b2' } });
   assert.match(await r2.text(), /GET is not allowed inside a change set/);

@@ -66,6 +66,7 @@ const MainEnv = {
   HISTORIAN_DB_PORT: envPort('HISTORIAN_DB_PORT'),
   HF_STATUS_PORT: envPort('HF_STATUS_PORT'),
   HISTORIAN_BIND: anyString,
+  UI_HOST: anyString,
   STATE_FILE: anyString,
   HISTORIAN_URL: envUrl('HISTORIAN_URL'),
   HISTORIAN_TOKEN: anyString
@@ -75,6 +76,8 @@ export interface MainConfig {
   uiPort: number;
   dbPort: number;
   bind: string;
+  /* the page and the 10 Hz status; the Fuuz gateway needs only InfluxDB's port */
+  uiHost: string;
   /* null: no 10 Hz status port (HF_STATUS_PORT='') */
   hfPort: number | null;
   stateFile: string;
@@ -88,6 +91,7 @@ export function decodeMainEnv(env: Env): MainConfig {
     uiPort: Number(e.UI_PORT || 7124),
     dbPort: Number(e.HISTORIAN_DB_PORT || 9124),
     bind: e.HISTORIAN_BIND || '0.0.0.0',
+    uiHost: e.UI_HOST || e.HISTORIAN_BIND || '0.0.0.0',
     hfPort: e.HF_STATUS_PORT === '' ? null : Number(e.HF_STATUS_PORT || 7127),
     stateFile: e.STATE_FILE || '',
     url: e.HISTORIAN_URL || '',
@@ -150,7 +154,8 @@ const HfEnv = {
   HF_SEED: anyString,
   HF_END: envTime('HF_END'),
   HF_RESET: anyString,
-  STATUS_PORT: envPort('STATUS_PORT')
+  STATUS_PORT: envPort('STATUS_PORT'),
+  STATUS_HOST: anyString
 };
 const decodeHf = Schema.decodeUnknownResult(Schema.Struct(HfEnv), OPTS);
 export interface HfConfig {
@@ -165,6 +170,7 @@ export interface HfConfig {
   end: string;
   reset: boolean;
   port: number | null;
+  host: string;
 }
 export function decodeHfEnv(env: Env): HfConfig {
   const e = orThrow(decodeHf(pick(env, Object.keys(HfEnv))));
@@ -172,7 +178,7 @@ export function decodeHfEnv(env: Env): HfConfig {
     url: e.HISTORIAN_URL || 'http://127.0.0.1:9124', token: e.HISTORIAN_TOKEN || '',
     assets: Number(e.HF_ASSETS || 8), rateHz: Number(e.HF_RATE_HZ || 10), ttlHours: Math.max(1, Math.floor(Number(e.HF_TTL_HOURS || 4))),
     backfillMinutes: Number(e.HF_BACKFILL_MINUTES ?? 15), seed: e.HF_SEED || '20261203', end: e.HF_END || '',
-    reset: e.HF_RESET === '1', port: e.STATUS_PORT ? Number(e.STATUS_PORT) : null
+    reset: e.HF_RESET === '1', port: e.STATUS_PORT ? Number(e.STATUS_PORT) : null, host: e.STATUS_HOST || '0.0.0.0'
   };
 }
 

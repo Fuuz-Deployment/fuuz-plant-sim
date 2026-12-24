@@ -46,10 +46,12 @@ const META = 'io.modelcontextprotocol/';
 
 const str = (description, extra = {}) => ({ type: 'string', description, ...extra });
 const num = (description, extra = {}) => ({ type: 'number', description, ...extra });
+const int = (description, extra = {}) => ({ type: 'integer', description, ...extra });
 const obj = (properties, required = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const SIZE = str('Plant size: S (small, the first gateway test), M, or L', { enum: ['S', 'M', 'L'] });
 const READ = { readOnlyHint: true, openWorldHint: false };
 const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+const REPLACE = { ...WRITE, destructiveHint: true }; /* overwrites or removes what was there */
 
 /* tool name → { command, description, inputSchema, ctx(args) → { args, opts, input }, annotations } */
 export const TOOLS = {
@@ -109,22 +111,28 @@ export const TOOLS = {
     ctx: a => ({ args: ['archetype', a.id], opts: { from: a.from, name: a.name } })
   },
   save_plant: {
-    command: 'save', annotations: { ...WRITE, idempotentHint: true },
+    command: 'save', annotations: { ...REPLACE, idempotentHint: true },
     inputSchema: obj({ profile: { type: 'object', description: 'The whole profile document (see get_schema profile). Its id names the plant.' } }, ['profile']),
-    description: 'Write a whole custom plant profile under its id, then validate it. It is saved even when invalid so you can fix it step by step: read errors[] and save again. Shipped plants cannot be changed.',
+    description: 'Write a whole custom plant profile under its id, replacing the one there, then validate it. Start from the profile in get_plant. It is saved even when invalid so you can fix it step by step: read errors[] and save again. Shipped plants cannot be changed.',
     ctx: a => ({ args: ['plant'], input: a.profile })
   },
   save_archetype: {
-    command: 'save', annotations: { ...WRITE, idempotentHint: true },
+    command: 'save', annotations: { ...REPLACE, idempotentHint: true },
     inputSchema: obj({ archetype: { type: 'object', description: 'The whole archetype document (see get_schema archetype). Its id names it.' } }, ['archetype']),
-    description: 'Write a whole custom archetype under its id, then validate the plants. Shipped archetypes cannot be changed.',
+    description: 'Write a whole custom archetype under its id, replacing the one there, then validate it and the plants that use it. Start from get_archetype. It is saved even when invalid. Shipped archetypes cannot be changed.',
     ctx: a => ({ args: ['archetype'], input: a.archetype })
   },
   delete_plant: {
-    command: 'delete', annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    command: 'delete', annotations: REPLACE,
     inputSchema: obj({ plantType: str('Custom plant type id') }, ['plantType']),
-    description: 'Delete one of the user\'s own plant types. Ask the user first. Shipped plants cannot be deleted.',
+    description: 'Delete one of the user\'s own plant types. Ask the user first. Shipped plants cannot be deleted. A plant that is running keeps running until another is started.',
     ctx: a => ({ args: ['plant', a.plantType] })
+  },
+  delete_archetype: {
+    command: 'delete', annotations: REPLACE,
+    inputSchema: obj({ id: str('Custom archetype id') }, ['id']),
+    description: 'Delete one of the user\'s own archetypes. Ask the user first. One that a plant still uses, or that ships with the simulator, is refused.',
+    ctx: a => ({ args: ['archetype', a.id] })
   },
   sim_status: {
     command: 'status', annotations: { ...READ, openWorldHint: false },
@@ -133,9 +141,9 @@ export const TOOLS = {
     ctx: () => ({})
   },
   start_plant: {
-    command: 'start', annotations: WRITE,
-    inputSchema: obj({ plantType: str('Plant type id'), size: SIZE, seed: num('Random seed: the same seed gives the same plant'), timeFactor: num('Sim seconds per real second, 0.1 to 600', { minimum: 0.1, maximum: 600 }) }, ['plantType']),
-    description: 'Swap the running simulator to a plant type. Its OPC UA address space is rebuilt, so connected clients see the new tags.',
+    command: 'start', annotations: REPLACE,
+    inputSchema: obj({ plantType: str('Plant type id'), size: SIZE, seed: int('Random seed: the same seed gives the same plant'), timeFactor: num('Sim seconds per real second, 0.1 to 600', { minimum: 0.1, maximum: 600 }) }, ['plantType']),
+    description: 'Swap the running simulator to a plant type, ending the plant that runs now. Its OPC UA address space is rebuilt, so connected clients see the new tags.',
     ctx: a => ({ args: [a.plantType], opts: { size: a.size, seed: a.seed === undefined ? undefined : String(a.seed), 'time-factor': a.timeFactor === undefined ? undefined : String(a.timeFactor) } })
   },
   set_speed: {
@@ -167,7 +175,7 @@ export const TOOLS = {
   },
   list_events: {
     command: 'events', annotations: READ,
-    inputSchema: obj({ machine: str('Only this machine'), sinceSeq: num('Events after this sequence number'), limit: num('At most this many', { minimum: 1, maximum: 2000 }) }),
+    inputSchema: obj({ machine: str('Only this machine'), sinceSeq: int('Events after this sequence number'), limit: int('At most this many', { minimum: 1, maximum: 2000 }) }),
     description: 'Recent state changes, failures and other events.',
     ctx: a => ({ opts: { machine: a.machine, 'since-seq': a.sinceSeq === undefined ? undefined : String(a.sinceSeq), limit: a.limit === undefined ? undefined : String(a.limit) } })
   },
@@ -190,17 +198,38 @@ To build a custom plant from the user's description:
 
 The plant-sim-authoring skill has the full guide: read it first (skills/list and skills/get, the resource skill://plant-sim-authoring/SKILL.md, or the prompt plant-sim-authoring).
 
-Rules: expressions use only the functions in authoring_reference (no JavaScript); every machine needs at least one failure mode; shipped plants are read-only, so copy one under a new id to change it; ask before delete_plant. Live tools need fuuz-sim running: if they report it unreachable, ask the user to start it.`;
+Rules: expressions use only the functions in authoring_reference (no JavaScript); every machine needs at least one failure mode; shipped plants are read-only, so copy one under a new id to change it; ask before delete_plant and delete_archetype. Live tools need fuuz-sim running: if they report it unreachable, ask the user to start it.`;
+
+const TYPES = {
+  string: v => typeof v === 'string', number: v => Number.isFinite(v), integer: v => Number.isInteger(v), boolean: v => typeof v === 'boolean',
+  object: v => typeof v === 'object' && !Array.isArray(v)
+};
+const given = v => v !== undefined && v !== null; /* clients send null for "not set" */
+
+/* what is wrong with a call's arguments (null when nothing): the part of JSON Schema that the tools' flat inputSchemas use */
+export function argumentError(schema, args) {
+  if (!TYPES.object(args)) { return 'arguments must be an object'; }
+  const names = Object.keys(schema.properties);
+  for (const k of schema.required || []) { if (!given(args[k]) || args[k] === '') { return k + ' is required'; } }
+  for (const [k, v] of Object.entries(args)) {
+    if (!names.includes(k)) { return 'unknown argument ' + k + ' (' + (names.length ? 'known: ' + names.join(', ') : 'this tool takes none') + ')'; }
+    const p = schema.properties[k];
+    if (!given(v)) { continue; }
+    if (!TYPES[p.type](v)) { return k + ' must be ' + (/^[aeiou]/.test(p.type) ? 'an ' : 'a ') + p.type; }
+    if (p.enum && !p.enum.includes(v)) { return k + ' must be one of ' + p.enum.join(', ') + ': ' + v; }
+    if (v < p.minimum || v > p.maximum) { return k + ' must be from ' + (p.minimum ?? 'any') + ' to ' + (p.maximum ?? 'any') + ': ' + v; }
+  }
+  return null;
+}
 
 /* run one tool: the CLI command with a ctx built from the tool arguments */
 export async function callTool(name, args, base) {
   const tool = TOOLS[name];
-  if (!tool) { return { ok: false, command: name, error: { code: 'UNKNOWN_TOOL', message: 'unknown tool ' + name } }; }
   const command = tool.command;
   try {
-    const { args: pos = [], opts = {}, input } = tool.ctx(args || {});
+    const { args: pos = [], opts = {}, input } = tool.ctx(args);
     const clean = Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined && v !== null && v !== ''));
-    const res = await COMMANDS[command].run({ ...base, args: pos, opts: clean, input });
+    const res = await COMMANDS[command].run({ ...base, mcp: true, args: pos, opts: clean, input });
     const ok = res.exit === undefined || res.exit === EXIT.OK;
     return { ok, command, data: res.data, ...(res.error ? { error: res.error } : {}) };
   } catch (e) {
@@ -209,10 +238,6 @@ export async function callTool(name, args, base) {
   }
 }
 
-/*
- * Serve MCP on a pair of streams. base = { roots, writeRoot, api, fetch, prog, hint }; info =
- * { name, version }. Resolves when input ends.
- */
 /* ── skills ── */
 
 /* the YAML frontmatter of a SKILL.md: top-level `key: value` lines (quoted or plain) */
@@ -259,13 +284,13 @@ export const DEFAULT_SKILLS = path.resolve(import.meta.dirname, '..', '..', '.cl
 
 /*
  * Serve MCP on a pair of streams. base = { roots, writeRoot, api, fetch, prog, hint, skillsDir? };
- * info = the Implementation: { name, version, title?, description?, websiteUrl? }. Resolves when
- * input ends.
+ * info = the Implementation: { name, version, title?, description?, websiteUrl? }. extraTools:
+ * { name: { description, inputSchema, annotations, run(args) → data } } the host adds (fuuz-sim: the
+ * Fuuz tenant tools); extraInstructions: appended. Resolves when input ends.
  */
-/* extraTools: { name: { description, inputSchema, annotations, run(args) → data } } the host adds (fuuz-sim: the Fuuz tenant tools); extraInstructions: appended */
 export function serveMcp({ base, info, input = process.stdin, output = process.stdout, log = s => process.stderr.write(s + '\n'), extraTools = {}, extraInstructions = '' }) {
   const send = msg => output.write(JSON.stringify(msg) + '\n');
-  const fail = (id, code, message, data) => send({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
+  const failure = (id, code, message, data) => ({ jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } });
   const skills = loadSkills(base.skillsDir ?? DEFAULT_SKILLS);
   const files = new Map(skills.flatMap(s => s.files.map(f => [f.uri, f])));
   const capabilities = { tools: { listChanged: false }, resources: { listChanged: false }, prompts: { listChanged: false }, ...(skills.length ? { extensions: { [SKILLS_EXTENSION]: {} } } : {}) };
@@ -273,41 +298,60 @@ export function serveMcp({ base, info, input = process.stdin, output = process.s
   const ALL = { ...TOOLS, ...extraTools };
   const instructions = INSTRUCTIONS + (extraInstructions ? '\n\n' + extraInstructions : '');
 
+  let negotiated = null; /* the version of the initialize handshake */
+
+  /* one tool call at a time, in the order they came: a save is on disk before the start that follows it */
+  let queue = Promise.resolve();
+  const callInTurn = (name, args) => {
+    const run = queue.then(async () => {
+      const wrong = argumentError(ALL[name].inputSchema, args);
+      if (wrong) { return { ok: false, command: name, error: { code: 'USAGE', message: wrong } }; }
+      if (!Object.hasOwn(extraTools, name)) { return callTool(name, args, base); }
+      try { return { ok: true, command: name, data: await extraTools[name].run(args) }; }
+      catch (e) { return { ok: false, command: name, error: { code: e.code || 'FAILED', message: e.message } }; }
+    });
+    queue = run.catch(() => {});
+    return run;
+  };
+
+  /* one message → its response, or undefined for a notification (never answered, and none needs work here) */
   const handle = async msg => {
+    if (!msg || typeof msg !== 'object' || Array.isArray(msg)) { return failure(null, -32600, 'not a JSON-RPC message'); }
     const { id, method, params } = msg;
-    const isRequest = id !== undefined && id !== null;
-    if (!method) { return; } /* a response to something we never send */
+    if (id === undefined && typeof method === 'string') { return undefined; }
+    if (method === undefined && ('result' in msg || 'error' in msg)) { return undefined; } /* a response to something we never send */
+    const validId = typeof id === 'string' || Number.isInteger(id);
+    if (!validId || typeof method !== 'string') { return failure(validId ? id : null, -32600, 'a request needs a method and a string or integer id'); }
+    const fail = (...a) => failure(id, ...a);
     /* 2026-07-28: the version rides on every request; results say resultType, lists and reads say how long they keep */
     const asked = params?._meta?.[META + 'protocolVersion'];
     const modern = typeof asked === 'string' && method !== 'initialize';
-    if (modern && !MODERN_VERSIONS.includes(asked)) { return isRequest ? fail(id, -32602, 'Unsupported protocol version ' + asked, { supported: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS] }) : undefined; }
-    const reply = (result, cacheable = false) => send({ jsonrpc: '2.0', id, result: modern ? { resultType: 'complete', ...result, ...(cacheable ? CACHE : {}) } : result });
-    const notFound = what => fail(id, modern ? -32602 : -32002, what + ' not found'); /* resources: -32602 since 2026-07-28, -32002 before */
+    if (modern && !MODERN_VERSIONS.includes(asked)) { return fail(-32022, 'Unsupported protocol version ' + asked, { supported: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], requested: asked }); }
+    if (modern && !params._meta[META + 'clientCapabilities']) { return fail(-32602, '_meta needs ' + META + 'clientCapabilities'); }
+    const reply = (result, cacheable = false) => ({ jsonrpc: '2.0', id, result: modern ? { resultType: 'complete', ...result, ...(cacheable ? CACHE : {}), _meta: { [META + 'serverInfo']: info } } : result });
+    const notFound = what => fail(modern ? -32602 : -32002, what + ' not found'); /* resources: -32602 since 2026-07-28, -32002 before */
 
     switch (method) {
       case 'initialize': {
         const v = params?.protocolVersion;
-        return reply({ protocolVersion: PROTOCOL_VERSIONS.includes(v) ? v : PROTOCOL_VERSIONS[0], capabilities, serverInfo: info, instructions });
+        negotiated = PROTOCOL_VERSIONS.includes(v) ? v : PROTOCOL_VERSIONS[0];
+        return reply({ protocolVersion: negotiated, capabilities, serverInfo: info, instructions });
       }
       case 'server/discover':
-        return send({ jsonrpc: '2.0', id, result: { resultType: 'complete', supportedVersions: MODERN_VERSIONS, capabilities, _meta: { [META + 'serverInfo']: info }, instructions, ttlMs: 3600000, cacheScope: 'public' } });
+        return { jsonrpc: '2.0', id, result: { resultType: 'complete', supportedVersions: MODERN_VERSIONS, capabilities, _meta: { [META + 'serverInfo']: info }, instructions, ttlMs: 3600000, cacheScope: 'public' } };
       case 'ping': return reply({});
       case 'tools/list':
         return reply({ tools: Object.entries(ALL).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations })) }, true);
       case 'tools/call': {
         const name = params?.name;
-        if (!ALL[name]) { return fail(id, -32602, 'unknown tool ' + name); }
-        let doc;
-        if (extraTools[name]) {
-          try { doc = { ok: true, command: name, data: await extraTools[name].run(params.arguments || {}) }; }
-          catch (e) { doc = { ok: false, command: name, error: { code: e.code || 'FAILED', message: e.message } }; }
-        } else { doc = await callTool(name, params.arguments, base); }
+        if (!Object.hasOwn(ALL, name ?? '')) { return fail(-32602, 'unknown tool ' + name); }
+        const doc = await callInTurn(name, params.arguments ?? {});
         return reply({ content: [{ type: 'text', text: JSON.stringify(doc, null, 2) }], isError: !doc.ok });
       }
       case 'skills/list': return reply({ skills: skills.map(skillEntry) }, true);
       case 'skills/get': {
         const s = skills.find(x => x.uri === params?.uri);
-        return s ? reply({ skill: skillEntry(s) }, true) : fail(id, -32602, 'unknown skill ' + params?.uri);
+        return s ? reply({ skill: skillEntry(s) }, true) : fail(-32602, 'unknown skill ' + params?.uri);
       }
       case 'resources/list':
         return reply({ resources: skills.flatMap(s => s.files.map(f => ({ uri: f.uri, name: s.name + '/' + f.rel, ...(f.rel === 'SKILL.md' ? { title: s.name + ' skill', description: s.frontmatter.description } : {}), mimeType: f.mimeType, size: f.size }))) }, true);
@@ -323,12 +367,22 @@ export function serveMcp({ base, info, input = process.stdin, output = process.s
         return reply({ prompts: skills.map(s => ({ name: s.name, title: s.name + ' skill', description: s.frontmatter.description })) }, true);
       case 'prompts/get': {
         const s = skills.find(x => x.name === params?.name);
-        if (!s) { return fail(id, -32602, 'unknown prompt ' + params?.name); }
+        if (!s) { return fail(-32602, 'unknown prompt ' + params?.name); }
         return reply({ description: s.frontmatter.description, messages: [{ role: 'user', content: { type: 'text', text: 'Follow this skill (' + s.uri + ') for the task:\n\n' + s.body } }] });
       }
       default:
-        if (isRequest) { return fail(id, -32601, 'method not found: ' + method); }
+        return fail(-32601, 'method not found: ' + method);
     }
+  };
+
+  const answer = msg => handle(msg).catch(e => { log('[mcp] ' + (e.stack || e.message)); return failure(msg.id, -32603, e.message); });
+  const receive = async line => {
+    let msg;
+    try { msg = JSON.parse(line); } catch { return failure(null, -32700, 'parse error'); }
+    /* JSON-RPC batches are in 2025-03-26 only */
+    if (!Array.isArray(msg) || !msg.length || negotiated !== '2025-03-26') { return answer(msg); }
+    const answers = (await Promise.all(msg.map(answer))).filter(Boolean);
+    return answers.length ? answers : undefined;
   };
 
   return new Promise(resolve => {
@@ -336,12 +390,7 @@ export function serveMcp({ base, info, input = process.stdin, output = process.s
     const pending = new Set();
     rl.on('line', line => {
       if (!line.trim()) { return; }
-      let msg;
-      try { msg = JSON.parse(line); } catch { send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'parse error' } }); return; }
-      const p = Promise.resolve(handle(msg)).catch(e => {
-        log('[mcp] ' + (e.stack || e.message));
-        if (msg.id !== undefined && msg.id !== null) { fail(msg.id, -32603, e.message); }
-      });
+      const p = receive(line).then(m => { if (m) { send(m); } });
       pending.add(p);
       p.finally(() => pending.delete(p));
     });

@@ -114,3 +114,22 @@ test('a bad-quality tag reads 0xFFC00000 (float N/A); comm loss drops the connec
   assert.equal(await raw(app.server.port, 1, Buffer.from([3, 0x0B, 0xB7, 0, 2]), 500), null);
   await app.api('DELETE', '/api/faults/' + g.id);
 });
+
+test('voltage sag: MSB-1 drops 58 V for the whole event, never above nominal', async () => {
+  const c = await app.client(1);
+  await app.api('POST', '/api/scenarios/voltage-sag/run');
+  await sleep(1500);
+  for (let i = 0; i < 6; i++) { const [v] = await floats(c, 3026, 1); assert.ok(v < 440 && v > 400, 'V L-L ' + v); await sleep(500); }
+  await app.api('POST', '/api/scenarios/voltage-sag/stop');
+});
+
+test('the N/A value of a bad tag follows the unit word order', async () => {
+  const f = app.sim.injectFault({ target: 'MainHz', type: 'quality', params: { quality: 'bad' } });
+  const units = app.sim.cfg.settings.units;
+  await sleep(1200);
+  app.sim.setSettings({ units: units.map(u => ({ ...u, wordOrder: 'lowFirst' })) });
+  const c = await app.client(1);
+  assert.deepEqual((await c.readHoldingRegisters(R(3110), 2)).data, [0x0000, 0xFFC0]);
+  app.sim.setSettings({ units });
+  app.sim.clearFault(f.id);
+});

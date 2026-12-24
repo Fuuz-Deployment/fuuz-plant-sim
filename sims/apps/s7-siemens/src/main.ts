@@ -76,8 +76,6 @@ export const meta: ApiMeta = {
     { key: 'writeRangeCheck', label: 'Refuse out-of-range writes', type: 'bool', hint: 'Off (as a real CPU): any value the S7 type holds is taken. On: a client write outside the tag range is refused (S7comm item 0x03, OPC UA BadOutOfRange)' },
     { key: 'optimizedDbError', label: 'Optimized DB item error', type: 'select', options: [{ value: 5, label: '0x05 address out of range' }, { value: 10, label: '0x0A object does not exist' }], hint: 'Unconfirmed on real CPUs' }
   ],
-  /* process.env's endpoint, as before (main() puts in the ones of the PLC it starts) */
-  endpoints: () => { const e = decodeEnv(process.env); return [{ label: 'S7comm (ISO-on-TCP)', url: `${e.advertiseHost}:${e.advertisePort}  rack 0, slot ${''}` }]; },
   notes: 'Classic S7comm with absolute addresses (DB1.DBD4, M0.0, IW64). PUT/GET must be on and DBs non-optimized, as on a real S7-1200/1500. DB layout and properties (optimized, write-protected) and accepted slots are in Protocol settings → JSON. S7comm-Plus (symbolic, TIA Portal) is not simulated. 1500 / 1200: the CPU OPC UA server on 4840 (security None, anonymous), node ids ns=3;s="Line"."Speed" under Objects > <device> > DataBlocksGlobal.'
 };
 
@@ -155,7 +153,9 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   });
   simRef = ctx.sim;
   const line = new LineModel(ctx.sim);
-  const s7 = await startServer(ctx.sim, { port: overrides.protocolPort ?? e.protocolPort, host: overrides.protocolHost, rejects });
+  const shutdown = async (): Promise<void> => { line.close(); await opcua?.close(); await server?.close(); await ctx.shutdown(); };
+  const failed = async (err: unknown): Promise<never> => { await shutdown(); throw err; };
+  const s7 = await startServer(ctx.sim, { port: overrides.protocolPort ?? e.protocolPort, host: overrides.protocolHost, rejects }).catch(failed);
   server = s7;
   const ua = await startOpcua(ctx.sim, s7.memory, {
     rejects,
@@ -163,9 +163,8 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     altHosts: [...new Set([os.hostname(), 'localhost', '127.0.0.1', 'host.docker.internal', ...e.altHosts])],
     advertised: e.advertised,
     pkiDir: e.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
-  });
+  }).catch(failed);
   opcua = ua;
-  const shutdown = async (): Promise<void> => { await ua.close(); await ctx.shutdown(); };
   return { ...ctx, server: s7, line, opcua: ua, shutdown };
 }
 

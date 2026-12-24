@@ -138,15 +138,17 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     ctx.sim.setSettings({ anonymous: env.anonymous, ...(env.anonymousRole ? { anonymousRole: env.anonymousRole } : {}) });
   }
   const program = new FlowWrapper(ctx.sim);
-  const modbus = await startModbus(ctx.sim, settings, { port: overrides.modbusPort ?? env.modbusPort, host: overrides.protocolHost });
-  const opcua = await startOpcua(ctx.sim, {
+  let modbus: ModbusServer | null = null, opcua: NxOpcuaServer | null = null;
+  const shutdown = async () => { program.close(); await opcua?.close(); await modbus?.close(); await ctx.shutdown(); };
+  const failed = async (e: unknown): Promise<never> => { await shutdown(); throw e; };
+  modbus = await startModbus(ctx.sim, settings, { port: overrides.modbusPort ?? env.modbusPort, host: overrides.protocolHost }).catch(failed);
+  opcua = await startOpcua(ctx.sim, {
     port: overrides.opcuaPort ?? env.opcuaPort, host: overrides.protocolHost, version: pkg.version, settings,
     controller: () => program.status(),
     altHosts: [...new Set([os.hostname(), 'localhost', '127.0.0.1', 'host.docker.internal', ...env.altHosts])],
     advertised: env.advertised,
     pkiDir: env.pkiDir || path.join(path.dirname(ctx.store.file), 'pki')
-  });
-  const shutdown = async () => { program.close(); await opcua.close(); await modbus.close(); await ctx.shutdown(); };
+  }).catch(failed);
   return { ...ctx, program, modbus, opcua, server: modbus, shutdown };
 }
 

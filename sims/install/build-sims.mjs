@@ -45,6 +45,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { readDescriptor, checkPackage } from '../core/tools/sim-descriptor.mjs';
 import { tarGz } from './sims-archive.mjs';
+import { thirdPartyNotices } from '../../binary/notices.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SIMS = fs.realpathSync(path.resolve(here, '..'));
@@ -154,6 +155,7 @@ function stagePackage(name, ctx) {
     /* the config UI the SDK serves from ../../ui/dist (core/src/api.ts): only its build */
     if (!fs.existsSync(path.join(dir, 'dist', 'index.html'))) { throw new Error('ui/dist is missing: npm run build:ui'); }
     copy(path.join(dir, 'dist'), path.join(out, 'dist'));
+    fs.writeFileSync(path.join(out, 'THIRD_PARTY_NOTICES.txt'), thirdPartyNotices(uiPackages(dir, json)));
     fs.writeFileSync(path.join(out, 'package.json'), JSON.stringify({ name, version: json.version, private: true, description: 'The config UI every simulator serves (its build only).', type: 'module' }, null, 2) + '\n');
   } else {
     for (const n of fs.readdirSync(dir)) { if (runtimeFile(n)) { copy(path.join(dir, n), path.join(out, n)); } }
@@ -187,6 +189,22 @@ function wsResolve(fromDir, name) {
     if (fs.existsSync(path.join(c, 'package.json'))) { return fs.realpathSync(c); }
     if (d === SIMS || path.dirname(d) === d || !d.startsWith(SIMS)) { return null; }
   }
+}
+
+/* the folders of the packages the UI's build can contain: all it depends on but the build tools */
+function uiPackages(dir, json) {
+  const found = new Set();
+  const add = (from, deps) => {
+    for (const name of Object.keys(deps || {})) {
+      const d = wsResolve(from, name);
+      if (!d || found.has(d)) { continue; }
+      found.add(d);
+      add(d, JSON.parse(fs.readFileSync(path.join(d, 'package.json'), 'utf8')).dependencies);
+    }
+  };
+  const { vite, '@vitejs/plugin-react': plugin, ...shipped } = json.devDependencies;
+  add(dir, shipped);
+  return found;
 }
 
 /* the folder holding the node_modules a release path is in: 'node_modules/a/node_modules/@s/b' -> 'node_modules/a' */
@@ -372,6 +390,7 @@ export async function build({ out, folders, only = null, archive = true, suite =
       copy(app.out, dir);
       fs.mkdirSync(path.join(dir, 'install'), { recursive: true });
       copy(path.join(SIMS, 'apps', id, 'install', 'sim.json'), path.join(dir, 'install', 'sim.json'));
+      copy(path.join(SIMS, '..', 'LICENSE'), path.join(dir, 'LICENSE'));
       const version = app.json.version;
       const placed = nodeModules(appName, ctx);
       for (const [rel, target] of [...placed].sort(([a], [b]) => a.length - b.length)) {

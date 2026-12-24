@@ -59,7 +59,7 @@ variables.
    tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as `sims-gateway`.
 2. Install its Fuuz package, **Plant Sim Siemens S7 (OPC UA)** (the `.fuuz` in this folder), into the same tenant:
    copy its install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz Packages › Manual
-   Installation › Install From URL**. It adds 1 device, 24 device subscriptions, 3 data flows and 1 screen.
+   Installation › Install From URL**. It adds 1 device, 24 device subscriptions, 4 data flows and 1 screen.
 3. Give yourself the **Plant Simulators** role, then open **Siemens S7 Dashboard**. The simulator's own page walks through
    the same steps under **Connect to Fuuz**.
 

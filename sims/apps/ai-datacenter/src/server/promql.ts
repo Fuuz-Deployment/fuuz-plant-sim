@@ -6,9 +6,22 @@
  *   topk / bottomk (k, expr)
  * Anything else is a parse error ("bad_data"), as Prometheus answers an unsupported query.
  */
+import vm from 'node:vm';
+
 const AGG = new Set(['sum', 'avg', 'min', 'max', 'count']);
 
 export class PromQLError extends Error {}
+export class PromQLTimeout extends Error {}
+
+/* a JavaScript regex can backtrack for minutes where Prometheus' RE2 cannot: a query is stopped after this long */
+const TIMEOUT_MS = 250;
+export function query(q: string, series: readonly Series[]): Row[] {
+  /* vm: the only way to stop synchronous code */
+  try { return vm.runInNewContext('run()', { run: () => evaluate(parse(q), series) }, { timeout: TIMEOUT_MS }) as Row[]; } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') { throw new PromQLTimeout('query timed out in expression evaluation'); }
+    throw e;
+  }
+}
 
 type Token = { t: 'id' | 'str' | 'op'; v: string } | { t: 'num'; v: number };
 export type MatchOp = '=' | '!=' | '=~' | '!~';
@@ -85,7 +98,7 @@ export function parse(q: unknown): Ast {
 }
 
 const match = (m: Matcher, labels: Labels): boolean => {
-  const v = labels[m.l] ?? '';
+  const v = Object.hasOwn(labels, m.l) ? labels[m.l]! : '';
   switch (m.op) { case '=': return v === m.v; case '!=': return v !== m.v; case '=~': return m.re!.test(v); default: return !m.re!.test(v); }
 };
 
@@ -100,7 +113,7 @@ export function evaluate(ast: Ast, series: readonly Series[]): Row[] {
   const groups = new Map<string, { metric: Labels; vals: number[] }>();
   for (const r of rows) {
     const key: Labels = {};
-    if (ast.mod?.m === 'by') { for (const l of ast.mod.labels) { if (r.metric[l] !== undefined) { key[l] = r.metric[l]!; } } }
+    if (ast.mod?.m === 'by') { for (const l of ast.mod.labels) { if (Object.hasOwn(r.metric, l)) { key[l] = r.metric[l]!; } } }
     else if (ast.mod?.m === 'without') { for (const [l, v] of Object.entries(r.metric)) { if (l !== '__name__' && !ast.mod.labels.includes(l)) { key[l] = v; } } }
     const k = JSON.stringify(Object.entries(key).sort());
     const g = groups.get(k) || { metric: key, vals: [] };

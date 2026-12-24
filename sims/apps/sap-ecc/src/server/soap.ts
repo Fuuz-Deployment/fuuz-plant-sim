@@ -147,14 +147,17 @@ export function soapRfc(ctx: SoapContext, req: IncomingMessage, url: URL, body: 
   const { sys } = ctx;
   const c = sys.cfg();
   const xmlHead = { 'content-type': 'text/xml; charset=utf-8' };
-  const cookies: Readonly<Record<string, string>> = Object.fromEntries(String(req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(kv => { const i = kv.indexOf('='); return [kv.slice(0, i).trim(), decodeURIComponent(kv.slice(i + 1))]; }));
+  /* other cookies of the host come along: one that does not decode is not ours */
+  const decode = (v: string): string => { try { return decodeURIComponent(v); } catch { return v; } };
+  const cookies: Readonly<Record<string, string>> = Object.fromEntries(String(req.headers.cookie || '').split(/;\s*/).filter(Boolean).map(kv => { const i = kv.indexOf('='); return [kv.slice(0, i).trim(), decode(kv.slice(i + 1))]; }));
+  const dropCookie = { 'set-cookie': 'sap-contextid=; Max-Age=0; Path=/sap/bc/soap/rfc' };
   const cmd = url.searchParams.get('sap-sessioncmd');
   let sid = cookies['sap-contextid'];
   let s: Session | null | undefined = sid ? ctx.sessions.get(sid) : null;
   let fresh = false;
   if (cmd === 'logoff' || cmd === 'close') {
     if (s && sid) { ctx.close(sid); }
-    return { status: 200, headers: { ...xmlHead, 'set-cookie': 'sap-contextid=; Max-Age=0; Path=/sap/bc/soap/rfc' }, body: envelope('') };
+    return { status: 200, headers: { ...xmlHead, ...dropCookie }, body: envelope('') };
   }
   /* logon: an existing session needs none; otherwise Basic auth + sap-client (default: the system's client) */
   if (!s) {
@@ -177,8 +180,8 @@ export function soapRfc(ctx: SoapContext, req: IncomingMessage, url: URL, body: 
   const session: Session = s, sessionId: string = sid!;
   session.lastAt = Date.now();
   session.client.request?.();
-  const keep = (): Record<string, string> => {   /* after the call: keep the session (and say so) only while it holds work or the client already uses it */
-    if (fresh && !session.conn.luw.dirty) { ctx.close(sessionId); return {}; }
+  const keep = (): Record<string, string> => {   /* after the call: keep the session (and say so) only while it holds work, or locks from an earlier call */
+    if (!session.conn.luw.dirty && (fresh || !session.conn.locks.size)) { ctx.close(sessionId); return fresh ? {} : dropCookie; }
     return { 'set-cookie': `sap-contextid=${encodeURIComponent(sessionId)}; Path=/sap/bc/soap/rfc; HttpOnly` };
   };
 

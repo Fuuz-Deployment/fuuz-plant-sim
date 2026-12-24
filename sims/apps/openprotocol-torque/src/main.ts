@@ -3,6 +3,7 @@
  * a tightening result (MID 0061) to subscribed clients after every rundown. See src/server/index.ts.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { startSim } from '@fuuz-sims/sdk';
 import type { SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
@@ -51,7 +52,9 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     meta,
     ...overrides
   });
-  const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? PROTOCOL_PORT });
+  const server = await startServer(ctx.sim, {
+    port: overrides.protocolPort ?? PROTOCOL_PORT, idFile: path.join(path.dirname(ctx.store.file), 'openprotocol-torque-id.txt')
+  });
   return { ...ctx, server };
 }
 

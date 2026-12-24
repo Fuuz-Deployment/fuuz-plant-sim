@@ -68,6 +68,7 @@ export class PackMLMachine extends EventEmitter {
   processed = 0; accProcessed = 0;
   defective = 0; accDefective = 0;
   acc = 0; accDef = 0;
+  resetAt = 0;     /* simulated time of the last Reset */
   curSpeed = 0;
   stopReason: StopReason = { id: 0, message: '', at: null };
   stateRequested = 0;
@@ -101,6 +102,7 @@ export class PackMLMachine extends EventEmitter {
 
   enter(name: StateName, reason?: { id: number; message: string }): void {
     if (reason) { this.stopReason = { ...reason, at: Date.now() }; }
+    if (name === 'Resetting') { this.resetAt = this.rt.sim.simT; }
     if (name === 'Resetting' || name === 'Starting') { this.stopReason = { id: 0, message: '', at: null }; }
     this.state = name;
     this.since = 0;
@@ -191,7 +193,7 @@ export class PackMLRuntime extends EventEmitter {
       for (const m of this.machines.values()) {
         const reason = { id: Number(String(e.alarm.code).replace(/\D/g, '')) || 1, message: e.alarm.text };
         if ((m.def.abortAlarms || []).includes(e.alarm.id) && !['Aborting', 'Aborted'].includes(m.state)) { m.enter('Aborting', reason); }
-        else if ((m.def.holdAlarms || []).includes(e.alarm.id) && ['Execute', 'Suspended', 'Unholding', 'Starting'].includes(m.state)) { m.enter('Holding', reason); }
+        else if ((m.def.holdAlarms || []).includes(e.alarm.id) && ['Execute', 'Suspending', 'Suspended', 'Unsuspending', 'Unholding', 'Starting'].includes(m.state)) { m.enter('Holding', reason); }
       }
     };
     this.onSettings = e => { if (JSON.stringify(e.settings['packml']) !== JSON.stringify(e.prev?.['packml'])) { this.load(); } };

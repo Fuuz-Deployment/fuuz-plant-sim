@@ -60,9 +60,9 @@ const nodeSubs = (sub, device, nodes, tags, prefix) => nodes.map(([key, name, d]
 
 export const lineDevices = sub => [
   {
-    id: 'simsCoilLine', name: 'sims: Coil processing plant (OPC UA)', driver: 'opcuaClient', uiPort: 7131, opcuaPort: 4850, opcuaPath: '/UA/PlantSim',
-    description: 'Coil processing plant simulator (sims/apps/coil-line, opc.tcp://host.docker.internal:4850/UA/PlantSim): roll formers RF01 and RF02, cut-to-length line CTL01 and slitter SL01, each with its state, speed, counts and coil length remaining.',
-    configuration: { endpoint: 'opc.tcp://host.docker.internal:4850/UA/PlantSim', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
+    id: 'simsCoilLine', name: 'sims: Coil processing plant (OPC UA)', driver: 'opcuaClient', uiPort: 7131, opcuaPort: 4862, opcuaPath: '/UA/PlantSim',
+    description: 'Coil processing plant simulator (sims/apps/coil-line, opc.tcp://host.docker.internal:4862/UA/PlantSim): roll formers RF01 and RF02, cut-to-length line CTL01 and slitter SL01, each with its state, speed, counts and coil length remaining.',
+    configuration: { endpoint: 'opc.tcp://host.docker.internal:4862/UA/PlantSim', applicationName: 'FuuzDeviceGateway', securityMode: 'None', securityPolicy: 'None' },
     async subscriptions(tags) { return nodeSubs(sub, this.id, COIL_NODES, tags, 'Coil plant'); }
   },
   {

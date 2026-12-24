@@ -69,6 +69,7 @@ test('components: id, duplicate, type, parent, then the tags, in the old order',
     'component id undefined is not a valid XML id',
     'component y: unknown parent nope'
   ]);
+  assert.deepEqual(componentErrors([{ id: 'a', type: 'Linear', parent: 'b' }, { id: 'b', type: 'Linear', parent: 'a' }]).errors, ['component a: its parents form a loop', 'component b: its parents form a loop']);
   assert.deepEqual(componentErrors('not a list').errors, []);
   const cfg = { tags: [
     { id: 'a', address: { dataItemId: 'Xact', component: 'x' } },

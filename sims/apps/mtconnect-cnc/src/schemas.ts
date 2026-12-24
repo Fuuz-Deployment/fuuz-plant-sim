@@ -126,7 +126,8 @@ const isRecord = (x: unknown): x is Record<string, unknown> => typeof x === 'obj
 
 /*
  * The components list (settings.components; anything but an array counts as none), in the old order: per entry its id
- * (an XML id, else nothing more about it), duplicates, its type (an element name); then every parent must be a known id.
+ * (an XML id, else nothing more about it), duplicates, its type (an element name); then every parent must be a known id,
+ * and no component may be its own ancestor (nothing would hold it in the device).
  * Returns the messages and the valid ids (the tags' component references are checked against them).
  */
 export function componentErrors(components: unknown): { errors: string[]; ids: Set<string> } {
@@ -141,10 +142,17 @@ export function componentErrors(components: unknown): { errors: string[]; ids: S
     ids.add(idr.success);
     if (Result.isFailure(decodeComponentTypeResult(isRecord(c) ? c['type'] : undefined))) { errors.push(`component ${idr.success}: type must be an element name such as Linear or Controller`); }
   }
+  const parentOf = new Map<unknown, unknown>();
   for (const c of comps) {
     if (!isRecord(c)) { continue; }
     const parent = c['parent'];
     if (parent && !(typeof parent === 'string' && ids.has(parent))) { errors.push(`component ${String(c['id'])}: unknown parent ${String(parent)}`); }
+    parentOf.set(c['id'], parent);
+  }
+  for (const id of ids) {
+    let up = parentOf.get(id);
+    for (let n = 0; up && up !== id && n < ids.size; n++) { up = parentOf.get(up); }
+    if (up === id) { errors.push(`component ${id}: its parents form a loop`); }
   }
   return { errors, ids };
 }

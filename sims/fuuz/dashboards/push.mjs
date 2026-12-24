@@ -53,11 +53,11 @@ if (only === 'flow') {
   console.log('flow', FLOW_ID + ':', out.trim().split('\n')[0]);
   deploy('dataFlow', out, { forceStopPreviousVersions: true });
 }
-/* the dashboards' own flows (the AMR mission request, amr-flow.mjs) */
+/* the dashboards' own flows (the AMR mission request and acknowledgment, amr-flow.mjs) */
 if (!only || only === 'flows') {
   for (const x of AMR_FLOWS) {
     const version = { description: x.description.split('.')[0], flow: x.flow() };
-    let out = call('system_data_flow_mutations', { operation: 'create', header: { name: x.id, dataFlowTypeId: 'System', moduleId: x.moduleId, description: x.description, active: true }, version }, true);
+    let out = call('system_data_flow_mutations', { operation: 'create', header: { name: x.id, dataFlowTypeId: x.typeId, moduleId: x.moduleId, description: x.description, active: true }, version }, true);
     if (out.startsWith('FAILED')) {
       if (!/already exists|taken|exists/i.test(out)) { throw new Error(out); }
       out = call('system_data_flow_mutations', { operation: 'update', where: { name: x.id }, version, versionBump: 'minor' });

@@ -1,29 +1,33 @@
 # plant-sim
 
-> **Split out of `csFuuz/fuuz`** (2026-11-22), with history. This repo is a companion to the MES ISA 95 app and does not contain its code.
->
-> **Sibling dependencies (clone next to this repo, never copy in):**
-> - `csFuuz/fuuz-isa95-mes`: the **isa95-pure-mes** app. The simulator uses its Equipment codes (snapshot in `hierarchy/`), and `ecoat/` builds from its Process Configuration planner (`PROCESS_CONFIG_SRC`, see `ecoat/README.md`).
-> - The **mesIsa95** Fuuz tenant (self-hosted). Connection settings go in `docker/.env` (gitignored): `FUUZ_API_URL`, `FUUZ_TENANT`, `FUUZ_API_KEY`. The URLs in the docs are placeholders (`<fuuz-host>`, `<tailnet>`, `<pc-name>`).
-> - Docker (Desktop on Windows) for the edge stack in `docker/` (QuestDB, console, harness, collector) and the Fuuz gateway; the engine itself runs on the host. Nothing here writes to the tenant unless you explicitly run the tools that do.
-> - `ecoat/` is the e-coat line OPC UA simulator, moved here from `isa95-pure-mes/screens/processConfiguration/plantsim`. Its `wire-tenant.cjs` is a dry run unless `--apply` and `ECOAT_ALLOW_TENANT_WRITES=1` are both given.
+**Fuuz Kōjō** (the fuuz-sim app) runs simulated plants and devices on your computer and connects them to Fuuz: a plant
+engine over OPC UA, and the simulators of the Factory Simulation Suite. This repository holds all of it.
 
-A local plant simulator for the **isa95-pure-mes** app on **mesIsa95**. Pick a plant type and it
-runs that factory over OPC UA, using the app's own Equipment codes. A Fuuz gateway (Phase F) stores
-every sample in QuestDB at the edge. It pushes a few facts to the MES in real time through
-store-and-forward, and the rest every 5 minutes.
+| You want to | Read |
+|---|---|
+| use the app: download, dashboard, scenarios, AI assistant, cloud access | [binary/README.md](binary/README.md) |
+| know the simulators, or work on them | [sims/README.md](sims/README.md) |
+| build and publish a release | [sims/install/README.md](sims/install/README.md) |
+| write a plant type | [Author a plant type](#author-a-plant-type), [cli/README.md](cli/README.md) |
+
+Licensed under the [Apache License 2.0](LICENSE); the Fuuz and Kōjō names and logos are not part of it ([NOTICE](NOTICE)).
+
+The rest of this page is about the plant engine and the edge stack around it.
+
+## The plant engine
+Pick a plant type and the engine runs that factory over OPC UA. The shipped plants use the Equipment codes of the
+isa95-pure-mes Fuuz app (snapshot in `hierarchy/`). In the edge stack a Fuuz gateway stores every sample in QuestDB,
+pushes a few facts to the MES in real time through store-and-forward, and the rest every 5 minutes.
 
 - **Plan:** [PLAN.md](PLAN.md). **Contracts:** [contracts/](contracts/). Read these before building anything.
-- **Status:** waves 0 and 1 done (contracts v1.1, engine, collector, netctl, console shell, five
-  non-steel plant types). Wave 2 (steel processing, analytics, console tabs) is next.
 - QuestDB read/write rules that tests proved: [contracts/questdb-notes.md](contracts/questdb-notes.md).
-- **Nothing goes to Fuuz until the local build is signed off.** `tools/pull-hierarchy.mjs` is
-  read-only.
+- Nothing here writes to a Fuuz tenant unless you run a tool that does. `tools/pull-hierarchy.mjs` is read-only;
+  `ecoat/`'s `wire-tenant.cjs` is a dry run unless `--apply` and `ECOAT_ALLOW_TENANT_WRITES=1` are both given. Tenant
+  settings go in `docker/.env` (gitignored).
 
 ## Run
-The engine (`sim/`) runs on this computer, not in Docker. Users get it in the fuuz-sim app: the fuuz-sim installer
-(Factory Simulation Suite) for Windows, macOS and Linux runs it; pick it in the setup wizard and turn it on in the
-dashboard. The installer is not released yet.
+The engine (`sim/`) runs on this computer, not in Docker. The fuuz-sim app for Windows, macOS and Linux has it built in
+and starts it with the app; pick a plant in its console.
 
 From source (Node 22 or later):
 ```bash
@@ -54,6 +58,7 @@ node cli/bin/plant-sim.mjs new plant my-plant --name "My plant"
 node cli/bin/plant-sim.mjs lint --profile my-plant
 node cli/bin/plant-sim.mjs start my-plant --size S --time-factor 60
 ```
+The CLI refuses to overwrite or delete a plant or archetype that git tracks, unless you pass `--shipped`.
 
 ## Build rules (every agent, every wave)
 1. **Contracts are law.** Build against `contracts/*`. If a contract is wrong or missing something,
@@ -74,7 +79,7 @@ node cli/bin/plant-sim.mjs start my-plant --size S --time-factor 60
    was not run is worse than a "not done".
 
 **Gateway sizing (2026-10-07).** The Fuuz gateway opens **one OPC UA session per subscribed data point**, so the sim's
-`OPCUA_LIMITS` (sim/src/opcua.mjs) must stay above the largest plant: 240 on mesIsa95 today, 346+ at steel L,
+`OPCUA_LIMITS` (sim/src/util.mjs) must stay above the largest plant: 240 on mesIsa95 today, 346+ at steel L,
 808 at plastics L. `sim/test/unit.opcuaLimits.test.mjs` fails otherwise. At 50 sessions only CTL01 ever delivered
 (contracts/namespace.md § Subscriptions).
 

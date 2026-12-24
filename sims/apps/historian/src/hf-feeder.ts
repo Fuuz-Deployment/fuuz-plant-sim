@@ -18,6 +18,7 @@
  *   HF_END               (none) ISO time: fill the backfill up to this instant and stop (tests); no live writing
  *   HF_RESET             0      1: empty tag_raw first
  *   STATUS_PORT          (none) GET /health, GET /status, GET /tags (src/main.ts passes HF_STATUS_PORT)
+ *   STATUS_HOST          0.0.0.0  the address STATUS_PORT listens on (src/main.ts passes the page's)
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -45,12 +46,12 @@ export async function ensureHfSchema(idb: Pick<Influx, 'dropDatabase' | 'ensureD
   await idb.ensureDatabase(RAW_DB, ttlHours);
 }
 
-/* write samples in [from, to), a chunk at a time so a long catch-up does not build one huge request */
-export async function fillRaw(idb: Pick<Influx, 'write'>, model: Pick<HfModel, 'generate'>, from: number, to: number, { chunkMs = 10000 }: { chunkMs?: number } = {}): Promise<number> {
+/* write samples in [from, to), oldest first, at most `batch` lines a request: InfluxDB refuses one over 10 MB (about 85,000 lines) */
+export async function fillRaw(idb: Pick<Influx, 'write'>, model: Pick<HfModel, 'generate'>, from: number, to: number, { chunkMs = 10000, batch = 25000 }: { chunkMs?: number; batch?: number } = {}): Promise<number> {
   let rows = 0;
   for (let a = from; a < to; a += chunkMs) {
     const g = model.generate(a, Math.min(to, a + chunkMs));
-    if (g.length) { await idb.write(RAW_DB, g.map(rawLine)); }
+    for (let i = 0; i < g.length; i += batch) { await idb.write(RAW_DB, g.slice(i, i + batch).map(rawLine)); }
     rows += g.length;
   }
   return rows;
@@ -84,7 +85,7 @@ export async function runHf(env: Env = process.env) {
     if (u.pathname === '/tags') { return send(200, model.tags); }
     send(404, { error: 'not found' });
   });
-  if (server) { await new Promise<void>(r => server.listen(cfg.port as number, r)); }
+  if (server) { await new Promise<void>(r => server.listen(cfg.port as number, cfg.host, r)); }
   log(`${server ? `status on :${(server.address() as AddressInfo).port}; ` : ''}${model.tags.length} tags at ${model.rateHz} Hz = ${status.rowsPerSecond} rows/s`);
 
   while (!(await idb.ping())) { status.state = 'waiting for InfluxDB'; await new Promise(r => setTimeout(r, 1000)); }
@@ -92,7 +93,7 @@ export async function runHf(env: Env = process.env) {
   const end = cfg.end ? Date.parse(cfg.end) : Date.now();
   const last = await lastRaw(idb);
   const earliest = end - (last === null ? cfg.backfillMinutes * 60000 : cfg.ttlHours * 3600000);
-  let next = Math.floor(Math.max(earliest, last === null ? earliest : last + model.periodMs) / model.periodMs) * model.periodMs;
+  let next = Math.floor(Math.max(earliest, last ?? earliest) / model.periodMs) * model.periodMs;
   if (next < end) {
     status.state = 'backfilling';
     const t0 = Date.now();

@@ -161,6 +161,9 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
     if (!v.key.sims.includes(simId)) { req.resume(); return deny('key not scoped to ' + simId); }
     const sim = simById(simId);
     if (!sim) { req.resume(); return deny('simulator not installed'); }
+    /* asked again on every request: its settings can change after it was exposed */
+    const why = whyNot(sim);
+    if (why) { req.resume(); return deny('not exposed: ' + why); }
     const a = allow({ sim, method: req.method, rest: m[2], search: u.search, writeFields: exp.writes || [] });
     entry.face = a.face?.name || m[2].split('/')[0];
     /* the key is good and scoped to this simulator: say what is wrong with the route (404), and which work */
@@ -361,7 +364,11 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
        for the app to start those simulators again */
     async init() {
       const before = Object.keys(state.exposed);
-      state.exposed = Object.fromEntries(Object.entries(state.exposed).filter(([, e]) => e.pinned));
+      state.exposed = Object.fromEntries(Object.entries(state.exposed).filter(([id, e]) => {
+        const sim = simById(id), why = sim && whyNot(sim);
+        if (e.pinned && why) { log('[cloud] ' + id + ' is no longer exposed: ' + why); }
+        return e.pinned && !why;
+      }));
       if (Object.keys(state.exposed).length !== before.length) { save(); }
       if (Object.keys(state.exposed).length) { try { await reconcile(); } catch (e) { log('[cloud] ' + e.message); } }
       return Object.keys(state.exposed);

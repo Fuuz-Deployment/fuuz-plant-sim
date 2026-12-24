@@ -90,13 +90,25 @@ export class FailureRt {
     m.engine.emitTruth(this);
   }
 
-  /* manual / scenario injection */
+  /* manual / scenario injection; an episode that is already running takes over startP (forward only) and pfHours */
   inject(t, { startP = 0, pfHours = null, hold = false, injectedBy = 'manual' } = {}) {
-    if (this.active) { this.hold = !!hold; return this.truthId; }
     this.hold = !!hold;
+    if (this.active) { this._takeOver(t, startP, pfHours, injectedBy); return this.truthId; }
     this._startTimeDriven(t, startP, pfHours, injectedBy);
     if (this.p >= 1) { this._reachF(t); }
     return this.truthId;
+  }
+
+  /* the same episode (truthId, onset) goes on time-driven from here and, like any injected one, runs to F */
+  _takeOver(t, startP, pfHours, injectedBy) {
+    if (this.failed || this.inMaint || (startP <= this.p && pfHours === null)) { return; }
+    if (pfHours !== null || !this.timeDriven) { this.totalH = (pfHours ?? mean(this.def.pfHours, 24)) / Math.max(1e-6, 1 - this.pP); }
+    this.timeDriven = true;
+    this.planAt = null;
+    this.injectedBy = injectedBy;
+    this.p = Math.max(this.p, startP);
+    if (this.pMs === null && this.p >= this.pP) { this.pMs = t; }
+    if (this.p >= 1) { this._reachF(t); } else { this.machine.engine.emitTruth(this); }
   }
 
   /* called every step with the running time of the step (hours, 0 when not running) */

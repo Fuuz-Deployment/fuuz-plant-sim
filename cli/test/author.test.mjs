@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { run, EXIT } from '../src/cli.mjs';
 
@@ -140,4 +141,72 @@ test('usage errors: unknown command and unknown flag exit 2 with a JSON error', 
   assert.equal(a.doc.error.code, 'USAGE');
   const b = await cli('types', '--nope');
   assert.equal(b.code, EXIT.USAGE);
+});
+
+const git = (dir, ...args) => { const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', windowsHide: true }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+const profileOf = (root, id) => path.join(root, 'profiles', id, 'profile.json');
+
+test('in a checkout, what git tracks is shipped: overwrite and delete need --shipped; an author\'s own new plant does not', async () => {
+  const root = scratchRoot();
+  await cli('new', 'plant', 'released', '--root', root);
+  git(root, 'init', '-q'); git(root, 'add', 'profiles');
+  const before = fs.readFileSync(profileOf(root, 'released'), 'utf8');
+  for (const args of [['delete', 'plant', 'released'], ['save', 'plant', profileOf(root, 'released')], ['new', 'plant', 'released', '--force'], ['delete', 'archetype', 'chiller']]) {
+    const r = await cli(...args, '--root', root);
+    assert.equal(r.code, EXIT.USAGE, args.join(' '));
+    assert.equal(r.doc.error.code, 'READ_ONLY', args.join(' '));
+  }
+  assert.equal(fs.readFileSync(profileOf(root, 'released'), 'utf8'), before);
+
+  await cli('new', 'plant', 'draft', '--root', root);
+  assert.deepEqual((await cli('types', '--root', root)).doc.data.map(t => [t.id, t.custom]), [['draft', true], ['released', false]]);
+  assert.equal((await cli('save', 'plant', profileOf(root, 'draft'), '--root', root)).code, EXIT.OK);
+  assert.equal((await cli('delete', 'plant', 'draft', '--root', root)).code, EXIT.OK);
+  assert.equal((await cli('save', 'plant', profileOf(root, 'released'), '--shipped', '--root', root)).code, EXIT.OK);
+  assert.equal((await cli('delete', 'plant', 'released', '--shipped', '--root', root)).code, EXIT.OK);
+});
+
+test('without git the shipped list decides', async () => {
+  const root = scratchRoot();
+  const r = await cli('delete', 'archetype', 'chiller', '--root', root);
+  assert.equal(r.doc.error.code, 'READ_ONLY');
+});
+
+test('shipped.json lists the plants and archetypes git tracks', { skip: spawnSync('git', ['-C', REPO, 'rev-parse'], { windowsHide: true }).status !== 0 && 'not a git checkout' }, () => {
+  const files = git(REPO, 'ls-files', '--', 'profiles').split('\n');
+  const ids = re => files.map(f => re.exec(f)?.[1]).filter(Boolean).sort();
+  const list = JSON.parse(fs.readFileSync(path.join(REPO, 'cli', 'src', 'shipped.json'), 'utf8'));
+  assert.deepEqual([...list.plants].sort(), ids(/^profiles\/([^/]+)\/profile\.json$/), 'update cli/src/shipped.json');
+  assert.deepEqual([...list.archetypes].sort(), ids(/^profiles\/_archetypes\/(.+)\.json$/), 'update cli/src/shipped.json');
+});
+
+test('save takes what profile and archetype print; an archetype that breaks a plant using it is not valid', async () => {
+  const root = scratchRoot();
+  const file = path.join(root, 'doc.json');
+  const put = doc => fs.writeFileSync(file, JSON.stringify(doc));
+  await cli('new', 'archetype', 'comp2', '--from', 'airCompressor', '--root', root);
+  await cli('new', 'plant', 'user', '--root', root);
+  const got = (await cli('profile', 'user', '--root', root)).doc;
+  got.data.profile.tree[0].children[0].machine.archetype = 'comp2';
+  put(got);
+  assert.equal((await cli('save', 'plant', file, '--root', root)).code, EXIT.OK);
+  const arch = (await cli('archetype', 'comp2', '--root', root)).doc;
+  put(arch);
+  const same = await cli('save', 'archetype', file, '--root', root);
+  assert.equal(same.code, EXIT.OK, JSON.stringify(same.doc));
+  arch.data.kind = 'module';
+  put(arch);
+  const broke = await cli('save', 'archetype', file, '--root', root);
+  assert.equal(broke.code, EXIT.INVALID);
+  assert.ok(broke.doc.data.errors.some(e => e.where.startsWith('profile user') && /is a module/.test(e.message)), JSON.stringify(broke.doc.data.errors));
+});
+
+test('an option\'s value before the command is not taken for the command; inherited names are no command', async () => {
+  const r = await cli('--root', scratchRoot(), 'types');
+  assert.equal(r.code, EXIT.OK);
+  assert.equal(r.doc.command, 'types');
+  assert.equal((await cli('constructor')).code, EXIT.USAGE);
+  const err = [];
+  await run(['nope'], { stderr: s => err.push(s), env: {}, prog: 'fuuz-sim' });
+  assert.match(err[0], /^fuuz-sim: unknown command nope/);
 });

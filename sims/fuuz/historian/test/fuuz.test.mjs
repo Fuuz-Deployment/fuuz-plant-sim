@@ -1,5 +1,5 @@
 /*
- * The Fuuz package (fuuz/build.mjs, Plant Sim Historian 0.2.0): its records, every transform valid JSONata that calls
+ * The Fuuz package (fuuz/build.mjs, Plant Sim Historian): its records, every transform valid JSONata that calls
  * the InfluxDB 3 HTTP API only, and the catch path. Every flow against a real InfluxDB 3 Core runs in the historian
  * simulator's own e2e (sims/apps/historian, npm run test:e2e).
  */
@@ -27,7 +27,6 @@ test('the package: one HTTP Client device on the gateway, no logon, and six Syst
   }
   const d = packageDefinition();
   assert.equal(d.definition.id, 'simsHistorian');
-  assert.equal(d.version.version, '0.2.0');
   assert.ok(d.definition.tags.includes('influxdb'));
   assert.deepEqual(d.selections.map(s => s.modelName), ['ModuleGroup', 'Module', 'Device', 'DeviceGatewayDevice', 'DataFlow']);
 });

@@ -1,13 +1,15 @@
 /* EWM warehouse 1010: warehouse tasks, outbound delivery picking and goods issue, bin physical inventory. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { start, S, imStock, binStock, ewmTotal } from './lib.mjs';
+import { start, S, FULL, imStock, binStock, ewmTotal } from './lib.mjs';
 
 let t;
 before(async () => { t = await start(); });
 after(() => t.stop());
 
 const wt = body => t.post(S.WT, '/WarehouseTask', { Warehouse: '1010', ...body });
+/* a rack bin with free stock of the product */
+const rackBin = async product => (await (await fetch(`${t.host}/sim/ewm/stock?product=${product}`, { headers: { authorization: FULL } })).json()).stock.find(q => q.StorageBin.startsWith('0010-') && q.Quantity - (q.Reserved || 0) >= 2).StorageBin;
 const task = no => t.get(S.WT, `/WarehouseTask(Warehouse='1010',WarehouseTask='${no}',WarehouseTaskItem='0001')`);
 
 test('the warehouse and its bins; IM stock in 0003 equals the EWM bin stock', async () => {
@@ -183,6 +185,28 @@ test('bin physical inventory: create (bin blocked), count, PostDifferences posts
   assert.equal(await ewmTotal(t, '100001'), im0 - 3);
   assert.equal((await t.get(S.BIN, `/WarehouseStorageBin(Warehouse='1010',StorageBin='${bin}')`)).StorageBinIsBlockedDueToPInv, false);
   assert.equal((await post()).body.error.code, 'ZSIM_EWM/043');
+});
+
+test('bin physical inventory: one for a product leaves the other products of the bin alone; a product count replaces an empty one', async () => {
+  const bin = 'BULK-01';
+  for (const m of ['100001', '100002']) {
+    const p = await wt({ ProductName: m, TargetQuantityInBaseUnit: '2', SourceStorageBin: await rackBin(m), DestinationStorageBin: bin });
+    assert.equal(p.status, 201, p.text);
+    await t.fn(S.WT, 'ConfirmWarehouseTaskExact', { Warehouse: '1010', WarehouseTask: p.body.d.WarehouseTask, WarehouseTaskItem: '0001' });
+  }
+  const other = await binStock(t, '100002', bin), mine = await binStock(t, '100001', bin);
+  assert.ok(other >= 2);
+  const pi = (await t.post(S.PI, '/WhsePhysicalInventoryItem', { Warehouse: '1010', StorageBin: bin, Product: '100001' })).body.d;
+  const key = { PhysicalInventoryDocumentUUID: pi.PhysicalInventoryDocumentUUID, PhysicalInventoryItemNumber: '000001' };
+  const empty = await t.post(S.PI, '/WhsePhysicalInventoryCountItem', { ...key, PInvIsZeroCount: true });
+  assert.equal(empty.status, 201, empty.text);
+  const c = await t.post(S.PI, '/WhsePhysicalInventoryCountItem', { ...key, Product: '100001', RequestedQuantity: String(mine) });
+  assert.equal(c.status, 201, c.text);
+  const lines = await t.get(S.PI, `/WhsePhysicalInventoryItem(PhysicalInventoryDocumentUUID=guid'${pi.PhysicalInventoryDocumentUUID}',PhysicalInventoryItemNumber='000001')/to_WhsePhysicalInventoryCountItem`);
+  assert.deepEqual(lines.results.map(l => l.Product), ['100001']);
+  assert.equal((await t.fn(S.PI, 'PostDifferences', key)).status, 200);
+  assert.equal(await binStock(t, '100002', bin), other);
+  assert.equal(await binStock(t, '100001', bin), mine);
 });
 
 test('goods receipt into 0003 lands in the GR zone; a putaway task moves it into the rack', async () => {

@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
-import { findSims, startCommand, simEnv, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
+import { findSims, startCommand, simEnv, PAGE_READ_BY_FUUZ, SIM_NODE_OPTIONS, portClashes, listenHosts, SimManager, hubSettings, hubApi, suiteRoot, suiteState } from '../src/hub.mjs';
 import { fuuzTools } from '../src/fuuz-tools.mjs';
 import { GATEWAY, COMMANDS, releasedGateway, dockerEnv, gatewayCheck, cachedCheck, simFuuzStatus } from '../src/setup.mjs';
 import { packageFileName, installUrl, sourceRepo, dashboardUrl, packageManagementUrl, apiUrl, packageState, compareVersions, keyStore, tenantStatus, urlChecker } from '../src/fuuz.mjs';
@@ -52,6 +54,23 @@ test('simEnv: sim.json env, UI_PORT, STATE_FILE and the FUUZ_* variables', () =>
   assert.equal(simEnv({ ui: 1, env: { FUUZ_GATEWAY_PROBE: 'http://gw:5990' }, fuuz: { package: 'P' } }, '/d').FUUZ_GATEWAY_PROBE, 'http://gw:5990', 'sim.json can say otherwise');
 });
 
+test('simEnv: a simulator\'s page answers this computer only, unless its Fuuz package reads that port from the gateway', () => {
+  assert.equal(simEnv({ ui: 1 }, '/d', {}).UI_HOST, '127.0.0.1');
+  assert.equal(simEnv({ id: 'weigh-scale', ui: 7141, env: { PRESET: 'platform-scale-60kg' } }, '/d', {}).UI_HOST, '0.0.0.0', 'one installed from an earlier release too');
+  assert.equal(simEnv({ ui: 1, env: { UI_HOST: '0.0.0.0' } }, '/d', {}).UI_HOST, '0.0.0.0', 'sim.json can say otherwise');
+  const apps = fileURLToPath(new URL('../../sims/apps/', import.meta.url)), reads = [];
+  for (const id of fs.readdirSync(apps).filter(n => !n.startsWith('_') && fs.existsSync(path.join(apps, n, 'install', 'sim.json')))) {
+    const sim = JSON.parse(fs.readFileSync(path.join(apps, id, 'install', 'sim.json'), 'utf8'));
+    /* every page port: ui, and <ID>_UI_PORT of a simulator with more devices */
+    const pages = [sim.ui, ...Object.entries(sim.env || {}).filter(([k]) => /_UI_PORT$/.test(k)).map(([, v]) => +v)];
+    for (const f of fs.readdirSync(path.join(apps, id)).filter(n => n.endsWith('.fuuz'))) {
+      const text = zlib.gunzipSync(fs.readFileSync(path.join(apps, id, f))).toString('utf8');
+      if (pages.some(p => new RegExp('host\\.docker\\.internal:' + p + '\\b').test(text))) { reads.push(id); }
+    }
+  }
+  assert.deepEqual(reads, [...PAGE_READ_BY_FUUZ], 'the packages that read a page port are the simulators whose page stays open');
+});
+
 test('findSims: <root>/<folder>/install/sim.json, a root that is a simulator itself, one per id', () => {
   const root = tmp(), other = tmp();
   try {
@@ -91,10 +110,10 @@ test('SimManager: start runs `node <start script>` with UI_PORT and STATE_FILE, 
   try {
     const ui = await freePort();
     const main = `import http from 'node:http'; import fs from 'node:fs';
-fs.writeFileSync(process.env.STATE_FILE, JSON.stringify({ preset: process.env.PRESET, route: process.env.FUUZ_DASHBOARD_ROUTE }));
+fs.writeFileSync(process.env.STATE_FILE, JSON.stringify({ preset: process.env.PRESET, route: process.env.FUUZ_DASHBOARD_ROUTE, portal: process.env.SIM_PORTAL_URL }));
 http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '127.0.0.1');`;
     makeSim(path.join(root, 'demo'), { id: 'demo', title: 'Demo (HTTP)', ui, ports: [ui], env: { PRESET: 'p1' }, fuuz: { dashboardRoute: '/demo/dash' } }, { main });
-    const m = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } });
+    const m = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] }, enginePorts: { dashboard: 4999 } });
     let [s] = await m.list();
     assert.equal(s.state, 'stopped'); assert.equal(s.canStart, true); assert.equal(s.dashboardRoute, '/demo/dash');
     await m.start('demo');
@@ -102,7 +121,7 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
     assert.equal(s.state, 'running');
     assert.equal(s.managed, true);
     assert.equal(s.uiUrl, 'http://localhost:' + ui);
-    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8')), { preset: 'p1', route: '/demo/dash' });
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8')), { preset: 'p1', route: '/demo/dash', portal: 'http://localhost:4999/' });
     await assert.rejects(new SimManager({ home: tmp(), roots: [root], runtime: { command: process.execPath, args: [] } }).start('demo'), /in use/, 'a second one refuses a busy port');
     const other = await new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } }).list();
     assert.equal(other[0].state, 'running-elsewhere');
@@ -244,6 +263,7 @@ test('hubApi: tenants added, switched and given to simulators; keys stored but n
     assert.equal(keyStore(home, 'mes').get(), 'sekrit-789');
     assert.equal((await call('GET', '/api/hub/tenants', { headers: { host: 'evil.example:4880' } })).status, 403, 'nothing to read either');
     assert.equal((await call('POST', '/api/hub/tenants', { body: { name: 'x'.repeat(2e5) }, headers: local })).status, 413);
+    for (const body of ['null', [], 5]) { assert.equal((await call('POST', '/api/hub/settings', { body: body === 'null' ? { toJSON: () => null } : body, headers: local })).status, 400, 'a body that is not an object'); }
     /* a saved key is not sent to another address */
     await call('POST', '/api/hub/tenants', { body: { name: 'Moved', host: 'moved.fuuz.app', apiKey: 'sekrit-000' }, headers: local });
     const same = await call('POST', '/api/hub/tenants', { body: { id: 'moved', name: 'Moved', host: 'moved.fuuz.app', apiUrl: 'https://api.moved.fuuz.app/' }, headers: local });
@@ -388,7 +408,8 @@ test('setup: the gateway checks say what is missing; a simulator\'s Fuuz status 
   assert.match(COMMANDS.up, /docker compose -p fuuz-sims-gateway .*up -d/);
   assert.equal(GATEWAY.rawUrl, 'https://raw.githubusercontent.com/Fuuz-Deployment/fuuz-plant-sim/main/sims/gateway/install/docker-compose.yml');
   const sim = { ui: 7011 };
-  assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, streaming: true });
+  assert.deepEqual(await simFuuzStatus(sim, { fetch: async u => { assert.equal(u, 'http://127.0.0.1:7011/api/fuuz/status'); return Response.json({ gateway: { checked: true, up: true }, clients: 1 }); } }), { answered: true, gateway: { checked: true, up: true }, clients: 1, publisher: false, streaming: true });
+  assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0, publisher: true }) })).publisher, true);
   assert.equal((await simFuuzStatus(sim, { fetch: async () => Response.json({ gateway: { up: true }, clients: 0 }) })).streaming, false);
   assert.deepEqual(await simFuuzStatus(sim, { fetch: async () => Response.json({ error: 'not installed with a Fuuz gateway' }, { status: 404 }) }), { answered: false, status: 404, error: 'not installed with a Fuuz gateway' });
 });

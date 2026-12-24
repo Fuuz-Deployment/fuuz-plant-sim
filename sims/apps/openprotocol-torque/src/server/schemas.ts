@@ -90,17 +90,17 @@ export function addressErrors(a: unknown): string[] { return messages(decodeAddr
 /* ── MID 0018 / 0019 data ── */
 
 /* MID 0018 data: a 3-digit parameter set 001-999 */
-const Pset = Schema.String.check(Schema.makeFilter(d => { const p = +d.slice(0, 3); return p >= 1 && p <= 999; }, msg('parameter set must be 001-999')));
+const Pset = Schema.String.check(Schema.makeFilter(d => /^\d{3} *$/.test(d) && +d >= 1, msg('parameter set must be 001-999')));
 const decodePsetResult = Schema.decodeUnknownResult(Pset);
 export function decodePset(data: string): Decoded<number> {
   const r = decodePsetResult(data);
-  return Result.isSuccess(r) ? ok(+data.slice(0, 3)) : no(messages(r)[0] ?? 'invalid');
+  return Result.isSuccess(r) ? ok(+data) : no(messages(r)[0] ?? 'invalid');
 }
 
-/* MID 0019 data: a 3-digit parameter set (0 = keep the current one) and the batch size >= 0 */
-const Batch = Schema.String.check(Schema.makeFilter(d => +d.slice(3).trim() >= 0, msg('batch size must be a number >= 0')));
+/* MID 0019 data: a 3-digit parameter set (000 = keep the current one) and a 2-digit batch size */
+const Batch = Schema.String.check(Schema.makeFilter(d => /^\d{5} *$/.test(d), msg('a batch is a 3-digit parameter set and a 2-digit size')));
 const decodeBatchResult = Schema.decodeUnknownResult(Batch);
 export function decodeBatch(data: string): Decoded<{ pset: number; size: number }> {
   const r = decodeBatchResult(data);
-  return Result.isSuccess(r) ? ok({ pset: +data.slice(0, 3), size: +data.slice(3).trim() }) : no(messages(r)[0] ?? 'invalid');
+  return Result.isSuccess(r) ? ok({ pset: +data.slice(0, 3), size: +data.slice(3) }) : no(messages(r)[0] ?? 'invalid');
 }

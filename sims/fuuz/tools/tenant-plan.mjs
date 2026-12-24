@@ -43,9 +43,9 @@ const GW = opt('--gateway') || CFG.gateway;
 
 /* the packages' own flows, by id: { id, name, type, moduleId, description, nodes, bindToGateway } */
 const OWN = Object.fromEntries([handshakeFlow(), keepAliveFlow(), commandFlow()].map(f => [f.id, f]));
-/* the dashboards' own System flows: the AMR mission request (amr-flow.mjs) and the BMS site context (bms-site.mjs) */
-const sys = (id, moduleId, description, nodes) => ({ id, header: { name: id, dataFlowTypeId: 'System', moduleId, description }, nodes });
-for (const x of AMR_FLOWS) { OWN[x.id] = sys(x.id, x.moduleId, x.description, x.flow().nodes); }
+/* the dashboards' own flows: the AMR mission request and acknowledgment (amr-flow.mjs) and the BMS site context (bms-site.mjs) */
+const sys = (id, moduleId, description, nodes, dataFlowTypeId = 'System') => ({ id, header: { name: id, dataFlowTypeId, moduleId, description }, nodes });
+for (const x of AMR_FLOWS) { OWN[x.id] = sys(x.id, x.moduleId, x.description, x.flow().nodes, x.typeId); }
 OWN[SITE_FLOW] = sys(SITE_FLOW, 'simsBms', 'BMS dashboard Site section: the NWS observation and 7-day forecast, Google News headlines and OpenStreetMap tiles for the building, fetched through the HTTP connections simsBmsNws, simsBmsGoogleNews and simsBmsOsmTiles.', siteFlow().nodes);
 const asPlan = (id, f) => ({ id, name: f.header.name, type: f.header.dataFlowTypeId, moduleId: f.header.moduleId, description: f.header.description, nodes: f.nodes, bindToGateway: Boolean(f.bindToGateway) });
 

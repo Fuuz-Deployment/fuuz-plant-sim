@@ -164,14 +164,18 @@ export class CjMemory {
     pending.set(id, arr);
   }
 
+  /* all or nothing: a value the core refuses (not a finite number) puts back the tags already written */
   apply(pending: Map<string, unknown>): WriteResult {
-    const applied: string[] = [], ignored: string[] = [];
+    const applied: string[] = [], ignored: string[] = [], before: unknown[] = [];
     for (const [id, v] of pending) {
-      const t = this.sim.tag(id);
-      if (!t?.writable) { ignored.push(id); continue; }
       const cur = this._val(id);
       if (JSON.stringify(cur) === JSON.stringify(v)) { continue; }
-      try { this.sim.write(id, v, 'client'); applied.push(id); } catch { ignored.push(id); }
+      if (!this.sim.tag(id)?.writable) { ignored.push(id); continue; }
+      try { this.sim.write(id, v, 'client'); } catch (e) {
+        applied.forEach((x, i) => this.sim.write(x, before[i], 'model'));
+        throw new ModbusError(3, (e as Error).message);
+      }
+      applied.push(id); before.push(cur);
     }
     return { applied, ignored };
   }

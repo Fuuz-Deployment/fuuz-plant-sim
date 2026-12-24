@@ -122,3 +122,69 @@ test('slot 2 on a 1516 is refused (COTP DR); slot 0 is accepted', async () => {
   assert.equal(c.conn.maxPDU, 960);
   await c.close();
 });
+
+test('E-stop stops the line and blocks Cmd_Start until it is cleared; a stopped CPU leaves the command bit', async () => {
+  const s = p1500.sim;
+  const cmd = async id => { s.write(id, true, 'client'); await wait(100); };
+  s.setState('Running', true);
+  s.raiseAlarm('ESTOP');
+  assert.equal(s.model.state, 'Stopped');
+  await cmd('Cmd_Start');
+  assert.equal(s.model.state, 'Stopped');
+  assert.ok(s.log.since(0).some(e => /Start refused/.test(e.summary)));
+  s.clearAlarm('ESTOP');
+  await cmd('Cmd_Start');
+  assert.equal(s.model.state, 'Running');
+  s.setDevice({ run: 'stop' });
+  await cmd('Cmd_Stop');
+  assert.equal(s.get('Cmd_Stop').value, true, 'no program runs to take it');
+  assert.equal(s.model.state, 'Running');
+  s.setDevice({ run: 'run' });
+  s.write('Cmd_Stop', false, 'client');
+});
+
+test('an open guard stops the line and blocks Cmd_Start; Cmd_Reset never starts it through an interlock', async () => {
+  const s = p1500.sim;
+  const cmd = async id => { s.write(id, true, 'client'); await wait(100); };
+  s.setState('Running', true);
+  s.raiseAlarm('GUARD_OPEN');
+  assert.equal(s.model.state, 'Stopped');
+  await cmd('Cmd_Start');
+  assert.equal(s.model.state, 'Stopped');
+  for (const id of ['GUARD_OPEN', 'ESTOP']) {
+    s.raiseAlarm(id);
+    s.setState('Fault', true);
+    await cmd('Cmd_Reset');
+    assert.equal(s.model.state, 'Fault', id);
+    s.clearAlarm(id);
+  }
+  await cmd('Cmd_Reset');
+  assert.equal(s.model.state, 'Running', 'nothing locks it any more');
+});
+
+test('RunTime starts again at 0 when a TIME (int32 ms) is full', async () => {
+  const s = p1500.sim;
+  s.setState('Running', true);
+  s.write('RunTime', 2 ** 31 - 100, 'model');
+  const v = () => s.get('RunTime').value;
+  for (let i = 0; i < 50 && v() > 2 ** 30; i++) { await wait(100); }   /* its next update */
+  assert.ok(v() >= 0 && v() < 10000, String(v()));
+});
+
+test('the pack counters follow Speed: twice the speed counts twice, a stopped line or zero speed counts nothing', () => {
+  const s = p1500.sim, line = p1500.line, get = s.get;
+  const v = id => get.call(s, id).value;
+  const count = (speed, sec) => {   /* `sec` simulated seconds at a fixed speed */
+    s.get = function (id) { return id === 'Speed' ? { ...get.call(this, id), value: speed } : get.call(this, id); };
+    try { const a = v('ItemsTotal'), g = v('GoodCount'), r = v('RejectCount'); line.lastT = s.simT - sec; line.count(); return [v('ItemsTotal') - a, v('GoodCount') - g, v('RejectCount') - r]; }
+    finally { s.get = get; }
+  };
+  s.setState('Running', true);
+  const [slow] = count(60, 1000), [fast, good, rejects] = count(120, 1000);
+  assert.ok(Math.abs(slow - 1000) <= 1 && Math.abs(fast - 2000) <= 1, `${slow} ${fast}`);
+  assert.ok(Math.abs(good - 1960) <= 1 && Math.abs(rejects - 40) <= 1, `${good} ${rejects}`);
+  assert.deepEqual(count(0, 1000), [0, 0, 0]);
+  s.setState('Stopped', true);
+  assert.deepEqual(count(120, 1000), [0, 0, 0]);
+  s.setState('Running', true);
+});

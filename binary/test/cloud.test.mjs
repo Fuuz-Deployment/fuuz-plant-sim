@@ -410,6 +410,23 @@ test('exposure: refused for real-device settings; ends when switched off; kept a
   assert.equal(again.status().listener.running, true, 'and comes back on start');
 });
 
+test('exposure: a simulator set up for a real device after it was exposed is refused at once, and dropped on the next start', async t => {
+  const simJson = {};
+  const { cloud, home, list, logs } = await rig(t, { simJson });
+  await cloud.expose('opcua-food-plant', true);
+  await cloud.expose('opcua-mes', true);
+  const { key } = cloud.issue({ label: 'x', sims: ['opcua-food-plant'] });
+  const read = () => call(cloud.status().listener.port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Bearer ' + key } });
+  assert.equal((await read()).status, 200);
+  simJson['opcua-food-plant'] = { realDevice: true };
+  assert.equal((await read()).status, 401);
+  assert.ok(logs.some(l => /real equipment/.test(l)), 'the log says why');
+  await cloud.shutdown();
+  const again = cloudManager({ home, sims: () => list, port: 0, provider: 'local', readSimJson: s => simJson[s.id] || {} });
+  t.after(() => again.shutdown());
+  assert.deepEqual(await again.init(), ['opcua-mes']);
+});
+
 /* ── providers ── */
 
 test('provider: local', async () => {
@@ -430,6 +447,23 @@ test('provider: cloudflared says what it needs without a binary or token', async
   bin = path.join(os.tmpdir(), 'no-such-cloudflared'); tok = 't';
   assert.match((await p.start({ port: 1 })).note, /not at/);
   assert.equal(p.child, null, 'nothing started');
+});
+
+test('provider: a cloudflared that cannot be started is failed, not running, and stop returns', async t => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bin = path.join(dir, 'cloudflared');
+  const p = new CloudflaredProvider({ binary: () => bin, token: () => 't', logFile: path.join(dir, 'cloudflared.log') });
+  p.needs = () => []; /* the file goes away between the check and the start */
+  await p.start({ port: 1 });
+  assert.ok(await until(() => p.status().state === 'failed'), p.status().state);
+  assert.match(p.status().error, /not at/);
+  await sleep(2100); /* past the timer that takes a quiet cloudflared for running */
+  assert.equal(p.status().state, 'failed');
+  const stopped = await Promise.race([p.stop(), sleep(3000)]);
+  assert.equal(stopped?.state, 'stopped');
+  await p.start({ port: 1 });
+  assert.equal((await Promise.race([p.stop(), sleep(3000)]))?.state, 'stopped', 'also right after the start');
 });
 
 test('provider: cloudflared lifecycle with a fake binary: start, token in TUNNEL_TOKEN not argv, connected, restart after a crash, stop', async t => {

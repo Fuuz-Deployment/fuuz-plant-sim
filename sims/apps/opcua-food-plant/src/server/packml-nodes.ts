@@ -5,7 +5,7 @@
  *     BaseStateMachine (Aborting, Aborted, Cleared) › MachineState (Clearing, Stopped, Stopping, Running)
  *       › ExecuteState (Idle, Starting, Execute, Holding, Held …)          CurrentState / CurrentState.Id
  *     Methods: Abort, Clear (base) · Stop, Reset (machine) · Start, Hold, Unhold, Suspend, Unsuspend,
- *              ToComplete (execute) · SetUnitMode, SetMachSpeed (object) · SetParameter, SetProduct (accepted, ignored)
+ *              ToComplete (execute) · SetUnitMode, SetMachSpeed (object) · SetParameter, SetProduct (BadNotSupported)
  *     Status: UnitModeCurrent, MachSpeed, CurMachSpeed, EquipmentBlocked, EquipmentStarved, StateRequested
  *     Admin:  ProdProcessedCount, ProdDefectiveCount (PackMLCountDataType[]), StopReason (PackMLAlarmDataType),
  *             MachDesignSpeed, AccTimeSinceReset
@@ -111,7 +111,7 @@ export class PackMLNodes {
         try { this.sim.write(m.tag('MachSpeed'), v, 'model'); } catch { return callback(null, { statusCode: StatusCodes.BadInternalError }); }
         callback(null, { statusCode: StatusCodes.Good });
       });
-      for (const name of ['SetParameter', 'SetProduct']) { obj.getMethodByName(name)?.bindMethod((_inputs: VariantT[], _context: ISessionContext, callback: MethodCallback) => callback(null, { statusCode: StatusCodes.Good })); }
+      for (const name of ['SetParameter', 'SetProduct']) { obj.getMethodByName(name)?.bindMethod((_inputs: VariantT[], _context: ISessionContext, callback: MethodCallback) => callback(null, { statusCode: StatusCodes.BadNotSupported })); }
 
       /* status and admin variables, read live from the runtime */
       const status = obj.getComponentByName('Status');
@@ -129,7 +129,7 @@ export class PackMLNodes {
       bind(status, 'StateChangeInProcess', DataType.Boolean, () => /ing$/.test(m.state));
       bind(status, 'UnitModeChangeInProcess', DataType.Boolean, () => false);
       bind(admin, 'MachDesignSpeed', DataType.Float, () => m.def.designSpeed);
-      bind(admin, 'AccTimeSinceReset', DataType.Int32, () => Math.round(this.sim.simT));
+      bind(admin, 'AccTimeSinceReset', DataType.Int32, () => Math.round(this.sim.simT - m.resetAt));
       const eu = makeEUInformation(m.def.unit || 'Units', m.def.unit || 'Units', m.def.unit || 'Units');
       const counts = (n: number, acc: number) => [this.as.constructExtensionObject(countType, { ID: 1, name: m.def.unit || 'Units', unit: eu, count: n, accCount: acc })];
       const countVar = (name: string) => admin?.getComponentByName(name) as UAVariable | null | undefined;

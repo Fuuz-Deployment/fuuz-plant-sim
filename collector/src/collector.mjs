@@ -25,6 +25,8 @@ const FACT_RING = 'PLC/Facts/Ring';
    the fact ring into plc_fact (both carry up to 128/64 JSON records per change). */
 const RING_SIGNALS = new Set([EVENT_RING, FACT_RING]);
 
+const CONTROL_TIMEOUT_MS = 10000;   /* a hung control API must not stop the plant watch */
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* OPC UA Variant value → plain JS (Int64/UInt64 arrive as [hi, lo]). */
@@ -57,6 +59,7 @@ export class Collector {
     this.plant = null;
     this.plantKey = null;
     this.stopped = false;
+    this.polling = false;
     this.startedAt = new Date();
     this.st = {
       connected: false, reconnects: 0, namespaceIndex: null, plantSwaps: 0, subscribeCount: 0, monitoredItems: 0, badItems: 0, samplingGroups: {},
@@ -133,9 +136,10 @@ export class Collector {
 
   /* ── plant watch: poll GET /plant, resubscribe on change ─────────────────────────────────── */
   async plantLoop() {
-    if (this.stopped) { return; }
+    if (this.stopped || this.polling) { return; }   /* one loop: a request during a poll is served by the next one */
+    this.polling = true;
     try {
-      const r = await fetch(this.simControl + '/plant');
+      const r = await fetch(this.simControl + '/plant', { signal: AbortSignal.timeout(CONTROL_TIMEOUT_MS) });
       if (!r.ok) { throw new Error('GET /plant ' + r.status); }
       const plant = await r.json();
       this.st.control = { up: true, lastError: null, lastPollAt: new Date().toISOString() };
@@ -147,7 +151,8 @@ export class Collector {
       }
     } catch (e) {
       this.st.control = { ...this.st.control, up: false, lastError: String(e.cause?.code || e.message).slice(0, 200) };
-    }
+    } finally { this.polling = false; }
+    if (this.stopped) { return; }
     this.plantTimer = setTimeout(() => this.plantLoop(), this.plantPollMs);
     this.plantTimer.unref?.();
   }
@@ -155,7 +160,7 @@ export class Collector {
   requestResubscribe() { this.resubscribeRequested = true; clearTimeout(this.plantTimer); this.plantLoop(); }
 
   async fetchTags(sub) {
-    const r = await fetch(this.simControl + '/tags?format=json&subscription=' + sub);
+    const r = await fetch(this.simControl + '/tags?format=json&subscription=' + sub, { signal: AbortSignal.timeout(CONTROL_TIMEOUT_MS) });
     if (!r.ok) { throw new Error('GET /tags?subscription=' + sub + ' ' + r.status); }
     const j = await r.json();
     const list = Array.isArray(j) ? j : (j.tags || []);

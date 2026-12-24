@@ -265,3 +265,42 @@ test('power off closes the endpoint, power on restores it', async () => {
   const c = await open();
   try { assert.equal((await read(c.session, HOLD)).statusCode, StatusCodes.Good); } finally { await c.close(); }
 });
+
+test('PackML: SetProduct and SetParameter are BadNotSupported; AccTimeSinceReset starts over at Reset; an alarm holds a suspending machine', async () => {
+  const m = [...ctx.runtime.machines.values()].find(x => x.def.name === 'FILLER01');
+  assert.equal(await until(() => m.state === 'Execute', 15000), true);
+  const c = await open();
+  try {
+    const obj = 'ns=1;s=PackML/FILLER01';
+    for (const name of ['SetProduct', 'SetParameter']) {
+      const r = await c.session.call({ objectId: obj, methodId: `${obj}-${name}`, inputArguments: [{ dataType: DataType.ExtensionObject, arrayType: opcua.VariantArrayType.Array, value: [] }] });
+      assert.equal(r.statusCode, StatusCodes.BadNotSupported, name);
+    }
+    for (const via of ['Suspending', 'Unsuspending']) {
+      m.enter(via);
+      sim.raiseAlarm('FILLER_JAM');
+      assert.equal(m.state, 'Holding', 'jam while ' + via);
+      sim.clearAlarm('FILLER_JAM'); sim.ackAlarm('FILLER_JAM');
+    }
+    const acc = async () => (await read(c.session, obj + '-Admin-AccTimeSinceReset')).value.value;
+    m.enter('Resetting');
+    assert.ok(await acc() <= 1, 'since the Reset');
+  } finally { await c.close(); }
+});
+
+test('port already in use: the first start fails; after power on it is tried again until it is free', async () => {
+  const second = new ctx.server.constructor(sim, ctx.runtime, { port: PORT, pkiDir: ctx.server.pkiDir });
+  await assert.rejects(second.start(), /EADDRINUSE/);
+  await second.close();
+  const f = sim.injectFault({ target: 'device', type: 'powerOff' });
+  const squatter = net.createServer();
+  try {
+    assert.ok(await until(() => !ctx.server.running));
+    assert.ok(await until(() => new Promise(r => { squatter.once('error', () => r(false)); squatter.listen(PORT, () => r(true)); })));
+    sim.clearFault(f.id);
+    assert.ok(await until(() => sim.log.entries.some(e => /OPC UA server:.*EADDRINUSE/.test(e.summary))), 'logged');
+    assert.equal(ctx.server.running, false);
+    await new Promise(r => squatter.close(r));
+    assert.ok(await until(() => ctx.server.running), 'listening again');
+  } finally { squatter.close(); }
+});

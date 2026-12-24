@@ -259,7 +259,7 @@ test('the scenario MCP tools ask the running hub: list, run, runs, stop, save', 
   const fetch = async (url, init = {}) => {
     const p = url.replace('http://h/api/hub/', '');
     seen.push([init.method || 'GET', p, init.body || null]);
-    if (p === 'scenarios' && !init.method) { return Response.json({ actions: { fault: '...' }, scenarios: [{ id: 'power-outage', name: 'Power outage', description: 'd', builtin: true, durationS: 120, ready: false, activeRun: null, needs: [{ sim: 's7-siemens', title: 'S7', instances: [], installed: true, up: false, ok: false, why: 'S7 is not running' }], steps: [] }, { id: 'broken', file: 'f', errors: ['JSON: x'] }] }); }
+    if (p === 'scenarios' && !init.method) { return Response.json({ actions: { fault: '...' }, deviceFaults: ['commLoss'], tagFaults: ['stuck'], scenarios: [{ id: 'power-outage', name: 'Power outage', description: 'd', builtin: true, durationS: 120, ready: false, activeRun: null, needs: [{ sim: 's7-siemens', title: 'S7', instances: [], installed: true, up: false, ok: false, why: 'S7 is not running' }], steps: [] }, { id: 'broken', file: 'f', errors: ['JSON: x'] }] }); }
     if (p === 'scenarios/power-outage/run' || p === 'scenarios/power-outage/stop') { return Response.json(run); }
     if (p === 'scenario-runs') { return Response.json({ runs: [run, { ...run, runId: 'r0', scenario: 'other' }] }); }
     if (p === 'scenarios') { return Response.json({ error: 'the scenario is not valid', details: ['steps: a list'] }, { status: 400 }); }
@@ -269,11 +269,14 @@ test('the scenario MCP tools ask the running hub: list, run, runs, stop, save', 
   const l = await t.list_scenarios.run({});
   assert.deepEqual(l.scenarios[0].needs[0], { simulator: 's7-siemens', title: 'S7', instances: [], installed: true, running: false, ok: false, why: 'S7 is not running' });
   assert.deepEqual(l.scenarios[1].invalid, ['JSON: x']);
+  assert.deepEqual([l.deviceFaults, l.tagFaults], [['commLoss'], ['stuck']]);
+  assert.equal(t.save_scenario.annotations.destructiveHint, true, 'it can replace one');
   assert.equal((await t.run_scenario.run({ id: 'power-outage', force: true })).runId, 'r1');
   assert.deepEqual(JSON.parse(seen.at(-1)[2]), { force: true });
   assert.equal((await t.scenario_runs.run({ id: 'power-outage' })).runs.length, 1);
   assert.equal((await t.stop_scenario.run({ id: 'power-outage' })).state, 'running');
   await assert.rejects(t.save_scenario.run({ scenario: {} }), /not valid: steps: a list/);
+  await assert.rejects(scenarioTools({ hub: 'http://h', fetch: async () => Response.json({ error: 'not valid: a; b', details: ['a', 'b'] }, { status: 400 }) }).save_scenario.run({ scenario: {} }), e => e.message === 'not valid: a; b');
   await assert.rejects(scenarioTools({ hub: 'http://h', fetch: async () => { throw new Error('refused'); } }).list_scenarios.run({}), /not running/);
 });
 

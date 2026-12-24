@@ -147,5 +147,7 @@ export const MISSIONS: Record<string, MissionTemplate> = {
   empties: { name: 'Empty cart return', types: ['cart', 'tugger'], ratePerH: 12, slaS: 1200, priority: 3, stops: [[['LINE-1', 'LINE-2', 'LINE-3'], 'pick'], [['KIT-2'], 'drop']] }
 };
 
-export const nodeById: Record<string, SiteNode> = Object.fromEntries(SITE.nodes.map(n => [n.id, n]));
-export const stationById: Record<string, Station> = Object.fromEntries(SITE.stations.map(s => [s.id, s]));
+/* lookups by an id that may come from outside: no Object.prototype keys */
+const byId = <T extends { id: string }>(l: T[]): Record<string, T> => Object.assign(Object.create(null) as Record<string, T>, Object.fromEntries(l.map(x => [x.id, x])));
+export const nodeById: Record<string, SiteNode> = byId(SITE.nodes);
+export const stationById: Record<string, Station> = byId(SITE.stations);

@@ -24,17 +24,17 @@
  */
 import { EventEmitter } from 'node:events';
 import { Rng } from './rng.ts';
-import { coerce, jsonValue, defaultValue, isNumericType, DATA_TYPES } from './types.ts';
+import { coerce, jsonValue, defaultValue, isNumber, isNumericType, DATA_TYPES } from './types.ts';
 import type { Quality, Value } from './types.ts';
 import { makeGenerator } from './generators.ts';
 import type { Generator, GenContext } from './generators.ts';
 import { Faults, validateFault, TAG_FAULTS, DEVICE_FAULTS } from './faults.ts';
 import type { Fault, FaultSpec } from './faults.ts';
 import { Alarms } from './alarms.ts';
-import type { Alarm, CatalogAlarm } from './alarms.ts';
+import type { Alarm, AlarmChange, CatalogAlarm } from './alarms.ts';
 import { StateModel } from './model.ts';
 import type { DeviceModel, ModelConfig } from './model.ts';
-import { ScenarioRunner, validateSteps } from './scenarios.ts';
+import { ScenarioRunner, stepTag, validateSteps } from './scenarios.ts';
 import type { Scenario, ScenarioRun, ScenarioRunView, ScenarioStep } from './scenarios.ts';
 import { Clients, ProtocolLog } from './clients.ts';
 import type { ClientView } from './clients.ts';
@@ -129,6 +129,7 @@ export class Simulator extends EventEmitter {
   postings!: Postings;
   _running!: boolean;
   _link!: string;
+  _tickError: string | null = null;
 
   /*
    * opts: { app: { id, title, protocol, version }, validateAddress?, validateIdentity?,
@@ -172,6 +173,16 @@ export class Simulator extends EventEmitter {
     const cfg = normalizeConfig(config);
     const errs = this.validate(cfg);
     if (errs.length) { throw httpError(400, 'invalid config: ' + errs.slice(0, 5).map(e => e.path + ': ' + e.message).join('; '), errs); }
+    const before = { ...this };
+    try { this._build(cfg); } catch (e) { Object.assign(this, before); throw e; }   /* an app's model may still refuse the config: keep the running one */
+    if (first) { this._running = this.isRunning(); this._link = this._linkKey(); return; }
+    this.emit('structure', { op: 'reload' });
+    this.emit('device', { device: this.deviceView(), changed: ['*'] });
+    this._checkRunAndLink();   /* the faults are gone: a port closed by powerOff opens again */
+    this._changed();
+  }
+
+  _build(cfg: SimConfig): void {
     this.cfg = cfg;
     this.rng = new Rng(cfg.device.seed, 'device');
     this.simT = 0;
@@ -179,18 +190,20 @@ export class Simulator extends EventEmitter {
     this.values = Object.create(null) as Record<string, Value>;
     this.rts = new Map();
     for (const t of cfg.tags) { this._addRuntime(t); }
-    this.model = this.opts.modelFactory ? this.opts.modelFactory(cfg.model, this.rng.fork('model'), this) : new StateModel(cfg.model, this.rng.fork('model'));
+    this.model = this._makeModel(cfg.model);
     this.faults = new Faults(this.rng.fork('faults'));
     this.faults.setRandom(cfg.randomFaults, 0);
     this.alarms = new Alarms();
-    this.alarms.setCatalog(cfg.alarms);
+    this.alarms.setCatalog(cfg.alarms, this.clock());
     this.scenarios = new ScenarioRunner();
     this.postings = new Postings(this);
-    this._running = this.isRunning();
-    this._link = this._linkKey();
-    if (!first) { this.emit('structure', { op: 'reload' }); this.emit('device', { device: this.deviceView(), changed: ['*'] }); this._changed(); }
     const a = this.model.alarmFor?.(this.model.state);
     if (a) { this.alarms.raise(a, this.clock()); }
+  }
+
+  _makeModel(m: ModelConfig): DeviceModel {
+    const rng = this.rng.fork('model');
+    return this.opts.modelFactory ? this.opts.modelFactory(m, rng, this) : new StateModel(m, rng);
   }
 
   _addRuntime(t: Tag): TagRuntime {
@@ -214,8 +227,16 @@ export class Simulator extends EventEmitter {
   start(): this {
     if (this.timer) { return this; }
     this.lastReal = this.clock();
-    this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.log.add({ dir: 'error', summary: 'tick failed: ' + (e as Error).message }); } }, BASE_TICK_MS);
+    this.timer = setInterval(() => this._safeTick(), BASE_TICK_MS);
     return this;
+  }
+
+  /* a failing tick is logged once, not 20 times a second (that would push every other entry out of the trace) */
+  _safeTick(): void {
+    try { this.tick(); this._tickError = null; } catch (e) {
+      const m = (e as Error).message;
+      if (m !== this._tickError) { this._tickError = m; this.log.add({ dir: 'error', summary: 'tick failed: ' + m }); }
+    }
   }
 
   stop(): void { if (this.timer) { clearInterval(this.timer); this.timer = null; } this.clients.kickAll(); }
@@ -232,6 +253,7 @@ export class Simulator extends EventEmitter {
   tick(): void {
     const now = this.clock();
     const dtReal = Math.max(0, now - this.lastReal);
+    if (now < this.lastReal) { for (const rt of this.rts.values()) { rt.nextDue = 0; } }   /* the clock was set back */
     this.lastReal = now;
     const dtSim = (dtReal / 1000) * num(this.cfg.device.timeFactor, 1);
     this.simT += dtSim;
@@ -283,13 +305,10 @@ export class Simulator extends EventEmitter {
         : this._post(t, rt.gens[0]!.next(ctx), rt.rng, numeric);
       rt.trueValue = raw;
     }
-    /* faults apply even when frozen (stuck / quality / flatline are visible on a stopped PLC too) */
-    let quality: Quality = 'good';
-    let value: unknown;
-    const applyOne = (v: unknown, prev: unknown) => { const r = this.faults.apply(t.id, v, prev, dt, numeric); if (r.quality) { quality = r.quality; } return r.value; };
-    if (Array.isArray(raw)) { value = (raw as unknown[]).map((v, i) => applyOne(v, Array.isArray(rt.value) ? rt.value[i] : v)); } else { value = applyOne(raw, rt.value); }
-    if (numeric && t.decimals !== undefined && !Array.isArray(value) && Number.isFinite(value)) { const p = 10 ** (+t.decimals); value = Math.round((value as number) * p) / p; }
-    const v = coerce(t, value);
+    const p = numeric && t.decimals !== undefined ? 10 ** (+t.decimals) : 0;
+    const round = (x: unknown) => (p && Number.isFinite(x) ? Math.round((x as number) * p) / p : x);
+    const { value, quality } = this._faulted(rt, raw, dt);
+    const v = coerce(t, Array.isArray(value) ? value.map(round) : round(value));
     const changed = !sameValue(v, rt.value) || quality !== rt.quality;
     rt.value = v; rt.quality = quality;
     this.values[t.id] = v;
@@ -297,6 +316,20 @@ export class Simulator extends EventEmitter {
     if (!changed) { return null; }
     rt.ts = now;
     return { id: t.id, value: v, quality, ts: now };
+  }
+
+  /* The value to publish: the true one with the tag's faults on it. They apply even when frozen (stuck / quality /
+     flatline are visible on a stopped PLC too). dt: simulated seconds since the last update, 0 for a write. */
+  _faulted(rt: TagRuntime, raw: unknown, dt: number): { value: unknown; quality: Quality } {
+    const t = rt.tag, numeric = isNumericType(t.dataType);
+    let quality: Quality = 'good';
+    const one = (v: unknown, prev: unknown, i: number) => {
+      const r = this.faults.apply(t.id, v, prev, dt, numeric, i);
+      if (r.quality) { quality = r.quality; }
+      return r.value;
+    };
+    const value = Array.isArray(raw) ? (raw as unknown[]).map((v, i) => one(v, Array.isArray(rt.value) ? rt.value[i] : v, i)) : one(raw, rt.value, 0);
+    return { value, quality };
   }
 
   _post(t: Tag, v: unknown, rng: Rng, numeric: boolean): unknown {
@@ -361,13 +394,16 @@ export class Simulator extends EventEmitter {
     if (k !== this._link) { this._link = k; this.emit('link', this.link()); }
   }
 
-  _stateChanged(prev: string, ns: string): void {
+  /* pa: the alarm of the state it leaves */
+  _stateChanged(prev: string, ns: string, pa = this.model.alarmFor?.(prev)): void {
     const now = this.clock();
-    const pa = this.model.alarmFor?.(prev), na = this.model.alarmFor?.(ns);
-    if (pa && pa !== na) { for (const c of this.alarms.clear(pa, now)) { this.emit('alarm', c); } }
-    if (na) { for (const c of this.alarms.raise(na, now) || []) { this.emit('alarm', c); } }
-    this.emit('state', { state: ns, prev });
+    const na = this.model.alarmFor?.(ns);
+    if (pa && pa !== na) { this._emitAlarms(this.alarms.clear(pa, now)); }
+    if (na) { this._emitAlarms(this.alarms.raise(na, now) || []); }
+    if (ns !== prev) { this.emit('state', { state: ns, prev }); }
   }
+
+  _emitAlarms(changes: AlarmChange[]): void { for (const c of changes) { this.emit('alarm', c); } }
 
   /* ── views ───────────────────────────────────────────────────────────────────────────── */
 
@@ -449,8 +485,10 @@ export class Simulator extends EventEmitter {
     const m = model as ModelConfig;
     const errs = this.validate({ ...this.cfg, model: m });
     if (errs.length) { throw httpError(400, errs.map(e => e.path + ': ' + e.message).join('; '), errs); }
+    const prev = this.model.state, pa = this.model.alarmFor?.(prev) ?? null;
+    this.model = this._makeModel(m);
     this.cfg.model = m;
-    this.model = this.opts.modelFactory ? this.opts.modelFactory(m, this.rng.fork('model'), this) : new StateModel(m, this.rng.fork('model'));
+    this._stateChanged(prev, this.model.state, pa);
     this.emit('device', { device: this.deviceView(), changed: ['model'] });
     this._changed();
     return this.cfg.model;
@@ -474,8 +512,8 @@ export class Simulator extends EventEmitter {
     if (this.rts.has(tag.id)) { throw httpError(409, 'tag ' + tag.id + ' already exists'); }
     const errs = validateTag(tag, this._tagCtx([tag.id]));
     if (errs.length) { throw httpError(400, errs.join('; '), errs); }
-    this.cfg.tags.push(tag);
     this._addRuntime(tag);
+    this.cfg.tags.push(tag);
     this.emit('structure', { op: 'add', tag });
     this._changed();
     return this.tagView(tag.id);
@@ -494,13 +532,17 @@ export class Simulator extends EventEmitter {
     if (perr.length) { throw httpError(400, 'this change breaks a production posting: ' + perr.map(e => e.path + ': ' + e.message).join('; '), perr); }
     const aerr = validateAlarmAck(this.cfg.alarmAck, new Map([...this.rts].map(([k, r]) => [k, k === id ? tag : r.tag])));
     if (aerr.length) { throw httpError(400, 'this change breaks alarm acknowledgment: ' + aerr.join('; '), aerr); }
-    const i = this.cfg.tags.findIndex(x => x.id === id);
-    this.cfg.tags[i] = tag;
     const prev = rt.value;
     const fresh = this._addRuntime(tag);
+    this.cfg.tags[this.cfg.tags.findIndex(x => x.id === id)] = tag;
     /* keep the current value when the type still fits, so an edit does not reset a counter */
-    if (rt.tag.dataType === tag.dataType && !!rt.tag.arrayLength === !!tag.arrayLength) { fresh.value = fresh.trueValue = coerce(tag, prev); fresh.gens.forEach((g, i) => g.set(Array.isArray(fresh.value) ? fresh.value[i] : fresh.value)); this.values[id] = fresh.value; }
-    this.alarms.dropTag(id);
+    if (rt.tag.dataType === tag.dataType && !!rt.tag.arrayLength === !!tag.arrayLength) {
+      const tv = coerce(tag, rt.trueValue);   /* not the shown value: that may have a fault on it */
+      fresh.trueValue = tv; fresh.gens.forEach((g, i) => g.set(Array.isArray(tv) ? tv[i] : tv));
+      this.values[id] = fresh.value = coerce(tag, prev);
+    }
+    /* an edit elsewhere in the tag leaves its alarms (and their acknowledgment) as they are */
+    if (tag.arrayLength || JSON.stringify(tag.alarms) !== JSON.stringify(rt.tag.alarms)) { this._emitAlarms(this.alarms.dropTag(id, this.clock())); }
     this.emit('structure', { op: 'update', tag, prev: rt.tag });
     this._changed();
     return this.tagView(id);
@@ -513,12 +555,16 @@ export class Simulator extends EventEmitter {
     const posts = this.cfg.postings.filter(p => postingTags(p).includes(id)).map(p => p.id);
     if (posts.length) { throw httpError(409, 'tag ' + id + ' is used by production posting ' + posts.join(', ')); }
     if (alarmAckTags(this.cfg.alarmAck).includes(id)) { throw httpError(409, 'tag ' + id + ' is used for alarm acknowledgment (Alarms tab)'); }
+    const scns = this.cfg.scenarios.filter(s => s.steps.some(x => stepTag(x) === id)).map(s => s.id);
+    if (scns.length) { throw httpError(409, 'tag ' + id + ' is used by scenario ' + scns.join(', ')); }
+    const rnd = this.cfg.randomFaults.filter(f => f.target === id).map(f => f.type);
+    if (rnd.length) { throw httpError(409, 'tag ' + id + ' is the target of random fault ' + rnd.join(', ')); }
     const tag = this.rts.get(id)!.tag;
     this.rts.delete(id);
     delete this.values[id];
     this.cfg.tags = this.cfg.tags.filter(t => t.id !== id);
     for (const f of this.faults.forTarget(id)) { this.faults.clear(f.id); this.emit('fault', { op: 'cleared', fault: f }); }
-    this.alarms.dropTag(id);
+    this._emitAlarms(this.alarms.dropTag(id, this.clock()));
     this.emit('structure', { op: 'remove', tag });
     this._changed();
     return { removed: id };
@@ -532,7 +578,7 @@ export class Simulator extends EventEmitter {
     const incoming = (list || []).map(normalizeTag);
     const tags = mode === 'replace' ? incoming : [...this.cfg.tags.filter(t => !incoming.some(n => n.id === t.id)), ...incoming];
     const ids = new Set(tags.map(t => t.id));
-    const keepStep = (s: ScenarioStep) => !((s.action === 'fault' && s.fault?.target !== 'device' && !ids.has(s.fault?.target as string)) || (s.action === 'write' && !ids.has(s.tag as string)) || (s.action === 'clearFaults' && s.target && s.target !== 'device' && !ids.has(s.target)));
+    const keepStep = (s: ScenarioStep) => { const t = stepTag(s); return t === undefined || ids.has(t); };
     let dropped = 0;
     const scenarios = this.cfg.scenarios.map(s => { const steps = (s.steps || []).filter(keepStep); dropped += (s.steps || []).length - steps.length; return { ...s, steps }; });
     const randomFaults = this.cfg.randomFaults.filter(f => { const ok = f.target === 'device' || ids.has(f.target as string); if (!ok) { dropped++; } return ok; });
@@ -542,18 +588,25 @@ export class Simulator extends EventEmitter {
     return { tags: tags.length, droppedReferences: dropped };
   }
 
+  /* source: 'client' (a protocol client: writable tags only) and 'ui' (the API) are checked; anything else is the simulator itself */
   write(id: string, value: unknown, source = 'client'): { id: string; value: unknown } {
     const rt = this.rts.get(id);
     if (!rt) { throw httpError(404, 'no tag ' + id); }
     if (source === 'client' && !rt.tag.writable) { throw httpError(403, 'tag ' + id + ' is read-only'); }
     const v = coerce(rt.tag, value);
+    if ((source === 'client' || source === 'ui') && isNumericType(rt.tag.dataType)) {
+      const given = [value].flat();
+      /* v: a finite number can still be too large for a float32 */
+      if (!given.length || !given.every(isNumber) || ![v].flat().every(Number.isFinite)) { throw httpError(400, 'tag ' + id + ' takes ' + (rt.tag.arrayLength ? 'finite numbers' : 'a finite number')); }
+    }
     if (Array.isArray(v)) { rt.gens.forEach((g, i) => g.set(v[i])); } else { rt.gens[0]!.set(v); }
-    rt.value = rt.trueValue = v;
-    rt.quality = 'good';
+    rt.trueValue = v;
+    const f = this._faulted(rt, v, 0), shown = coerce(rt.tag, f.value);
+    rt.value = shown; rt.quality = f.quality;
     rt.ts = this.clock();
-    this.values[id] = v;
-    for (const c of this.alarms.evaluate(rt.tag, v, this.simT, rt.ts, this.values)) { this.emit('alarm', c); }
-    this.emit('values', [{ id, value: v, quality: 'good', ts: rt.ts, source }]);
+    this.values[id] = shown;
+    this._emitAlarms(this.alarms.evaluate(rt.tag, shown, this.simT, rt.ts, this.values));
+    this.emit('values', [{ id, value: shown, quality: f.quality, ts: rt.ts, source }]);
     if (source !== 'alarmAck') { this._alarmAckWrite(id, v); }
     return { id, value: jsonValue(rt.tag, v) };
   }
@@ -625,7 +678,7 @@ export class Simulator extends EventEmitter {
     const errs = this.validate({ ...this.cfg, alarms: defs });
     if (errs.length) { throw httpError(400, errs.map(e => e.path + ': ' + e.message).join('; '), errs); }
     this.cfg.alarms = defs;
-    this.alarms.setCatalog(defs);
+    this._emitAlarms(this.alarms.setCatalog(defs, this.clock()));
     this._changed();
     return defs;
   }
@@ -633,7 +686,7 @@ export class Simulator extends EventEmitter {
   /* scenarios */
   setScenarios(list: Scenario[] | null | undefined): Scenario[] {
     const ctx = { tagIds: new Set(this.rts.keys()), alarmIds: new Set<unknown>(this.cfg.alarms.map(a => a.id)), states: new Set(this.model.states()) };
-    const errs = (list || []).flatMap(s => (s.id ? validateSteps(s.steps, ctx) : ['id is required']).map(e => (s.id || '?') + ': ' + e));
+    const errs = (list || []).flatMap(s => (s?.id ? validateSteps(s.steps, ctx) : ['id is required']).map(e => (s?.id || '?') + ': ' + e));
     if (errs.length) { throw httpError(400, errs.join('; '), errs); }
     this.cfg.scenarios = list || [];
     this._changed();
@@ -643,19 +696,23 @@ export class Simulator extends EventEmitter {
   runScenario(id: string): ScenarioRunView[] {
     const s = this.cfg.scenarios.find(x => x.id === id);
     if (!s) { throw httpError(404, 'no scenario ' + id); }
-    if (this.scenarios.runs.has(id)) { this.stopScenario(id); }
+    if (this.scenarios.runs.has(id) || this._scenarioFaults(id).length) { this.stopScenario(id); }
     const run = this.scenarios.start(s, this.simT);
     this.emit('scenario', { op: 'started', run: { id, name: run.name } });
     for (const { run: r, step } of this.scenarios.due(this.simT)) { this._runStep(r, step); }
     return this.scenarios.list(this.simT);
   }
 
+  /* the active faults a scenario started: they outlive its last step unless they have a duration */
+  _scenarioFaults(id: string): Fault[] { return this.faults.list().filter(f => f.source === 'scenario:' + id); }
+
+  /* also for a finished scenario that left faults behind */
   stopScenario(id: string): ScenarioRunView[] {
-    const r = this.scenarios.stop(id);
-    if (!r) { throw httpError(404, 'scenario ' + id + ' is not running'); }
-    for (const fid of r.faults) { const f = this.faults.clear(fid); if (f) { this.emit('fault', { op: 'cleared', fault: f }); } }
+    const r = this.scenarios.stop(id), left = this._scenarioFaults(id);
+    if (!r && !left.length) { throw httpError(404, 'scenario ' + id + ' is not running'); }
+    for (const f of left) { this.faults.clear(f.id); this.emit('fault', { op: 'cleared', fault: f }); }
     this._checkRunAndLink();
-    this.emit('scenario', { op: 'stopped', run: { id, name: r.name } });
+    this.emit('scenario', { op: 'stopped', run: { id, name: r?.name ?? this.cfg.scenarios.find(s => s.id === id)?.name ?? id } });
     return this.scenarios.list(this.simT);
   }
 

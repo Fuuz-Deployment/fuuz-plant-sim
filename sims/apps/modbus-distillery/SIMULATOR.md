@@ -232,13 +232,17 @@ micro-stops (model, `bottlingMtbfMin`). A comm-loss fault is defined but disable
 ## Settings (Device → Protocol settings)
 
 `wordOrder` (lowFirst | highFirst), `unitIdPolicy` (any | strict), `unitId`, `unmapped`
-(range | zero | exception), `maxConnections` (8; when the limit is reached the oldest connection
-is closed), `idleTimeoutS`. Process settings: `angelsSharePctYr`, `bottlingMtbfMin`, `autoFaults`,
-`doublerChargeL`, `doublerWaterL`, `fermenterCapacityL`, `beerWellCapacityL`, `barrelGal`,
-`initialBarrels`, `utcOffsetH` (plant clock, −5).
+(range | zero | exception), `partialWrite` (merge | exception: a write of one word of a
+32-bit value), `maxConnections` (8; when the limit is reached the oldest connection is closed), `idleTimeoutS`. Process settings: `angelsSharePctYr`, `bottlingMtbfMin`, `autoFaults`,
+`doublerChargeL`, `doublerWaterL`, `beerWellCapacityL`, `barrelGal`, `initialBarrels`, `dumpBarrelsPerDay`,
+`utcOffsetH` (plant clock, −5).
 
 ## Known simplifications
 
+- Malt is what corn and rye leave of the mash bill (rye is limited to 100 − corn); `SP_MaltPct` is informational.
+- A low wine tank (20 000 L) or spirit receiver (30 000 L) that is full loses what overflows. Only spirit that
+  reaches the receiver counts as proof gallons.
+- Volumes, counters and totals start over when the simulator restarts; only the configuration is saved.
 - Bottling runs to a daily schedule: it dumps `dumpBarrelsPerDay` barrels (setting, default 60), bottles
   them out and stops for the day (state 0, not counted in OEE). That is below the fill rate (about 67/day),
   so barrels in bond hold steady to slightly growing, as in a maturing bourbon house.

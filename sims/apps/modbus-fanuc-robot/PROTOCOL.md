@@ -120,14 +120,14 @@ facility × 1000 + number.
 | write to a read-only tag or variable | accepted, no effect |
 | injected protocol error, internal error | exception 04 |
 | any exception | also raises and clears alarm PRIO-490 (WARN), at most once a second |
+| power off | port closed |
+| comm loss / flap | connections dropped; refuse: new connections closed at once |
+| latency | every reply delayed |
 
 Writes (FC 05, 06, 15, 16) are all or none: every register of the request is checked and every value
 decoded and checked before anything is written, so a request answered with an exception changes nothing.
 Rejected writes are logged rate-limited: the first per register and exception code at once (protocol log
 and console), the rest as one summary line every 10 s.
-| power off | port closed |
-| comm loss / flap | connections dropped; refuse: new connections closed at once |
-| latency | every reply delayed |
 
 ## 9. Not implemented
 

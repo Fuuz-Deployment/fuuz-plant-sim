@@ -48,7 +48,8 @@ test('the committed package is what the builder makes, lints clean, and carries 
   assert.deepEqual(have.manifest, p.manifest);
   assert.deepEqual(have.definition, p.definition);
   assert.equal(JSON.stringify(have.data), JSON.stringify(p.data), 'run node apps/weigh-scale/fuuz/package.mjs');
-  assert.equal(p.manifest.version, '1.0.0');
+  const install = JSON.parse(fs.readFileSync(new URL('../install/sim.json', import.meta.url), 'utf8'));
+  assert.equal(p.manifest.version, install.fuuz.packageVersion, 'install/sim.json names the package that ships');
   const src = fs.readdirSync(path.join(import.meta.dirname, '..', '..', SHARED_SOURCE)).find(f => f.endsWith('.fuuz'));
   const theirs = readFuuz(path.join(import.meta.dirname, '..', '..', SHARED_SOURCE, src)).data.dataFlows;
   for (const id of SHARED_FLOWS) { assert.deepEqual(p.data.dataFlows.find(f => f.header.id === id), theirs.find(f => f.header.id === id), id); }

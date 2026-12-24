@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHfModel, HF_ASSETS, HF_SIGNALS } from '../src/hf-model.ts';
-import { rawLine } from '../src/hf-feeder.ts';
+import { fillRaw, rawLine } from '../src/hf-feeder.ts';
 import { parseIlp } from './lp.mjs';
 
 const m = createHfModel({ seed: '20261203' });
@@ -70,6 +70,16 @@ test('quality: a few BAD dropouts and some UNCERTAIN stretches, mostly GOOD', ()
   assert.ok(share('BAD') > 0.0005 && share('BAD') < 0.01, `BAD ${share('BAD')}`);
   assert.ok(share('UNCERTAIN') > 0.002 && share('UNCERTAIN') < 0.03, `UNCERTAIN ${share('UNCERTAIN')}`);
   assert.ok(share('GOOD') > 0.97);
+});
+
+test('a long catch-up is split into requests InfluxDB accepts (10 MB), oldest first, nothing lost', async () => {
+  const big = createHfModel({ assets: 16 }), writes = [];
+  const n = await fillRaw({ write: async (_db, lines) => { writes.push(lines); } }, big, T0, T0 + 60000, { chunkMs: 60000 });
+  assert.equal(n, 192 * 600);
+  assert.ok(writes.every(w => w.join('\n').length < 5e6));
+  assert.deepEqual(writes.flat(), big.generate(T0, T0 + 60000).map(rawLine));
+  const ts = writes.flat().map(l => +l.slice(l.lastIndexOf(' ') + 1, -6));
+  assert.ok(ts.every((t, i) => i === 0 || t >= ts[i - 1]));
 });
 
 test('line protocol into tag_raw: site, asset and tag are the identity, value, unit and quality fields', () => {

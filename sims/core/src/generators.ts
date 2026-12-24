@@ -56,11 +56,14 @@ export const GENERATOR_TYPES: Record<string, GeneratorType> = {
   state:    { label: 'By device state', fields: ['values', 'default'] }
 };
 
+/* a value of a `state` generator is a literal, or an object with a type: a nested generator */
+const isSpec = (v: unknown): v is GeneratorSpec => !!v && typeof v === 'object' && !Array.isArray(v) && !!(v as GeneratorSpec).type;
+
 export function validateGenerator(spec: unknown, tagIds: Set<string> | null = null): string[] {
   const errs: string[] = [];
   if (!spec || typeof spec !== 'object') { return ['generator must be an object']; }
   const g = spec as GeneratorSpec;
-  if (!GENERATOR_TYPES[g.type as string]) { return ['unknown generator type ' + JSON.stringify(g.type)]; }
+  if (!Object.hasOwn(GENERATOR_TYPES, g.type as string)) { return ['unknown generator type ' + JSON.stringify(g.type)]; }
   const posNum = (k: string) => { if (g[k] !== undefined && !(num(g[k], NaN) > 0)) { errs.push(k + ' must be a positive number'); } };
   ['periodS', 'dwellS', 'tauS'].forEach(posNum);
   if (['sine', 'ramp', 'triangle', 'random', 'walk'].includes(g.type as string)) {
@@ -69,6 +72,11 @@ export function validateGenerator(spec: unknown, tagIds: Set<string> | null = nu
   }
   if (g.type === 'steps' && !(Array.isArray(g.values) && g.values.length)) { errs.push('steps needs a non-empty values array'); }
   if (g.type === 'state' && (!g.values || typeof g.values !== 'object')) { errs.push('state needs a values map { <state>: value }'); }
+  if (g.type === 'state') {
+    for (const [k, v] of [...Object.entries(g.values || {}).map(([s, x]) => ['values.' + s, x] as const), ['default', g.default] as const]) {
+      if (isSpec(v)) { errs.push(...validateGenerator(v, tagIds).map(e => k + ': ' + e)); }
+    }
+  }
   if (g.type === 'follow') {
     if (!g.tag) { errs.push('follow needs tag'); } else if (tagIds && !tagIds.has(g.tag)) { errs.push('follow: unknown tag ' + g.tag); }
   }
@@ -168,12 +176,12 @@ export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng):
     }
     case 'state': {
       /* each value may be a literal or a nested generator spec */
-      const subs: Record<string, Generator> = {};
+      const subs = Object.create(null) as Record<string, Generator>;
       let i = 0;
       for (const [k, sv] of Object.entries((g.values || {}) as Record<string, unknown>)) {
-        subs[k] = sv && typeof sv === 'object' && !Array.isArray(sv) && (sv as GeneratorSpec).type ? makeGenerator(sv as GeneratorSpec, rng.fork('state/' + (i++))) : { next: () => sv, set() {} };
+        subs[k] = isSpec(sv) ? makeGenerator(sv, rng.fork('state/' + (i++))) : { next: () => sv, set() {} };
       }
-      const dflt: Generator = g.default && typeof g.default === 'object' && (g.default as GeneratorSpec).type ? makeGenerator(g.default as GeneratorSpec, rng.fork('state/default')) : { next: () => g.default ?? 0, set() {} };
+      const dflt: Generator = isSpec(g.default) ? makeGenerator(g.default, rng.fork('state/default')) : { next: () => g.default ?? 0, set() {} };
       return { next: ctx => (subs[ctx.state] || dflt).next(ctx), set: x => { for (const s of Object.values(subs)) { s.set(x); } dflt.set(x); } };
     }
   }

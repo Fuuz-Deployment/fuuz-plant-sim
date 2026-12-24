@@ -171,8 +171,8 @@ bit('AHU1_Economizer', 'AHU-1/EconomizerActive', DI, 5);
 bit('AHU2_Economizer', 'AHU-2/EconomizerActive', DI, 6);
 bit('AHU1_FilterDirty', 'AHU-1/FilterDirty', DI, 7, { description: 'Filter dP at or above settings.filterAlarmInWC' });
 bit('AHU2_FilterDirty', 'AHU-2/FilterDirty', DI, 8);
-bit('AHU1_FreezeStat', 'AHU-1/FreezeStat', DI, 9, { description: 'Low-limit (freeze) thermostat tripped: unit shut down until reset' });
-bit('AHU2_FreezeStat', 'AHU-2/FreezeStat', DI, 10);
+bit('AHU1_FreezeStat', 'AHU-1/FreezeStat', DI, 9, { description: 'Low-limit (freeze) thermostat tripped: unit shut down until reset (AHU1_Enable off once the mixed air is above 40 °F)' });
+bit('AHU2_FreezeStat', 'AHU-2/FreezeStat', DI, 10, { description: 'As AHU1_FreezeStat, reset with AHU2_Enable' });
 bit('CH1_Running', 'CentralPlant/Chiller-1/Running', DI, 11);
 bit('CHWP1_Running', 'CentralPlant/Pumps/CHWP-1/Running', DI, 12);
 bit('CWP1_Running', 'CentralPlant/Pumps/CWP-1/Running', DI, 13);
@@ -210,7 +210,7 @@ spF('SP_MinOAPct', 'Building/Setpoints/MinimumOutsideAir', 30, '%', 20, 0, 100, 
 spF('SP_CHWS', 'CentralPlant/Chiller-1/ChilledWaterSupplySetpoint', 32, 'degF', 44, 38, 55);
 spF('SP_CWS', 'CentralPlant/CoolingTower-1/CondenserWaterSetpoint', 34, 'degF', 80, 65, 90);
 spF('SP_HWSMax', 'CentralPlant/Boiler-1/HotWaterResetMax', 36, 'degF', 180, 140, 200, 'Hot water supply at 0 °F outside');
-spU('SP_OccStartMin', 'Building/Schedule/OccupiedStart', 38, 'min', 420, 0, 1439, 'Minutes after local midnight (420 = 07:00)');
+spU('SP_OccStartMin', 'Building/Schedule/OccupiedStart', 38, 'min', 420, 0, 1439, 'Minutes after local midnight (420 = 07:00); later than the end = a night schedule');
 spU('SP_OccEndMin', 'Building/Schedule/OccupiedEnd', 39, 'min', 1080, 1, 1440, 'Minutes after local midnight (1080 = 18:00)');
 spU('SP_OccDays', 'Building/Schedule/OccupiedDays', 40, '', 62, 0, 127, 'Bit mask, bit 0 Sunday … bit 6 Saturday (62 = Monday-Friday)');
 
@@ -237,7 +237,7 @@ const scenarios = [
   { id: 'dirty-filter', name: 'AHU-2 dirty filter', description: 'The AHU-2 filter dP reading jumps 0.45 inWC for 4 hours (as after a dusty construction week): above 1.0 inWC the FilterDirty bit and alarm 132. For real filter loading (the fan speeds up, coil 6 AHU2_FilterReset cleans it) raise settings.filterLoadingPerDay.',
     steps: [{ atS: 0, action: 'fault', fault: { target: 'AHU2_FilterDP', type: 'offset', params: { value: 0.45 }, durationS: 14400 } }] },
   { id: 'heat-wave', name: 'Heat wave', description: 'Outside air 15 °F above normal for 8 simulated hours: the economizer closes, coil loads, chiller kW and the electric demand rise.',
-    steps: [{ atS: 0, action: 'fault', fault: { target: 'WX_OAT', type: 'offset', params: { value: 15 }, durationS: 28800 } }] },
+    steps: [{ atS: 0, action: 'settings', settings: { weatherOffsetF: 15 } }, { atS: 28800, action: 'settings', settings: { weatherOffsetF: 0 } }] },
   { id: 'supply-fan-failure', name: 'AHU-1 supply fan failure', description: 'AHU-1 loses its supply fan for 90 minutes: no airflow to the office zones, which drift with the weather and their internal loads.',
     steps: [{ atS: 0, action: 'alarm', id: 'AHU1_SF_FAIL' }, { atS: 5400, action: 'clearAlarm', id: 'AHU1_SF_FAIL' }] },
   { id: 'boiler-lockout', name: 'Boiler lockout on a cold morning', description: 'Boiler-1 locks out for 3 hours: hot water cools, reheat and the preheat coil lose capacity; in winter the zones fall below their heating setpoints and a freeze stat can trip if outside air stays open.',

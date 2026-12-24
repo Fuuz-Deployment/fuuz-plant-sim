@@ -74,6 +74,8 @@ Environment: `PROTOCOL_PORT` (4840), `OPCUA_PATH` (/UA/FoodPlant), `OPCUA_ALT_HO
 `PKI_DIR`, plus the core's `PRESET`, `STATE_FILE`, `UI_PORT`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR`. The fuuz-sim app
 starts it with the environment in [install/sim.json](install/sim.json): UI on 7011, OPC UA on 4841.
 
+Counters and totals are not saved: they start again when the simulator restarts. Only the configuration is kept.
+
 ## Scenarios in the preset
 Pasteurizer divert (CCP) · CIP conductivity low · Filler jam (Held, stop reason, unhold) ·
 Metal detector failed test (case packer held) · Network flap · Cooler door left open ·
