@@ -52,14 +52,15 @@ test('July weekday: cooldown before 07:00, occupied day with zones in band, chil
 });
 
 test('a setpoint written over Modbus moves the zone: down and back up', async () => {
-  const app = await startApp();
+  /* the setpoint's effect, not the weather's: with random fronts and clouds a hot, clear day keeps the zone at 69 */
+  const app = await startApp({ settings: { weatherVariability: 0 } });
   const c = await app.client();
   try {
     await runTo(app, 10 * 60);
     const cfm0 = await irF(c, Z102 + 6), t0 = await irF(c, Z102);
     await c.writeRegisters(2, toF32(67));                       /* Z102_SP */
-    /* the zone settles around 68 and drifts about 1 °F with people and weather, so one reading at the end can be
-       just over 69: look for the lowest on the way, and at the end only for a clear drop */
+    /* the zone settles around 68.5 and drifts with the people in it: look for the lowest on the way, and at the end
+       only for a clear drop */
     const temps = record(app, 'Z102_Temp');
     await runFor(app, 60);
     temps.stop();
