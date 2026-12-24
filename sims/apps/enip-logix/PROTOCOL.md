@@ -65,7 +65,7 @@ Unconnected replies are capped at 504 bytes; connected replies at the connection
 
 | Class | Services |
 |---|---|
-| `0x01` Identity, instance 1 | Get_Attributes_All `0x01`; Get_Attribute_Single `0x0E` for attributes 1-7 |
+| `0x01` Identity, instance 1 | Get_Attributes_All `0x01`; Get_Attribute_List `0x03` and Get_Attribute_Single `0x0E` for attributes 1-7 |
 | `0x02` Message Router | Multiple Service Packet `0x0A` (each embedded request runs on its own; 0x1E if any fails; 0x11 if the reply is too large) |
 | `0x64` controller name, instance 1 | Get_Attributes_All: length-prefixed device name (40 chars max) |
 | `0x6B` Symbol | Get_Instance_Attribute_List `0x55` (controller or `Program:<name>` scope) |
@@ -94,7 +94,11 @@ when a simulated download finishes, so browsing clients refresh their tag list.
 ## 5. Tag services
 
 On symbolic paths (`0x91` segments), symbol instance paths (class 0x6B + instance) and
-`Program:<name>` scopes, with array indexes and UDT member names:
+`Program:<name>` scopes, with array indexes and UDT member names. On a symbol instance path a member can
+also be a number (`0x28` / `0x29`): its position in the template, hidden BOOL hosts included. `Line.State` is
+then `20 6B 24 <instance> 28 00`, and `Motor[0].Run` is `20 6B 24 <instance> 28 00 28 01`, as Ignition's
+Logix driver sends them. A member number after a symbolic tag name answers 0x05.
+
 
 | Service | Behavior |
 |---|---|

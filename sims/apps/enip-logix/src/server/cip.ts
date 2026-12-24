@@ -126,6 +126,9 @@ export interface Target { base: Base; type: LogixType; offset: number; avail: nu
 /*
  * Resolve a tag path (symbolic, instance, program-scoped, with indexes and members) to
  *   { base, type, offset, avail, bit? }  or throws { cip, ext }.
+ * A number is an array index where the item is an array with no element selected yet. Otherwise, on a
+ * symbol-instance path, it is a structure member: its position in the template, hidden BOOL hosts
+ * included (Ignition's Logix driver reads members this way).
  */
 export function resolveTag(img: Image, segs: readonly Segment[]): Target {
   let i = 0, scope: string | null = null;
@@ -144,31 +147,29 @@ export function resolveTag(img: Image, segs: readonly Segment[]): Target {
   const base = found;
   let type: LogixType = base.type, off = 0, dims = base.dims, bit: number | undefined;
   let elemSelected = false;
-  const elems = (): void => {
-    const idx: number[] = [];
-    let s = segs[i];
-    while (s?.t === 'elem') { idx.push(s.v); i++; s = segs[i]; }
-    if (!idx.length) { return; }
-    if (!dims) { throw cipErr(S.PATH_UNKNOWN); }
-    if (idx.length > 1) { throw cipErr(S.PATH_UNKNOWN); }           /* one-dimensional arrays only */
-    const x = idx[0]!;
-    if (x >= dims) { throw cipErr(S.GENERAL, EXT.BEYOND_END); }
-    off += x * sizeOf(type);
-    dims = dims - x;
+  const index = (): void => {                                       /* one-dimensional arrays only */
+    const s = segs[i];
+    if (!dims || s?.t !== 'elem') { return; }
+    if (s.v >= dims) { throw cipErr(S.GENERAL, EXT.BEYOND_END); }
+    i++;
+    off += s.v * sizeOf(type);
+    dims -= s.v;
     elemSelected = true;
   };
-  elems();
+  index();
   while (i < segs.length) {
     const s = segs[i]!;
-    if (s.t !== 'sym') { throw cipErr(S.PATH_SYNTAX); }
+    if (s.t !== 'sym' && s.t !== 'elem') { throw cipErr(S.PATH_SYNTAX); }
+    if (s.t === 'elem' && head.t !== 'class') { throw cipErr(S.PATH_UNKNOWN); }
     if (type.kind !== 'struct' || (dims && !elemSelected)) { throw cipErr(S.PATH_UNKNOWN); }
-    const m = type.udt.members.find(x => x.name.toLowerCase() === s.v.toLowerCase());
+    const m = s.t === 'sym' ? type.udt.members.find(x => x.name.toLowerCase() === s.v.toLowerCase()) : type.udt.members[s.v];
     if (!m) { throw cipErr(S.PATH_UNKNOWN); }
     i++;
     off += m.offset;
+    elemSelected = false;
     if (m.bit !== undefined) { bit = m.bit; type = { kind: 'atomic', t: ATOMIC.BOOL }; dims = 0; if (i < segs.length) { throw cipErr(S.PATH_UNKNOWN); } break; }
-    type = m.type; dims = m.dims; elemSelected = false;
-    elems();
+    type = m.type; dims = m.dims;
+    index();
   }
   return { base, type, offset: off, avail: elemSelected ? dims : (dims || 1), bit, scope };
 }
@@ -201,7 +202,7 @@ export function handleMR(ctl: Controller, buf: Buffer, ctx: MrContext): Buffer {
     const inst = second?.t === 'inst' ? second.v : null;
     const attr = segs.find((s): s is LogicalSeg => s.t === 'attr')?.v;
     switch (head.v) {
-      case 0x01: return identity(ctl, service, inst, attr);
+      case 0x01: return identity(ctl, service, inst, attr, data);
       case 0x64: return controllerName(ctl, service, inst);
       case 0x6B: return service === 0x55 ? listSymbols(ctl, null, inst ?? 0, data, ctx) : reply(service, S.NOT_SUPPORTED);
       case 0x6C: return template(ctl, service, inst, data, ctx);
@@ -460,21 +461,27 @@ export function identityBody(id: Identity): Buffer {
   return b;
 }
 
-function identity(ctl: Controller, service: number, inst: number | null, attr: number | undefined): Buffer {
+function identityAttr(id: Identity, attr: number | undefined): Buffer | null {
+  switch (attr) {
+    case 1: return u16(id.vendorId);
+    case 2: return u16(id.deviceType);
+    case 3: return u16(id.productCode);
+    case 4: return Buffer.from([id.major ?? 0, id.minor ?? 0]);
+    case 5: return u16(id.status);
+    case 6: return u32(id.serial);
+    case 7: { const n = Buffer.from(id.productName, 'latin1'); return Buffer.concat([Buffer.from([n.length]), n]); }
+    default: return null;
+  }
+}
+
+function identity(ctl: Controller, service: number, inst: number | null, attr: number | undefined, data: Buffer): Buffer {
   if (inst !== 1) { return reply(service, S.PATH_UNKNOWN); }
   const id = ctl.identity();
   if (service === 0x01) { return reply(service, 0, [], identityBody(id)); }
+  if (service === 0x03) { return attrList(service, data, a => identityAttr(id, a)); }
   if (service === 0x0E) {
-    switch (attr) {
-      case 1: return reply(service, 0, [], u16(id.vendorId));
-      case 2: return reply(service, 0, [], u16(id.deviceType));
-      case 3: return reply(service, 0, [], u16(id.productCode));
-      case 4: return reply(service, 0, [], Buffer.from([id.major ?? 0, id.minor ?? 0]));
-      case 5: return reply(service, 0, [], u16(id.status));
-      case 6: return reply(service, 0, [], u32(id.serial));
-      case 7: { const n = Buffer.from(id.productName, 'latin1'); return reply(service, 0, [], Buffer.concat([Buffer.from([n.length]), n])); }
-      default: return reply(service, S.ATTR_NOT_SUPPORTED);
-    }
+    const v = identityAttr(id, attr);
+    return v ? reply(service, 0, [], v) : reply(service, S.ATTR_NOT_SUPPORTED);
   }
   return reply(service, S.NOT_SUPPORTED);
 }
