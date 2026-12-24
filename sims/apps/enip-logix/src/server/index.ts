@@ -358,21 +358,31 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
   }
 
   /* ── listeners, power and link ── */
+  const listenTcp = (): Promise<void> => new Promise<void>((res, rej) => {
+    const srv = net.createServer(onConnection);
+    tcp = srv;
+    srv.once('error', e => { tcp = null; rej(e); });
+    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
+  });
+  /* The error when the port is taken. Never with reuseAddr: Windows then gives a port that another program holds, and
+     that program gets the messages. */
+  const bindUdp = (): Promise<Error | null> => new Promise(res => {
+    const u = dgram.createSocket('udp4');
+    udpSock = u;
+    u.on('message', onUdp);
+    u.once('error', e => { try { u.close(); } catch { /* */ } udpSock = null; res(e); });
+    u.bind(port, host, () => { try { u.setBroadcast(true); } catch { /* */ } res(null); });
+  });
+  /* port 0 is any port that is free for both TCP and UDP */
   const listen = async (): Promise<void> => {
-    await new Promise<void>((res, rej) => {
-      const srv = net.createServer(onConnection);
-      tcp = srv;
-      srv.once('error', e => { tcp = null; rej(e); });
-      srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
-    });
-    if (udp) {
-      await new Promise<void>(res => {
-        const u = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-        udpSock = u;
-        u.on('message', onUdp);
-        u.once('error', e => { log('error', null, 'UDP 44818 unavailable: ' + e.message); try { u.close(); } catch { /* */ } udpSock = null; res(); });
-        u.bind(port, host, () => { try { u.setBroadcast(true); } catch { /* */ } res(); });
-      });
+    const any = port === 0;
+    for (let tries = 1; ; tries++) {
+      await listenTcp();
+      const e = udp ? await bindUdp() : null;
+      if (!e) { return; }
+      if (!any || tries === 20) { log('error', null, `UDP ${port} unavailable, so nothing finds this controller by ListIdentity: ${e.message}`); return; }
+      await close();
+      port = 0;
     }
   };
   const close = (): Promise<void> => new Promise<void>(res => {

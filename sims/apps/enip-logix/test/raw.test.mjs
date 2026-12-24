@@ -56,6 +56,29 @@ test('ListIdentity over UDP answers with the sender context', async () => {
   assert.equal(m.readUInt16LE(26), 0x0C);
 });
 
+test('a UDP port that another program holds is not shared, and any free port is free for UDP too', async t => {
+  const before = await start(), held = before.port;   /* free for both a moment ago */
+  await before.stop();
+  const other = dgram.createSocket('udp4');
+  let stolen = 0;
+  other.on('message', () => stolen++);
+  await new Promise(r => other.bind(held, '127.0.0.1', r));
+  const bind = dgram.Socket.prototype.bind;
+  const errors = x => x.sim.log.since().filter(e => /^UDP \d+ unavailable/.test(e.summary)).length;
+  const taken = await start({ port: held });
+  assert.equal(taken.port, held, 'TCP still answers there');
+  assert.equal(errors(taken), 1);
+  await taken.stop();
+  /* the first UDP port it tries is the one of the other program */
+  let tried = 0;
+  t.mock.method(dgram.Socket.prototype, 'bind', function (port, ...rest) { return bind.call(this, tried++ ? port : held, ...rest); });
+  const free = await start();
+  t.mock.restoreAll();
+  assert.deepEqual([tried, errors(free), stolen], [2, 0, 0]);
+  await free.stop();
+  other.close();
+});
+
 test('bare and wrapped requests both reach the controller; reply service at offset 40', async () => {
   const bare = await c.rr(identityGaa());
   assert.equal(bare.cip[0], 0x81);
