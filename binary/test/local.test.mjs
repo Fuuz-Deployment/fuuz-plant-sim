@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
-import { listenLocal } from '../src/local.mjs';
+import { listenLocal, tailscaleName } from '../src/local.mjs';
 
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
-const call = (port, { host = 'localhost:' + port, method = 'GET', path = '/x', origin, address = '127.0.0.1' } = {}) => new Promise((resolve, reject) => {
-  const q = http.request({ host: address, port, method, path, headers: { host, ...(origin ? { origin } : {}) }, timeout: 3000 }, r => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
+const call = (port, { host = 'localhost:' + port, method = 'GET', path = '/x', origin, headers = {}, address = '127.0.0.1' } = {}) => new Promise((resolve, reject) => {
+  const q = http.request({ host: address, port, method, path, headers: { host, ...(origin ? { origin } : {}), ...headers }, timeout: 3000 }, r => { r.resume(); r.on('end', () => resolve(r.statusCode)); });
   q.on('error', reject); q.on('timeout', () => q.destroy(new Error('no answer'))); q.end();
 });
 
@@ -42,4 +42,27 @@ test('listenLocal in the Kōjō container: every address, with the same Host and
   assert.equal(await call(port), 200);
   assert.equal(await call(port, { host: '192.168.1.5:' + port }), 403);
   assert.equal(await call(port, { method: 'POST', origin: 'https://evil.example' }), 403);
+});
+
+test('tailscaleName: the full Tailscale name, however it was pasted; nothing else', () => {
+  assert.equal(tailscaleName(' https://My-Mac.tail1234.ts.net/ '), 'my-mac.tail1234.ts.net');
+  assert.equal(tailscaleName('my-mac.tail1234.ts.net.'), 'my-mac.tail1234.ts.net');
+  assert.equal(tailscaleName(''), '');
+  for (const x of ['my-mac', 'ts.net', 'tail1234.ts.net', 'evil.example', 'a.b.ts.net.evil.example', 'a.b.ts.net/x', 'a.b.ts.net:80']) { assert.equal(tailscaleName(x), null, x); }
+});
+
+test('listenLocal with a Tailscale name: that name only, its own page only, nothing from the internet; off when it is empty', async t => {
+  const port = await freePort(), host = 'my-mac.tail1234.ts.net';
+  let name = null;
+  const front = await listenLocal(http.createServer((q, s) => s.end('ok')), port, { remote: () => name });
+  t.after(() => front.close());
+  assert.equal(await call(port, { host }), 403, 'off');
+  name = host;
+  assert.equal(await call(port, { host }), 200);
+  assert.equal(await call(port, { host, method: 'POST', origin: 'https://' + host }), 200);
+  for (const origin of ['https://evil.example', 'https://other.tail1234.ts.net', 'http://localhost:4880', 'null', 'https://' + host + ':7011']) { assert.equal(await call(port, { host, method: 'POST', origin }), 403, origin); }
+  assert.equal(await call(port, { host, headers: { 'tailscale-funnel-request': '?1' } }), 403, 'Tailscale Funnel');
+  assert.equal(await call(port, { host: 'other.tail1234.ts.net' }), 403);
+  assert.equal(await call(port), 200, 'this computer as before');
+  assert.equal(await call(port, { method: 'POST', origin: 'https://' + host }), 403, 'a Tailscale page does not reach the localhost name');
 });
