@@ -1,7 +1,7 @@
 /*
  * transactions.ts: how long Fuuz takes to answer each step of a requested mission.
  *
- * Every phase of a mission somebody requested (not the fleet's own demand) goes out once on <fleetTopic>/missions/steps.
+ * Every phase of a mission somebody requested (not the fleet's own demand) goes out once on <fleetTopic>-steps.
  * The Fuuz flow it starts posts its result to POST /api/v1/mission-acks. Both ends of a round trip are read on this
  * computer's monotonic clock, and the time inside Fuuz on Fuuz's own clock, so the two clocks need not agree.
  */

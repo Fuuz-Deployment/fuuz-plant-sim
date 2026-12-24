@@ -44,7 +44,7 @@ before(async () => {
   client = mqtt.connect(url, { clientId: 'master-control', reconnectPeriod: 0 });
   await new Promise(r => client.on('connect', r));
   client.on('message', (topic, payload, packet) => msgs.push({ topic, payload, retain: packet.retain, at: Date.now() }));
-  await client.subscribeAsync(['uagv/v2/#', FLEET + '/#'], { qos: 1 });
+  await client.subscribeAsync(['uagv/v2/#', FLEET + '/#', FLEET + '-steps'], { qos: 1 });
   const cfg = JSON.parse(fs.readFileSync(new URL('../presets/acme-columbus-dc.json', import.meta.url), 'utf8'));
   Object.assign(cfg.settings, { stateIntervalMs: 1500, visualizationIntervalMs: 400, fleetIntervalMs: 1000, reconnectDelayMs: 200 });
   cfg.settings.fleet = { startTime: '2026-11-30T14:00:00Z', estopMtbfS: 1e9, obstacleMtbfS: 1e9, locLossMtbfS: 1e9, driveFaultMtbfS: 1e9, aisleBlockMtbfS: 1e9, chargerFaultMtbfS: 1e9 };
@@ -263,7 +263,7 @@ test('mission steps: published once each, acknowledged by Fuuz over REST, timed 
   const id = req.body.missionId, seen = [];
   /* what the Fuuz flow does: a result for every step */
   for (;;) {
-    const { j } = await waitFor(on(FLEET + '/missions/steps', x => x.missionId === id && x.seq === seen.length + 1), 60000, from);
+    const { j } = await waitFor(on(FLEET + '-steps', x => x.missionId === id && x.seq === seen.length + 1), 60000, from);
     assert.equal(j.requestId, 'step-1');
     seen.push(j.phase);
     const t0 = Date.now(), a = await api(rest, 'POST', '/api/v1/mission-acks', { missionId: id, seq: j.seq, startedAt: new Date(t0 - 2).toISOString(), answeredAt: new Date(t0 - 1).toISOString(), ok: true });

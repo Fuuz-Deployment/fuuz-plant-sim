@@ -73,7 +73,9 @@ const node = (id, name, type, data, note) => ({ id, name, type, ...(note ? { not
    configuration field the package sets differs (a field Fuuz or the gateway added is left alone), so the flow is quiet on
    the gateway's status reports. Its version id is a hash of the flow, so a rebuild with
    the same content keeps the id (the installer refuses a known version id with other content). */
-export function subscriptionFlow({ flowId, moduleId, packageName, subscriptions, number = '1.1.0' }) {
+export function subscriptionFlow({ flowId, moduleId, packageName, subscriptions, after = '0' }) {
+  /* a package whose own subscriptions changed since is ahead of this flow's version */
+  const number = [after, '1.1.0'].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))[1];
   const rows = subscriptions.map(s => Object.fromEntries(SUB_FIELDS.filter(k => k in s).map(k => [k, s[k]])));
   const links = [...new Set(rows.map(r => r.deviceGatewayDeviceId))].sort();
   const nodes = [

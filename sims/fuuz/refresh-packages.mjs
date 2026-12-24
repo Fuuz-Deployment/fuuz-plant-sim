@@ -48,7 +48,7 @@ export function refresh(data, definition) {
   const i = out.dataFlows.findIndex(f => f.header.id === flowId);
   if (i >= 0) {
     const old = out.dataFlows[i];
-    out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions: subscriptionsOf(old) });
+    out.dataFlows[i] = subscriptionFlow({ flowId, moduleId: old.header.moduleId, packageName: definition.packageDefinition.name, subscriptions: subscriptionsOf(old), after: old.version.number });
   }
   for (const { header, version: v } of out.dataFlows.filter(f => WORK[f.header.id])) {
     const call = v.flow.nodes.find(n => n.id === 'call').data;

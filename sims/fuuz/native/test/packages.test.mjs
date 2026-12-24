@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { appPackages } from '../../../install/fuuz-packages.mjs';
 import { untar } from '../../subscriptions-via-flow.mjs';
-import { refresh, setVersion, configsOf, diff } from '../../refresh-packages.mjs';
+import { refresh, setVersion, configsOf, diff, subscriptionsOf } from '../../refresh-packages.mjs';
 import { records } from '../../dashboards/access.mjs';
 import * as historian from '../../historian/flows.mjs';
 import * as historianApp from '../../../apps/historian/fuuz/flows.mjs';
@@ -39,6 +39,21 @@ test('a package has one version: file name and sim.json, definition, manifest, p
 test('refresh-packages.mjs has nothing to do: shared access records, subscription flows and historian flows are current', () => {
   assert.deepEqual(Object.keys(historian.WORK).map(historian.transformOf), Object.keys(historianApp.WORK).map(historianApp.transformOf), 'the two copies of the historian flows');
   for (const p of PKGS) { assert.deepEqual(diff(p.data, refresh(p.data, p.definition)), [], `${p.id}: run node fuuz/refresh-packages.mjs ${p.id}`); }
+});
+
+/* The gateway's MQTT driver gives a message to the first subscription it matches, so an overlapping one gets nothing. */
+test('no two MQTT subscriptions of a device match the same topic', () => {
+  const overlap = ([a, ...x], [b, ...y]) => a === '#' || b === '#' || (a === undefined || b === undefined ? a === b : (a === b || a === '+' || b === '+') && overlap(x, y));
+  assert.ok(overlap(['a', '#'], ['a', 'b', 'c']) && !overlap(['a', '#'], ['a-b']) && !overlap(['a', '+'], ['a', 'b', 'c']));
+  for (const p of PKGS) {
+    const flow = p.data.dataFlows.find(f => f.header.id.endsWith('Subscriptions'));
+    const topics = (flow ? subscriptionsOf(flow) : []).flatMap(s => (s.configuration.topics || []).map(t => ({ s, t })));
+    for (const [i, a] of topics.entries()) {
+      for (const b of topics.slice(i + 1).filter(b => b.s.deviceGatewayDeviceId === a.s.deviceGatewayDeviceId)) {
+        assert.ok(!overlap(a.t.split('/'), b.t.split('/')), `${p.id}: ${a.t} and ${b.t}`);
+      }
+    }
+  }
 });
 
 test('the shared menu and policy cover exactly the dashboards and System flows the packages ship', () => {

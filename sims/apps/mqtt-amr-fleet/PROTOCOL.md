@@ -83,7 +83,7 @@ manufacturers (`ACME-Robotics`, `VectorMotion`) instead of `uagv/#`.
 | `connection` | `…/+/connection` | on connect / disconnect (retained) |
 | `factsheet` | `…/+/factsheet` | on connect (retained) |
 | `fleet` | `acme/columbus-dc/fleet/#` | KPIs and missions every 5 s (and on change), events as they happen |
-| `steps` | `acme/columbus-dc/fleet/missions/steps` | each step of a requested mission, once (QoS 1, not retained) |
+| `steps` | `acme/columbus-dc/fleet-steps` | each step of a requested mission, once (QoS 1, not retained); outside `fleet/#`, because the gateway gives a message only to the first subscription it matches |
 
 ### 2.1 Mission requests from Fuuz (dashboard → fleet manager)
 
@@ -117,7 +117,7 @@ Lifecycle (`phase`, with an ISO time per phase in `times`, in `fleet/missions` a
 park: `→ TO_PARKING → DONE`; or `FAILED`, `CANCELLED`; a mission whose robot faults before loading goes back to
 `QUEUED`). The requested `load` becomes the robot's VDA 5050 `loads[].loadId`.
 
-Fuuz acknowledges each of these phases: `<fleetTopic>/missions/steps` starts the flow `simsAmrMissionAck`, which posts
+Fuuz acknowledges each of these phases: `<fleetTopic>-steps` starts the flow `simsAmrMissionAck`, which posts
 `{missionId, seq, startedAt, answeredAt, ok}` to `POST /api/v1/mission-acks`. MQTT has no reply, and this one needs no
 Fuuz address or key in the simulator. The two times come from Fuuz's clock and only their difference is used; the round
 trip is measured on the simulator's clock.

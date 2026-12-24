@@ -16,7 +16,7 @@
  * gateway's mqttClient publish has no reply, so it could not show the accepted id or the rejection reason.
  *
  * simsAmrMissionAck, an Integration flow the device subscription sims.simsAmrFleetMqtt.steps starts:
- *   <fleetTopic>/missions/steps { missionId, seq, phase, ... } --> flow --> POST /api/v1/mission-acks { missionId, seq, startedAt, answeredAt, ok }
+ *   <fleetTopic>-steps { missionId, seq, phase, ... } --> flow --> POST /api/v1/mission-acks { missionId, seq, startedAt, answeredAt, ok }
  * MQTT carries no reply, so the flow posts its result back; the simulator times the round trip (its page, "Fuuz response time").
  */
 export const REQUEST_FLOW = 'simsAmrMissionRequest';
@@ -66,9 +66,10 @@ export function requestFlow() {
   ] };
 }
 
-/* The step from the subscription's message, with the time the flow started. A message that is no step ends here. */
+/* The step from the subscription's message { topic, value: { topic, message (base64), parsedValue } }, with the time the
+   flow started. A message that is no step ends at the next node. */
 const STEP = `(
-  $m := $exists(parsedValue) and $type(parsedValue) = "object" ? parsedValue : ($type(message) = "string" ? $eval(message) : message);
+  $m := value.parsedValue;
   { "startedAt": $now(), "missionId": $m.missionId, "seq": $m.seq, "phase": $m.phase }
 )`;
 /* answeredAt is read in this node, after the others ran: the difference is the time in the flow */
@@ -96,5 +97,5 @@ export const AMR_FLOWS = [{ id: REQUEST_FLOW, moduleId: 'simsAmr', typeId: 'Syst
   description: 'AMR fleet dashboard: mission request pick lists and submission. Request {action: options|request, type, from, to, robot, priority, load, requestId}; calls the fleet manager REST API through the HTTP Client device ' + REST_DEVICE + ' and returns its answer.',
   flow: requestFlow },
 { id: ACK_FLOW, moduleId: 'simsAmr', typeId: 'Integration',
-  description: 'AMR fleet: acknowledges every step of a requested mission. Started by the fleet manager\'s missions/steps topic; posts its result to the fleet manager REST API through the HTTP Client device ' + REST_DEVICE + ', which times the round trip.',
+  description: 'AMR fleet: acknowledges every step of a requested mission. Started by the fleet manager\'s fleet-steps topic; posts its result to the fleet manager REST API through the HTTP Client device ' + REST_DEVICE + ', which times the round trip.',
   flow: ackFlow }];

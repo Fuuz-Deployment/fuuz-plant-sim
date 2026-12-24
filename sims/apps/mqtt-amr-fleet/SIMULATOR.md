@@ -56,7 +56,7 @@ run in Docker side by side), anonymous. Six `mqttTopics` subscriptions, all `pay
 | `connection` | `…/+/connection` | `connectionState` ONLINE / OFFLINE / CONNECTIONBROKEN (Will), retained | on change |
 | `factsheet` | `…/+/factsheet` | type, physical parameters, protocol features, geometry, load specification; retained | on connect |
 | `fleet` | `acme/columbus-dc/fleet/#` | `kpi` (retained), `missions` (retained), `events`, `status` (retained, Will offline) | 5 s and on change |
-| `steps` | `acme/columbus-dc/fleet/missions/steps` | each step of a requested mission, once: `missionId`, `requestId`, `seq`, `phase`, `robot`, `sentAt`; starts the flow `simsAmrMissionAck` | per step |
+| `steps` | `acme/columbus-dc/fleet-steps` | each step of a requested mission, once: `missionId`, `requestId`, `seq`, `phase`, `robot`, `sentAt`; starts the flow `simsAmrMissionAck` | per step |
 
 The other simulator on this broker (mqtt-factory) also uses `uagv/v2/…` (manufacturer `ACME-AGV`), so subscribe by
 manufacturer, not `uagv/#`.
@@ -118,7 +118,7 @@ time of each step). Until the mission finishes, its robot and path are highlight
 
 ## Response time, step by step
 
-Each time a requested mission enters a phase, the simulator publishes the step on `…/missions/steps`. That starts the
+Each time a requested mission enters a phase, the simulator publishes the step on `…/fleet-steps`. That starts the
 Integration flow `simsAmrMissionAck`, which posts its result to `POST /api/v1/mission-acks` through the same HTTP Client
 device, so the simulator needs no Fuuz address or key. The simulator's **Live View** shows it under **Fuuz response time**:
 

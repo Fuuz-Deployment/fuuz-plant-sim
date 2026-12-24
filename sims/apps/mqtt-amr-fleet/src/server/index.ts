@@ -12,8 +12,9 @@
  *     <fleetTopic>/status     retained   {"value":"online"|"offline", …}
  *     <fleetTopic>/kpi        retained   fleet KPIs, robots summary, chargers, closed aisles   every fleetIntervalMs
  *     <fleetTopic>/missions   retained   queue, active and recent missions                    every fleetIntervalMs and on change
- *     <fleetTopic>/missions/steps   QoS 1, not retained: each phase of a requested mission, for Fuuz to acknowledge (transactions.ts)
  *     <fleetTopic>/events     not retained, one message per fleet event (mission done, fault, aisle closed …)
+ *     <fleetTopic>-steps      QoS 1, not retained: each phase of a requested mission, for Fuuz to acknowledge (transactions.ts).
+ *                             Outside <fleetTopic>/#: the Fuuz gateway gives a message only to the first subscription it matches
  *
  * Device faults (sim.link()) act on every session through Conn (@fuuz-sims/mqtt-factory, src/server/conn.ts):
  * comm loss / power off drop the sockets without DISCONNECT, so the broker publishes each Will. Conn also bounds every
@@ -210,7 +211,7 @@ export class FleetPublisher {
     this.off = fleet.on((kind, p) => {
       if (kind === 'robot') { const a = this.agvs.get(p.serial); if (a) { a.dirty = true; } this.missionsDirty = true; }
       else if (kind === 'mission') { this.missionsDirty = true; if ('pinned' in p) { this.publishStep(p); } }
-      else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('events', p, false)); }
+      else if (kind === 'event') { this.missionsDirty = true; this.serial(() => this.fleetPub('/events', p, false)); }
     });
   }
   settings(): FleetSettings { return { ...DEFAULT_SETTINGS, ...(this.sim.cfg.settings || {}) } as FleetSettings; }
@@ -255,7 +256,7 @@ export class FleetPublisher {
   /* the clock of a step starts when it is due: a publisher that is behind counts */
   publishStep(m: Mission): void {
     const s = this.transactions.step(m);
-    this.serial(async () => { if (await this.fleetPub('missions/steps', { missionId: s.missionId, requestId: s.requestId, seq: s.seq, phase: s.phase, robot: s.robot, sentAt: s.sentAt }, false, 1)) { this.transactions.delivered(s.missionId, s.seq); } });
+    this.serial(async () => { if (await this.fleetPub('-steps', { missionId: s.missionId, requestId: s.requestId, seq: s.seq, phase: s.phase, robot: s.robot, sentAt: s.sentAt }, false, 1)) { this.transactions.delivered(s.missionId, s.seq); } });
   }
 
   /* <fleetTopic>/missions/request {type, from, to, robot, priority, load, requestId} → <fleetTopic>/missions/reply */
@@ -267,19 +268,19 @@ export class FleetPublisher {
     if (res.accepted) { this.transactions.answered(res.missionId, since); }
     this.fleetConn?.log('in', `mission request over MQTT: ${res.accepted ? 'accepted ' + res.missionId : 'rejected: ' + res.reason}`);
     this.missionsDirty = true;
-    this.serial(() => this.fleetPub('missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
+    this.serial(() => this.fleetPub('/missions/reply', { timestamp: new Date().toISOString(), ...res }, false));
   }
 
-  async fleetPub(sub: string, body: unknown, retain: boolean, qos: 0 | 1 = 0): Promise<boolean> {
+  async fleetPub(suffix: string, body: unknown, retain: boolean, qos: 0 | 1 = 0): Promise<boolean> {
     const c = this.fleetConn;
     if (!c?.connected) { return false; }
     const l = this.sim.link();
     if (l.latencyMs) { await sleep(l.latencyMs); }
-    return c.publish(`${this.fleetTopic()}/${sub}`, JSON.stringify(body), { qos, retain });
+    return c.publish(this.fleetTopic() + suffix, JSON.stringify(body), { qos, retain });
   }
   async publishFleet(): Promise<void> {
     const k = { ...this.fleet.kpi(), robotsOnline: [...this.agvs.values()].filter(a => a.conn.connected).length };
-    await this.fleetPub('kpi', k, true);
+    await this.fleetPub('/kpi', k, true);
     await this.publishMissions(true);
     this.lastFleet = Date.now();
   }
@@ -288,7 +289,7 @@ export class FleetPublisher {
     const sig = JSON.stringify([m.queued.map(x => x.id + x.phase), m.active.map(x => x.id + x.phase + x.robot), m.recent.map(x => x.id)]);
     if (!force && sig === this.lastMissions) { this.missionsDirty = false; return; }
     this.lastMissions = sig; this.missionsDirty = false;
-    await this.fleetPub('missions', m, true);
+    await this.fleetPub('/missions', m, true);
   }
 
   /* the publish loop: 100 ms, everything by its own interval; robot events publish state at once (250 ms apart) */
