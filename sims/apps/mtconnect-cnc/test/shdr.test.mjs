@@ -9,6 +9,7 @@ import { ShdrAdapter, shdrLine, shdrValue } from '../src/mtc/shdr.ts';
 import { Machine } from '../src/machine.ts';
 import { validateAddress } from '../src/mtc/devices.ts';
 import { validateSettings } from '../src/main.ts';
+import { bothEnds, keepAliveMs } from '../../../core/test/sockets.mjs';
 
 const preset = JSON.parse(fs.readFileSync(new URL('../presets/fanuc-0i-tf-lathe.json', import.meta.url), 'utf8'));
 let sim, feed, machine, shdr;
@@ -109,4 +110,16 @@ test('adapter link down: the agent socket is closed and reconnects are refused u
   assert.equal(c.closed, false);
   assert.ok(c.lines.length > 20, 'snapshot after reconnect');
   c.s.destroy();
+});
+
+test('accepted sockets have keep-alive; an agent that does not read is dropped, not written into memory', async () => {
+  assert.equal(await keepAliveMs(shdr.port), 30000);
+  const { client, sock } = await bothEnds(shdr.port);
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(shdr.sockets.has(sock), true);
+  Object.defineProperty(sock, 'writableLength', { get: () => 8e6 });
+  shdr.resend();
+  await new Promise(r => setTimeout(r, 100));
+  assert.equal(shdr.sockets.has(sock), false);
+  client.destroy();
 });

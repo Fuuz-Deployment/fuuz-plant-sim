@@ -7,6 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const LAUNCHER = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'launcher.cjs');
@@ -89,4 +90,15 @@ test('versions started at the same moment all come up whole', async t => {
   for (const id of [A, B, C]) { assert.ok(whole(h, id), id); }
   assert.deepEqual(folders(h), [A, B, C]);
   await Promise.all(all.map(r => r.stop()));
+});
+
+test('a new folder that Windows holds for a moment (antivirus) is tried again; an error that stays is reported', t => {
+  const h = home(t), { runtimeDir } = createRequire(import.meta.url)(LAUNCHER), rename = fs.renameSync;
+  const fail = (code, times) => { fs.renameSync = (a, b) => { if (times-- > 0) { throw Object.assign(new Error(code), { code }); } return rename(a, b); }; };
+  t.after(() => { fs.renameSync = rename; });
+  fail('EPERM', 3);
+  runtimeDir(h, A, () => Buffer.from(pack(A), 'base64'));
+  assert.ok(whole(h, A));
+  fail('ENOSPC', 1);
+  assert.throws(() => runtimeDir(h, B, () => Buffer.from(pack(B), 'base64')), /ENOSPC/);
 });

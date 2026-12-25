@@ -29,6 +29,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
+import { followLink, keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Simulator } from '@fuuz-sims/sdk';
 import { CjMemory, ModbusError } from '../omron/memory.ts';
 import type { MemorySettings, WriteResult } from '../omron/memory.ts';
@@ -60,7 +61,7 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
   const conns = new Map<Socket, ClientHandle>();
 
   const onStructure = () => mem.rebuild();
-  const onSettings = () => { mem.rebuild(); reconcile(); };
+  const onSettings = () => { mem.rebuild(); link.run(); };
   sim.on('structure', onStructure);
   sim.on('settings', onSettings);
 
@@ -180,9 +181,10 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
     }
     const client = sim.clients.add({ protocol: 'Modbus TCP', remote: `${sock.remoteAddress}:${sock.remotePort}`, info: {}, kick: () => sock.destroy() });
     conns.set(sock, client);
+    keepAlive(sock);
     sock.setNoDelay(true);
     let buf = Buffer.alloc(0);
-    let chain: Promise<void> = Promise.resolve();
+    const push = requestQueue(sock, e => sim.log.add({ dir: 'error', client: client.id, summary: e.message }));
     sock.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 7) {
@@ -192,7 +194,7 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
         const unit = buf.readUInt8(6);
         const pdu = Buffer.from(buf.subarray(7, 6 + len));
         buf = buf.subarray(6 + len);
-        chain = chain.then(async () => {
+        push(async () => {
           client.request();
           client.update({ info: { unit } });
           const summary = describe(pdu[0], pdu);
@@ -206,7 +208,7 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
             const isExc = (out[0] ?? 0) & 0x80;
             sim.log.add({ dir: isExc ? 'error' : 'out', client: client.id, summary: isExc ? `exception ${String(out[1]).padStart(2, '0')} (${out.why || ''}) for ${summary}` : `OK ${summary}`, detail: out.subarray(0, 64).toString('hex') });
           }
-        }).catch((e: Error) => sim.log.add({ dir: 'error', client: client.id, summary: e.message }));
+        });
       }
     });
     const done = () => { if (conns.delete(sock)) { client.close(); } };
@@ -226,16 +228,12 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
     s.close(() => res());
   });
 
-  let queue: Promise<unknown> = Promise.resolve();
-  const serial = (fn: () => unknown): Promise<unknown> => { queue = queue.then(fn).catch((e: Error) => sim.log.add({ dir: 'error', summary: 'Modbus server: ' + e.message })); return queue; };
   const wanted = () => sim.link().powered && modbusEnabled(settings());
-  const reconcile = () => serial(async () => {
+  const link = followLink(sim, 'Modbus TCP', async () => {
     if (!wanted()) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'Modbus TCP port closed' }); } return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'Modbus TCP listening on ' + port }); }
     if (!sim.link().up) { for (const s of conns.keys()) { s.destroy(); } }
   });
-  const onLink = () => reconcile();
-  sim.on('link', onLink);
 
   if (wanted()) { await listen(); console.log(`[${sim.app.id}] Modbus TCP on ${host}:${port}`); }
   return {
@@ -243,8 +241,8 @@ export async function startModbus(sim: Simulator, settings: () => ModbusSettings
     get running() { return !!server; },
     get memory() { return mem; },
     close: async () => {
-      sim.off('link', onLink); sim.off('structure', onStructure); sim.off('settings', onSettings);
-      await serial(close);
+      sim.off('structure', onStructure); sim.off('settings', onSettings);
+      await link.stop(); await close();
     }
   };
 }

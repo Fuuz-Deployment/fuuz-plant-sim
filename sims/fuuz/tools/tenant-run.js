@@ -86,15 +86,15 @@ window.runPlan = async function runPlan(url, { gq }) {
     log.push(`screen ${s.id} ${number}`);
   }
 
-  /* access: routes (only the missing ones), role menu, policy */
+  /* access: routes (only the missing ones), roles, policies */
   if (plan.access) {
     const routeIds = [...plan.access.matchAll(/id:"([^"]+)",title:/g)].map(m => m[1]);
     const have = await exists('route', routeIds);
     let doc = plan.access;
-    if (routeIds.length && routeIds.every(id => have.has(id))) { doc = doc.replace(/routes:createRoute\(payload:\[.*?\]\)\{id\}/s, ''); }
+    if (routeIds.length && routeIds.every(id => have.has(id))) { doc = doc.replace(/Route:createRoute\(payload:\[.*?\]\)\{id\}/s, ''); }
     else if (routeIds.some(id => have.has(id))) { throw new Error('some routes exist, some do not: ' + routeIds.join(',')); }
     await gq(doc);
-    log.push('access: routes ' + routeIds.filter(id => !have.has(id)).join(',') + ', role menu, policy');
+    log.push('access: routes ' + routeIds.filter(id => !have.has(id)).join(',') + ', roles, policies');
   }
   return log;
 };

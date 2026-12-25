@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/weigh-scale",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Industrial weigh scale simulator (MT-SICS compatible): a 60 kg platform scale with MT-SICS, continuous weight output and shared data on TCP, target / tolerance checking with a produce latch, fill sequences and a REST API.",

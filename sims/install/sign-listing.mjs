@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /*
  * sign-listing.mjs: signs the release's list of simulators, which the fuuz-sim app checks before it installs anything
- * from Fuuz's release (binary/src/release.mjs). The release workflow runs it. While keys change there are two,
- * SIMS_SIGNING_KEY and SIMS_SIGNING_KEY_2: it signs with both, one line each, so apps that know either accept the list.
+ * from Fuuz's release (binary/src/release.mjs), and SHA256SUMS, which covers every other file (the release's README has the
+ * commands that check it). The release workflow runs it. While keys change there are two, SIMS_SIGNING_KEY and
+ * SIMS_SIGNING_KEY_2: it signs with both, one line each, so apps that know either accept the list. The README's key is that
+ * of the first line.
  *
- *   SIMS_SIGNING_KEY=<PEM> node install/sign-listing.mjs <sims.json>    writes <sims.json>.sig (base64)
+ *   SIMS_SIGNING_KEY=<PEM> node install/sign-listing.mjs <file>         writes <file>.sig (base64)
  *   SIMS_SIGNING_KEY=<PEM> node install/sign-listing.mjs --check        the key is there and is one the app trusts
  */
 import crypto from 'node:crypto';
@@ -31,7 +33,7 @@ function signOne(bytes, pem, keys) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const arg = process.argv[2], pems = [process.env.SIMS_SIGNING_KEY, process.env.SIMS_SIGNING_KEY_2];
   try {
-    if (!arg) { throw new Error('usage: sign-listing.mjs <sims.json> | --check'); }
+    if (!arg) { throw new Error('usage: sign-listing.mjs <file> | --check'); }
     if (arg === '--check') { sign(Buffer.from('check'), pems); console.log('the signing key is one the app trusts'); }
     else { fs.writeFileSync(arg + '.sig', sign(fs.readFileSync(arg), pems) + '\n'); console.log('signed ' + arg); }
   } catch (e) { console.error((process.env.GITHUB_ACTIONS ? '::error::' : '') + e.message); process.exit(1); }

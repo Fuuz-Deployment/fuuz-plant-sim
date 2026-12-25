@@ -25,14 +25,14 @@ backfill the history on first start and append one value per tag every minute (a
 ## Install and run
 
 **Install:** the fuuz-sim installer (Factory Simulation Suite) for Windows, macOS and Linux runs this simulator; pick
-it in the setup wizard and turn it on in the dashboard. The installer is not released yet.
+it in the setup wizard and turn it on in the dashboard.
 
 **Run from source** (developers; Node 22.18 or later, which runs the TypeScript in `src/` directly; `npm run typecheck` in `sims/` type-checks it; one runtime npm dependency, `effect`, for its Schema):
 
 ```
 npm ci
 UI_PORT=7124 STATE_FILE=.data/config.json npm start        # node src/main.ts
-# then http://localhost:7124/ ; /api/health answers 200 once the history is filled (a few seconds)
+# then http://localhost:7124/ ; /api/health answers 200 once the history is filled (a few seconds), 503 while a feeder cannot write
 ```
 
 The first start downloads InfluxDB 3 Core for this computer (about 100 MB) into the data folder (the folder of

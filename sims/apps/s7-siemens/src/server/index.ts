@@ -25,6 +25,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { keepAlive } from '@fuuz-sims/sdk';
 import type { ClientHandle, RunEvent, Simulator, ValueChange } from '@fuuz-sims/sdk';
 import { Memory } from '../s7/memory.ts';
 import type { Resolved, S7Settings } from '../s7/memory.ts';
@@ -420,6 +421,7 @@ export async function startServer(sim: Simulator, { port = Number(process.env['P
     const l = sim.link();
     if (!l.accept) { sock.destroy(); return; }
     sock.setNoDelay(true);
+    keepAlive(sock);
     const c: Conn = {
       n: ++nconn, buf: Buffer.alloc(0), seg: [], frags: new Map(), pdu: 240, amq: [1, 1], cotp: false, queue: [], busy: false, held: false, admit: null,
       client: sim.clients.add({ protocol: 'S7comm', remote: `${sock.remoteAddress}:${sock.remotePort}`, kick: () => sock.destroy() }),

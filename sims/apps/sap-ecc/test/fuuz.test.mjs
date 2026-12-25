@@ -10,13 +10,13 @@ import jsonata from 'jsonata';
 import { start, CONN } from './lib.mjs';
 import { XMLParser } from 'fast-xml-parser';
 import { build, transformOf, DEVICE, CALL_FN } from '../fuuz/build.mjs';
-import { soapCallTransform, soapParseTransform, soapDevice, SOAP_DEVICE } from '../fuuz/soap.mjs';
+import { soapCallTransform, soapParseTransform, soapFailTransform, soapDevice, SOAP_DEVICE } from '../fuuz/soap.mjs';
 
 let t;
 before(async () => { t = await start(); });
 after(async () => { await t.stop(); });
 
-async function run(flowId, input, mode = 'kept') {
+async function run(flowId, input, mode = 'kept', reply = () => {}) {
   const sys = t.sys;
   let conn = mode === 'kept' ? sys.open(CONN) : null;
   const calls = [];
@@ -27,7 +27,7 @@ async function run(flowId, input, mode = 'kept') {
     assert.equal(request.functionName, request.remoteFunctionModuleName);
     calls.push(request.functionName);
     const c = conn || sys.open(CONN);
-    try { return { response: sys.call(c, request.functionName, request.parameters, request.options) }; } catch (e) { return { error: e.rfc }; } finally { if (!conn) { sys.close(c); } }
+    try { const response = sys.call(c, request.functionName, request.parameters, request.options); return reply(request.functionName, response) || { response }; } catch (e) { return { error: e.rfc }; } finally { if (!conn) { sys.close(c); } }
   });
   try { return { out: await expr.evaluate(input), calls }; } catch (e) { return { thrown: e.message, calls }; } finally { if (conn) { sys.close(conn); } }
 }
@@ -54,7 +54,8 @@ test('the package: an HTTP Client (SOAP) device, six work flows, 14 samples and 
  * reply parsed the way Fuuz's xmlToJson node (xml2js, explicitArray false) shapes it.
  */
 const xml2js = new XMLParser({ ignoreAttributes: true, parseTagValue: false, trimValues: false });
-async function runSoap(flowId, input, { cookies = true } = {}) {
+/* reply(fn, answer): what the device answers instead of SAP's own reply, after SAP has handled the call */
+async function runSoap(flowId, input, { cookies = true, reply = () => {} } = {}) {
   const dev = soapDevice('Fuuz-Sim-1');
   const calls = [];
   const call = jsonata(soapCallTransform(flowId));
@@ -66,11 +67,15 @@ async function runSoap(flowId, input, { cookies = true } = {}) {
     calls.push(request.data.match(/<urn:([A-Z_0-9]+)/)[1]);
     const sc = r.headers.get('set-cookie');
     const res = { statusCode: r.status, headers: sc ? { 'set-cookie': [sc] } : {}, body: await r.text() };
+    const other = reply(calls.at(-1), res);
+    if (other) { return other; }
     /* as the HTTP Client driver does: a non-2xx status (a SOAP fault is HTTP 500) comes back as an HttpError */
     return r.ok ? { response: res } : { error: { name: 'HttpError', message: `HTTP ${r.status}`, jse_info: { response: res } } };
   });
   let doc;
-  try { doc = await call.evaluate(input); } catch (e) { return { thrown: e.message, calls }; }
+  try { doc = await call.evaluate(input); } catch (e) {
+    return { out: await jsonata(soapFailTransform(flowId)).evaluate(input, { state: { lastError: { message: e.message } } }), thrown: e.message, calls };
+  }
   const out = await jsonata(soapParseTransform(flowId)).evaluate(xml2js.parse(doc));
   return { out, calls };
 }
@@ -172,4 +177,61 @@ test('generic call flow and RFC errors', async () => {
   assert.equal(r.result.MATERIAL_GENERAL_DATA.MATL_TYPE, 'FERT');
   const e = await run('simsSapEccCall', { functionName: 'Z_NOPE' });
   assert.match(e.thrown, /Z_NOPE: ID:FL Type:E Number:046/);
+});
+
+const TIMEOUT = { error: { message: 'timeout of 30000ms exceeded' } };
+const lose = name => fn => (fn === name ? TIMEOUT : undefined);
+
+test('a lost answer to the commit has an unknown outcome; before the commit nothing was posted', async () => {
+  const yieldOf = async () => (await runSoap('simsSapEccSoapOrderDetail', { order: '1000003' })).out.operations[1].yield;
+  const before = await yieldOf();
+  const c = (await runSoap('simsSapEccSoapConfirm', { order: '1000003', operation: '20', yield: 1 }, { reply: lose('BAPI_TRANSACTION_COMMIT') })).out;
+  assert.deepEqual([c.ok, c.committed, c.outcome], [false, false, 'unknown']);
+  assert.match(c.error, /check SAP before you send it again/);
+  assert.equal(await yieldOf(), before + 1, 'SAP did save it');
+  const g = (await runSoap('simsSapEccSoapGoodsReceipt', { order: '1000001', quantity: 1 }, { reply: lose('BAPI_TRANSACTION_COMMIT') })).out;
+  assert.deepEqual([g.ok, g.outcome], [false, 'unknown']);
+  const gw = fn => (fn === 'BAPI_TRANSACTION_COMMIT' ? { error: { message: 'HTTP 504', jse_info: { response: { statusCode: 504, headers: {}, body: '' } } } } : undefined);
+  assert.equal((await runSoap('simsSapEccSoapConfirm', { order: '1000003', operation: '20', yield: 1 }, { reply: gw })).out.outcome, 'unknown');
+  const call = { functionName: 'BAPI_MATERIAL_GET_DETAIL', parameters: { MATERIAL: '100001' } };
+  assert.equal((await runSoap('simsSapEccSoapCall', call, { reply: lose('BAPI_MATERIAL_GET_DETAIL') })).out.outcome, 'unknown', 'any function: it may have run');
+  assert.equal((await runSoap('simsSapEccSoapConfirm', { order: '1000003', operation: '20', yield: 1 }, { reply: fn => { if (fn === 'BAPI_TRANSACTION_COMMIT') { throw new Error('function timed out'); } } })).out.outcome, 'unknown');
+  /* known: the BAPI itself did not answer, so no commit was sent; and a refusal whose rollback was lost */
+  const early = await runSoap('simsSapEccSoapConfirm', { order: '1000003', operation: '20', yield: 1 }, { reply: lose('BAPI_PRODORDCONF_CREATE_TT') });
+  assert.deepEqual([early.out.ok, 'outcome' in early.out, early.calls.length], [false, false, 1]);
+  for (const [id, s] of t.server.sessions) { if (s.soap) { t.sys.close(s.conn); t.server.sessions.delete(id); } }
+  const refused = (await runSoap('simsSapEccSoapConfirm', { order: '1000004', operation: '10', yield: 5 }, { reply: lose('BAPI_TRANSACTION_ROLLBACK') })).out;
+  assert.deepEqual([refused.ok, refused.outcome], [false, undefined]);
+  assert.match(refused.messages.map(m => m.message).join(' '), /System status CRTD is active/);
+  const r = (await run('simsSapEccConfirm', { order: '1000003', operation: '10', yield: 1 }, 'kept', lose('BAPI_TRANSACTION_COMMIT'))).out;
+  assert.deepEqual([r.ok, r.committed, r.outcome], [false, false, 'unknown']);
+  assert.equal((await run('simsSapEccGoodsReceipt', { order: '1000001', quantity: 1 }, 'kept', lose('BAPI_TRANSACTION_COMMIT'))).out.outcome, 'unknown');
+});
+
+test('the generic call rolls back, and is not ok, when the function reports an error', async () => {
+  const tt = order => ({ functionName: 'BAPI_PRODORDCONF_CREATE_TT', commit: true, parameters: { TIMETICKETS: [{ ORDERID: `00000${order}`, OPERATION: '0010', YIELD: '1', FIN_CONF: '' }], DETAIL_RETURN: [] } });
+  const bad = await runSoap('simsSapEccSoapCall', tt('1000004'));
+  assert.deepEqual(bad.calls, ['BAPI_PRODORDCONF_CREATE_TT', 'BAPI_TRANSACTION_ROLLBACK']);
+  assert.deepEqual([bad.out.ok, bad.out.committed], [false, false]);
+  assert.match(bad.out.messages.map(m => m.message).join(' '), /System status CRTD is active/);
+  const good = await runSoap('simsSapEccSoapCall', tt('1000003'));
+  assert.deepEqual(good.calls, ['BAPI_PRODORDCONF_CREATE_TT', 'BAPI_TRANSACTION_COMMIT']);
+  assert.deepEqual([good.out.ok, good.out.committed], [true, true], JSON.stringify(good.out));
+  /* RETURN as one structure, as many BAPIs have it */
+  const one = await runSoap('simsSapEccSoapCall', { functionName: 'BAPI_PRODORD_GET_DETAIL', commit: true, parameters: { NUMBER: '000000999999' } });
+  assert.deepEqual([one.calls.at(-1), one.out.ok], ['BAPI_TRANSACTION_ROLLBACK', false]);
+  /* a TYPE column of the function's own data is not a message */
+  const own = await runSoap('simsSapEccSoapCall', { functionName: 'BAPI_MATERIAL_GET_DETAIL', commit: true, parameters: { MATERIAL: '100001' } },
+    { reply: (fn, res) => (fn === 'BAPI_MATERIAL_GET_DETAIL' ? { response: { ...res, body: res.body.replace('<MATERIAL_GENERAL_DATA>', '<MATERIAL_GENERAL_DATA><TYPE>A</TYPE>') } } : undefined) });
+  assert.deepEqual([own.calls.at(-1), own.out.ok], ['BAPI_TRANSACTION_COMMIT', true]);
+  const rfc = await run('simsSapEccCall', tt('1000004'));
+  assert.deepEqual([rfc.calls.at(-1), rfc.out.ok], ['BAPI_TRANSACTION_ROLLBACK', false]);
+});
+
+test('a quote in a stock value stays inside the value', async () => {
+  for (const stock of [i => runSoap('simsSapEccSoapStock', i), i => run('simsSapEccStock', i)]) {
+    assert.ok((await stock({ material: '300007' })).out.count > 0);
+    const r = (await stock({ material: '300007', storageLocation: "x' OR LGORT <> 'x" })).out;
+    assert.deepEqual([r.ok, r.count], [true, 0]);
+  }
 });

@@ -21,6 +21,7 @@ import type { AddressInfo } from 'node:net';
 import dgram from 'node:dgram';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, DeviceEvent, Simulator } from '@fuuz-sims/sdk';
 import { Controller } from '../controller.ts';
 import { decodeEnv } from '../schemas.ts';
@@ -68,7 +69,7 @@ function firstIPv4(): string {
 }
 
 /* one TCP connection */
-interface Session { client: ClientHandle; session: number; conns: Set<number>; buf: Buffer; chain: Promise<void> }
+interface Session { client: ClientHandle; session: number; conns: Set<number>; buf: Buffer }
 /* one CIP connection (Forward Open) */
 export interface Connection {
   otId: number; toId: number; serial: number; vendor: number; orig: number; size: number; large: boolean; st: Session;
@@ -258,7 +259,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     if (!l.up) { sock.destroy(); return; }
     if (l.latencyMs) { await sleep(l.latencyMs); if (sock.destroyed || !sim.link().up) { return; } }
     st.client.request();
-    const send = (buf: Buffer): void => { if (!sock.destroyed && !sock.write(buf)) { sock.pause(); } };   /* a client that does not read is not read either */
+    const send = (buf: Buffer): void => { if (!sock.destroyed) { sock.write(buf); } };
     switch (cmd) {
       case CMD.NOP: return;
       case CMD.LIST_IDENTITY: log('in', st.client.id, 'ListIdentity'); return send(encap(cmd, 0, 0, ctx, listIdentity(sock.localAddress)));
@@ -317,10 +318,11 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
     const l = sim.link();
     if (!l.accept || socks.size >= Number(settings().maxSessions)) { sock.destroy(); return; }
     sock.setNoDelay(true);
+    keepAlive(sock);
     const client = sim.clients.add({ protocol: 'EtherNet/IP', remote: `${(sock.remoteAddress || '').replace(/^::ffff:/, '')}:${sock.remotePort}`, kick: () => sock.destroy() });
-    const st: Session = { client, session: 0, conns: new Set(), buf: Buffer.alloc(0), chain: Promise.resolve() };
+    const st: Session = { client, session: 0, conns: new Set(), buf: Buffer.alloc(0) };
     socks.set(sock, st);
-    sock.on('drain', () => sock.resume());
+    const push = requestQueue(sock, e => log('error', client.id, 'internal error: ' + e.message));
     sock.on('data', (d: Buffer) => {
       st.buf = st.buf.length ? Buffer.concat([st.buf, d]) : d;
       while (st.buf.length >= 24) {
@@ -328,7 +330,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
         if (st.buf.length < 24 + len) { break; }
         const f = Buffer.from(st.buf.subarray(0, 24 + len));
         st.buf = st.buf.subarray(24 + len);
-        st.chain = st.chain.then(() => frame(sock, st, f)).catch((e: unknown) => { log('error', st.client.id, 'internal error: ' + (e as Error).message); });
+        push(() => frame(sock, st, f));
       }
     });
     const done = (): void => {

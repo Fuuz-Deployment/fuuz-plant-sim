@@ -12,6 +12,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { keepAlive } from '@fuuz-sims/sdk';
 import type { DataItem } from './devices.ts';
 import type { Feed } from './feed.ts';
 import type { Obs } from './xml.ts';
@@ -27,6 +28,8 @@ export const shdrValue = (v: unknown): string => {
   const s = String(v ?? '').replace(/[\r\n]+/g, ' ');
   return s.includes('|') || s.trimStart().startsWith('"') ? '"' + s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\|/g, '\\|') + '"' : s;
 };
+/* bytes that may wait for an agent that does not read, before it is dropped (it reconnects and gets a new snapshot) */
+const MAX_BEHIND = 4e6;
 const clean = (s: unknown) => String(s ?? '').replace(/[|\r\n]/g, ' ');
 
 /*
@@ -65,7 +68,7 @@ export class ShdrAdapter {
     this.log = opts.log || (() => {});
     this.sockets = new Set();
     this.server = null;
-    this.onObs = o => { if (!this.feed.linkUp) { return; } const l = this.line(o) + '\n'; for (const s of this.sockets) { s.write(l); } };
+    this.onObs = o => { if (!this.feed.linkUp) { return; } const l = this.line(o) + '\n'; for (const s of this.sockets) { this._write(s, l); } };
     this.onLink = up => { if (!up) { this.dropAll('adapter link down'); } };
     feed.on('obs', this.onObs);
     feed.on('link', this.onLink);
@@ -87,6 +90,7 @@ export class ShdrAdapter {
     if (!this.feed.linkUp) { sock.destroy(); return; }
     this.sockets.add(sock);
     sock.setNoDelay(true);
+    keepAlive(sock);
     sock.setEncoding('utf8');
     this.log('info', `agent connected to SHDR adapter from ${sock.remoteAddress}:${sock.remotePort}`);
     let buf = '';
@@ -105,6 +109,11 @@ export class ShdrAdapter {
     for (const o of this.feed.snapshot()) { sock.write(this.line(o) + '\n'); }
   }
 
+  _write(sock: net.Socket, text: string): void {
+    if (sock.writableLength > MAX_BEHIND) { this.log('error', 'agent does not read: dropped'); sock.destroy(); return; }
+    if (!sock.destroyed) { sock.write(text); }
+  }
+
   dropAll(why: string): void {
     if (this.sockets.size) { this.log('info', `SHDR adapter dropped ${this.sockets.size} agent connection(s): ${why}`); }
     for (const s of this.sockets) { s.destroy(); }
@@ -112,7 +121,7 @@ export class ShdrAdapter {
   }
 
   /* Re-send the snapshot to every connected agent (after a model change the agent was restarted anyway). */
-  resend(): void { for (const s of this.sockets) { for (const o of this.feed.snapshot()) { s.write(this.line(o) + '\n'); } } }
+  resend(): void { for (const s of this.sockets) { for (const o of this.feed.snapshot()) { this._write(s, this.line(o) + '\n'); } } }
 
   close(): Promise<void> {
     this.feed.off('obs', this.onObs);

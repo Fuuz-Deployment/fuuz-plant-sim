@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/i3x-packaging",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "CESMII i3X 1.0 server simulator: a packaging line (ISA-95 hierarchy, equipment compositions, live values, history, subscriptions) over the shared core.",

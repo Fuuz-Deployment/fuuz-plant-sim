@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/mqtt-auto-plant",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "MQTT automotive assembly plant simulator (ACME Motors Spartanburg): press, body-in-white, paint, GA with andon, EOL test and OEE, publishing UNS JSON and Sparkplug B 3.0 to an MQTT broker.",

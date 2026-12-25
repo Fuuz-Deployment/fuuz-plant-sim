@@ -30,7 +30,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Historian",
-    "packageVersion": "0.2.2",
+    "packageVersion": "0.2.3",
     "devices": [
       "simsHistorian"
     ]

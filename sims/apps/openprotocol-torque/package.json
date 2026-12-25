@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/openprotocol-torque",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Open Protocol torque controller simulator: a fastening station that pushes tightening results (MID 0061) to subscribed clients.",

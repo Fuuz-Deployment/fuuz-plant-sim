@@ -43,6 +43,17 @@ export function realExec(bin, args) {
   });
 }
 
+/*
+ * who may use the console. token (CONSOLE_TOKEN): writes then need it in x-console-token. hosts (CONSOLE_ALLOWED_HOSTS):
+ * extra names it answers to, comma separated, besides localhost, IP addresses and private names. open: compose publishes it
+ * beyond this computer (CONSOLE_BIND); writes are then refused without a token. Through a published port the caller's
+ * address can be Docker's own and the Host header is the caller's to choose, so the console cannot tell who is near.
+ */
+export function consoleAccess(env = process.env) {
+  return { token: env.CONSOLE_TOKEN || null, hosts: String(env.CONSOLE_ALLOWED_HOSTS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
+    open: !/^(|localhost|127(\.\d+){3}|\[?::1\]?)$/i.test(String(env.CONSOLE_BIND || '').trim()) };
+}
+
 export function createNetctl({
   exec = realExec,
   bins = { 4: process.env.IPTABLES || 'iptables', 6: process.env.IP6TABLES || 'ip6tables' },
@@ -50,9 +61,7 @@ export function createNetctl({
   cloudHosts = process.env.CLOUD_HOSTS || '', resolve = undefined,
   buffer = createBufferMonitor(),
   proxy = null,
-  /* who may use the console: CONSOLE_TOKEN (optional; writes then need it in x-console-token) and CONSOLE_ALLOWED_HOSTS
-     (extra names the console answers to, comma separated, besides localhost, IP addresses and private names) */
-  access = { token: process.env.CONSOLE_TOKEN || null, hosts: String(process.env.CONSOLE_ALLOWED_HOSTS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean) },
+  access = consoleAccess(),
   /* where a pending auto-restore is kept, so a console restart during a drill does not leave the WAN cut for good */
   restoreFile = process.env.PROXY_CONFIG_DIR ? path.join(process.env.PROXY_CONFIG_DIR, 'wan-restore.json') : null,
   fsx = fs
@@ -195,6 +204,7 @@ export function createNetctl({
        names that cannot be a public site */
     if (!health && !hostAllowed(req.headers?.host, access?.hosts)) { return send(403, { error: 'open the console by this computer\'s own name or address (CONSOLE_ALLOWED_HOSTS adds names)' }); }
     if (req.method === 'OPTIONS') { return send(204); }
+    if (req.method !== 'GET' && access?.open && !access.token) { return send(403, { error: 'this console is open to the network (GATEWAY_BIND), so changes need a token: set CONSOLE_TOKEN and start it again' }); }
     if (req.method !== 'GET' && access?.token && !sameSecret(req.headers?.['x-console-token'], access.token)) { return send(401, { error: 'this console needs its token for changes (CONSOLE_TOKEN)', code: 'token' }); }
     /* a write from another site's page (a form or a text/plain fetch needs no preflight) carries its Origin: refuse it */
     if (req.method !== 'GET' && !sameOrigin(req)) { return send(403, { error: 'cross-site request refused: use the console page, or a client that sends no Origin' }); }
@@ -206,7 +216,7 @@ export function createNetctl({
           return send(200, { ok: true, service: 'plant-sim-netctl', state: st.state, mode: st.mode });
         }
         if (req.method === 'GET' && url.pathname === '/ui') {
-          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" });
           return res.end(UI_HTML);
         }
         if (req.method === 'GET' && url.pathname === '/buffer') {
@@ -252,12 +262,6 @@ export async function main() {
   watchNamespace();
 }
 
-/* The console lives in the gateway's network namespace (network_mode service:gateway). A plain `docker restart` of the
-   gateway gives the gateway a new namespace and leaves this process in the old one, with only loopback: port 4860 is
-   gone and the WAN cut acts on nothing. Compose restarts the console itself (depends_on restart: true), Docker does not.
-   So: when every interface but loopback has gone for two checks in a row, exit, and the restart policy starts the
-   console again inside the gateway's current namespace. Off when the console started without a network (tests, a
-   laptop) or with NETNS_WATCH=0. */
 /* localhost, an IP address, a single-label name or a private suffix: a name no public site can have */
 export const privateHost = h => h === 'localhost' || /^[\d.]+$/.test(h) || h.includes(':') || !h.includes('.') || /\.(local|lan|internal|home\.arpa|ts\.net|localhost)$/.test(h);
 export const hostAllowed = (host, extra = []) => {
@@ -274,12 +278,23 @@ export const sameOrigin = req => {
   try { return new URL(o).host === req.headers?.host; } catch { return false; }
 };
 export const hasNetwork = ifaces => Object.entries(ifaces || {}).some(([, addrs]) => (addrs || []).some(a => !a.internal));
-export function watchNamespace({ ifaces = () => os.networkInterfaces(), everyMs = 10000, exit = () => process.exit(1), log = console.error } = {}) {
+/* The console lives in the gateway's network namespace (network_mode service:gateway). A plain `docker restart` of the
+   gateway gives the gateway a new namespace and leaves this process in the old one, with only loopback: port 4860 is
+   gone and the WAN cut acts on nothing. Compose restarts the console itself (depends_on restart: true), Docker does not.
+   So: when every interface but loopback has gone for two checks in a row, exit, and the restart policy starts the
+   console again inside the gateway's current namespace. Not while the gateway is stopped: Docker cannot start the console
+   then and does not try again, so wait for a beat of the running gateway (watchdog.sh leaves one at every check, 30 s; a
+   gateway without it: exit at once). Off when the console started without a network (tests, a laptop) or with
+   NETNS_WATCH=0. */
+const gatewayBeat = () => { try { return fs.statSync(path.join(process.env.GATEWAY_DATA_DIR || '', '.sims-gateway-beat')).mtimeMs; } catch { return null; } };
+export function watchNamespace({ ifaces = () => os.networkInterfaces(), everyMs = 10000, exit = () => process.exit(1), log = console.error, beat = gatewayBeat } = {}) {
   if (process.env.NETNS_WATCH === '0' || !hasNetwork(ifaces())) { return null; }
-  let misses = 0;
+  let misses = 0, lostAt = 0;
   const t = setInterval(() => {
     misses = hasNetwork(ifaces()) ? 0 : misses + 1;
-    if (misses >= 2) { clearInterval(t); log('[netctl] lost the gateway\'s network (the gateway restarted?): exiting so Docker starts the console again in its namespace'); exit(); }
+    if (misses === 1) { lostAt = Date.now(); }
+    if (misses === 2) { log('[netctl] lost the gateway\'s network (the gateway stopped or restarted?): once it runs, exiting so Docker starts the console again in its namespace'); }
+    if (misses >= 2 && (beat() ?? Infinity) >= lostAt) { clearInterval(t); exit(); }
   }, everyMs);
   t.unref();
   return t;

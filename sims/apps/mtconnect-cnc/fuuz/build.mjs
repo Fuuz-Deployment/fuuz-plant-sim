@@ -18,13 +18,14 @@
  *   executeFlow needs orchestration:executeFlow, and topic publish/subscribe is refused with "User is
  *   not authorized". A device function call needs neither, so the POST lives in the edge flow.)
  *                  simsMtconnectListener (Integration, backend): one subscription to all four (the ingest server's #) and
- *                  logs each machine's state — the "another flow" that consumes the data
+ *                  logs each machine's state — the "another flow" that consumes the data. Installed inactive: it
+ *                  writes a log line per machine on every poll
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
-import { reason } from '../../../tools/fuuz-reason.mjs';
+import { reason, postTry } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8'));
@@ -80,11 +81,12 @@ export function build() {
         advancedConfigurationTransform: "{ \"emptyTag\": '', \"explicitCharkey\": false, \"trim\": false, \"normalizeTags\": false, \"normalize\": false, \"explicitRoot\": true, \"explicitArray\": false, \"ignoreAttrs\": false, \"mergeAttrs\": false, \"xmlns\": false, \"explicitChildren\": false, \"strict\": true }",
         nextNodes: ['shape'] } },
       /* an agent that does not answer is reported the way MTConnect reports a machine that is off */
-      { id: `down${i}`, name: `${m.key} unreachable`, type: 'transform', logging: LOG, data: { transform: `{ "machine": ${q(m.key)}, "availability": "UNAVAILABLE", "polledAt": $now(), "error": ${reason('the MTConnect agent did not answer')} }`, nextNodes: ['post'] } }
+      { id: `down${i}`, name: `${m.key} unreachable`, type: 'transform', logging: LOG, data: { transform: `{ "machine": ${q(m.key)}, "availability": "UNAVAILABLE", "polledAt": $now(), "error": ${reason('the MTConnect agent did not answer')} }`, nextNodes: ['tryPost'] } }
     );
   });
   poll.push(
-    { id: 'shape', name: 'Shape snapshot', type: 'transform', logging: LOG, data: { transform: SHAPE, nextNodes: ['post'] } },
+    { id: 'shape', name: 'Shape snapshot', type: 'transform', logging: LOG, data: { transform: SHAPE, nextNodes: ['tryPost'] } },
+    ...postTry(LOG),
     /* one shared POST: the path is that machine's subscription endpoint on the gateway's HTTP Server */
     { id: 'post', name: 'POST to its subscription', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(INGEST_CLIENT), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '5',
@@ -108,11 +110,11 @@ export function build() {
     nextNodes: ['log'] } }];
   listen.push({ id: 'log', name: 'Log machine state', type: 'log', logging: LOG, data: {
     messageTransform: "( $v := $type(value) = 'string' ? $eval(value) : value; $v := $exists($v.body) ? $v.body : $v; $v.machine & ': ' & $string($v.execution) & ' / ' & $string($v.controllerMode) & ' / program ' & $string($v.program) & ' / parts ' & $string($v.partCount) & ' / alarms ' & $string($count($v.conditions)) )",
-    level: 'Info', includeContext: false, includePayload: true, nextNodes: [] } });
+    level: 'Info', includeContext: false, includePayload: false, nextNodes: [] } });
 
   const flows = [
     { id: FLOW_POLL, header: { name: FLOW_POLL, dataFlowTypeId: 'Edge', moduleId: cfg.module, active: true, logLevelId: 'Info', description: 'Polls each MTConnect CNC agent (HTTP Client, GET /current) on a schedule, parses the XML and posts each snapshot into its device subscription (HTTP Server httpEndpoint) so any flow can listen to it.' }, nodes: poll, bindToGateway: true },
-    { id: FLOW_LISTEN, header: { name: FLOW_LISTEN, dataFlowTypeId: 'Integration', moduleId: cfg.module, active: true, logLevelId: 'Info', description: 'Example consumer: listens to the CNC device subscriptions and logs each machine state.' }, nodes: listen }
+    { id: FLOW_LISTEN, header: { name: FLOW_LISTEN, dataFlowTypeId: 'Integration', moduleId: cfg.module, active: false, logLevelId: 'Info', description: 'Example consumer, installed inactive: listens to the CNC device subscriptions and logs one line per machine on every poll. Make it active to try it.' }, nodes: listen }
   ];
   /* the flows live in a module the package owns (and its group), so installing never depends on, or overwrites, another app's module */
   flows.push(ingestHealthFlow(LOG));   /* GET / on the ingest server answers 200 (sims/tools/fuuz-ingest-health.mjs) */

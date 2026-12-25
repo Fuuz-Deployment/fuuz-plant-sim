@@ -13,6 +13,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const gnuDate = (() => { try { return execFileSync('date', ['-d', '@0', '+%s']).toString().trim() === '0'; } catch { return false; } })();
 const skip = process.platform === 'win32' || !gnuDate ? 'needs sh and GNU date' : false;
 
+/* is the watchdog's state folder one of the gateway's tmpfs mounts? */
+const stateDir = /^STATE=\$\{SIMS_WATCHDOG_STATE:-([^}]+)\}/m.exec(fs.readFileSync(SCRIPT, 'utf8'))[1];
+const gatewayService = /\n  gateway:\n([\s\S]*?)\n\n/.exec(fs.readFileSync(COMPOSE, 'utf8').replace(/\r\n/g, '\n'))[1];
+const onTmpfs = JSON.parse(/^    tmpfs: (\[.*\])/m.exec(gatewayService)?.[1] || '[]').includes(stateDir);
+
 const NOW = Math.floor(Date.parse('2026-12-08T12:00:00Z') / 1000);
 const iso = sec => new Date(sec * 1000).toISOString();
 const hdr = (sec, level, dev, text) => `[ ${iso(sec)} ] [${level}] (${dev}) : ${text} `;
@@ -43,8 +48,10 @@ function setup() {
     return { code: r.status, out: r.stdout + r.stderr };
   };
   const killed = () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n') : []);
+  /* Docker restarts the container: its files stay, also in /tmp; only what compose mounts as a tmpfs is empty again */
+  const restart = () => { if (onTmpfs) { fs.rmSync(path.join(dir, 'state'), { recursive: true, force: true }); } };
   const history = () => { const h = path.join(dir, 'sims-watchdog.log'); return fs.existsSync(h) ? fs.readFileSync(h, 'utf8') : ''; };
-  return { dir, log, run, killed, history };
+  return { dir, log, run, killed, restart, history };
 }
 
 test('docker-compose.yml embeds the current watchdog.sh', () => {
@@ -79,8 +86,8 @@ test('Modbus stuck "client is disconnected" for 5 min restarts the gateway once,
   /* the gateway is stopping: no second SIGTERM */
   flood(NOW + 330); r = w.run(NOW + 330);
   assert.match(r.out, /restart in progress/); assert.equal(w.killed().length, 1);
-  /* after the restart (a new container: /tmp state gone) the same stall comes back: the 2nd restart waits 30 min */
-  fs.rmSync(path.join(w.dir, 'state'), { recursive: true });
+  /* after the restart the same stall comes back: the 2nd restart waits 30 min */
+  w.restart();
   flood(NOW + 600); w.run(NOW + 600);
   flood(NOW + 900); r = w.run(NOW + 900);
   assert.equal(r.code, 1); assert.match(r.out, /not restarting yet: 1 restart\(s\) in 6 h, the next may come 1200s from now/);
@@ -136,6 +143,13 @@ test('TCP socket: reconnected (Initialized device), or still retrying a target t
   assert.deepEqual(w.killed(), []);
 });
 
+test('every check leaves a beat in the data folder, also when the watchdog is off: the console waits for it', { skip }, () => {
+  for (const env of [{}, { SIMS_WATCHDOG: 'off' }]) {
+    const w = setup(); w.run(NOW, env);
+    assert.ok(Date.now() - fs.statSync(path.join(w.dir, '.sims-gateway-beat')).mtimeMs < 5000, JSON.stringify(env));
+  }
+});
+
 test('SIMS_WATCHDOG=report never restarts, SIMS_WATCHDOG=off is always healthy', { skip }, () => {
   const w = setup();
   w.log('tcpSocket', 't', [hdr(NOW - 1000, 'info', TQ, 'TCP Socket closed, attempting reconnect.')]);
@@ -156,5 +170,21 @@ test('a gateway that ignores SIGTERM for 90 s gets SIGKILL (on its process, not 
   /* /proc/1/task/1/children only exists in the container; outside it there is nothing to SIGKILL */
   if (fs.existsSync('/proc/1/task/1/children') && fs.readFileSync('/proc/1/task/1/children', 'utf8').trim()) { assert.match(calls[1] || '', /^-KILL \d+$/); }
   assert.ok(!calls.includes('-KILL 1'));
+});
+
+test('the restarted gateway is not killed for the SIGTERM the one before it got, however slowly it starts', { skip }, () => {
+  assert.ok(onTmpfs, stateDir + ' is a tmpfs of the gateway service: Docker empties it at every restart');
+  const w = setup();
+  const lines = [hdr(NOW - 1000, 'info', TQ, 'TCP Socket closed, attempting reconnect.')];
+  w.log('tcpSocket', 't', lines); w.run(NOW);
+  assert.deepEqual(w.killed(), ['-TERM 1']);
+  w.restart();
+  /* its driver has not logged "Initialized device" yet */
+  for (const s of [30, 95, 125, 155]) {
+    w.log('tcpSocket', 't', lines, NOW + s);
+    const r = w.run(NOW + s);
+    assert.match(r.out, /not restarting yet: 1 restart\(s\) in 6 h/, `${s} s: ${r.out}`);
+  }
+  assert.deepEqual(w.killed(), ['-TERM 1']);
 });
 void here;

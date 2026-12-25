@@ -114,7 +114,8 @@ async function change(path, method, body) {
   return r;
 }
 async function post(body) {
-  await change('wan', 'POST', body);
+  const r = await change('wan', 'POST', body);
+  if (!r.ok) { window.alert((await r.json().catch(() => ({}))).error || 'The console answered ' + r.status); }
   tick();
 }
 $('cut').onclick = () => post({ state:'down', mode:'drop', autoRestoreSec: 900 });

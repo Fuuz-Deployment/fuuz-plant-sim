@@ -274,8 +274,10 @@ export class ScenarioRunner {
   async start(id, { force = false } = {}) {
     const scn = this.store.get(id);
     if (scn.errors) { throw bad(id + ' is not valid: ' + scn.errors.join('; '), 400); }
-    if (this.active(id)) { throw bad(scn.name + ' is running already', 409); }
+    const once = () => { if (this.active(id)) { throw bad(scn.name + ' is running already', 409); } };
+    once();
     const rd = await this.readiness(scn);
+    once(); /* another start may have come meanwhile */
     if (!rd.ready && !force) { throw bad('cannot run ' + scn.name + ': ' + rd.needs.filter(n => !n.ok).map(n => n.why).join('; '), 409, { needs: rd.needs }); }
     const r = {
       runId: Date.now().toString(36) + '-' + (++this.seq), scenario: scn.id, name: scn.name, state: 'running', startedAt: new Date().toISOString(), endedAt: null,
@@ -344,12 +346,17 @@ export class ScenarioRunner {
     }
   }
 
-  /* undo entries of one kind on one simulator / instance (and a ref), run and dropped: what a clear step does */
+  /* undo entries of one kind on one simulator / instance (and a ref), run and dropped: what a clear step does.
+     One that fails stays, for the end of the run */
   async undoMatching(r, pred) {
-    const hit = r.ctx.undo.filter(pred);
-    r.ctx.undo = r.ctx.undo.filter(u => !hit.includes(u));
     const done = [];
-    for (const u of hit.reverse()) { await u.fn(); done.push(u.label); }
+    let failed = null;
+    for (const u of r.ctx.undo.filter(pred).reverse()) {
+      try { await u.fn(); } catch (e) { failed ||= e; continue; }
+      r.ctx.undo = r.ctx.undo.filter(x => x !== u);
+      done.push(u.label);
+    }
+    if (failed) { throw failed; }
     return done;
   }
 
@@ -444,8 +451,9 @@ export class ScenarioRunner {
       }
       case 'startSim': {
         if (await this.manager.uiUp(sim)) { return { text: 'running already' }; }
-        await this.manager.start(sim.id);
-        push('startSim', null, 'stop ' + sim.id, () => this.manager.stop(sim.id));
+        const r0 = await this.manager.start(sim.id);
+        /* one that was coming up already is not this run's to stop */
+        if (r0.started || r0.preparing) { push('startSim', null, 'stop ' + sim.id, () => this.manager.stop(sim.id)); }
         for (let i = 0; i < this.startWaitMs / 250 && !(await this.manager.uiUp(sim)); i++) { await sleep(250, r.ctl.signal); if (r.ctl.signal.aborted) { break; } }
         if (!(await this.manager.uiUp(sim))) { throw bad(sim.id + ' did not come up in ' + this.startWaitMs / 1000 + ' s (its log)', 504); }
         return { text: 'started' };
@@ -488,11 +496,12 @@ export class ScenarioRunner {
       return { text: failureMode + ' on ' + machine + (out?.truthId ? ' (' + out.truthId + ')' : '') };
     }
     /* clear: the named machine, else every failure this run injected */
-    const targets = s.machine ? [{ machine: s.machine, failureMode: s.failureMode }] : r.ctx.injected.splice(0);
+    const targets = s.machine ? [{ machine: s.machine, failureMode: s.failureMode }] : r.ctx.injected.slice();
     if (!targets.length) { return { text: 'nothing this run injected' }; }
     for (const t of targets) {
       await api('POST', '/scenarios/clear', { machine: t.machine, ...(t.failureMode ? { failureMode: t.failureMode } : {}) });
       r.ctx.undo = r.ctx.undo.filter(u => !(u.kind === 'inject' && u.ref === t.machine && (!t.failureMode || u.label.startsWith('clear ' + t.failureMode + ' '))));
+      r.ctx.injected = r.ctx.injected.filter(x => x !== t);
     }
     return { text: 'cleared ' + targets.map(t => (t.failureMode ? t.failureMode + ' on ' : '') + t.machine).join(', ') };
   }

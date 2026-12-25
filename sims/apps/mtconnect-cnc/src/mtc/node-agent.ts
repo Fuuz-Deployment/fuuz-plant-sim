@@ -274,7 +274,8 @@ export class NodeAgent {
       }
     } else {
       const end = to ?? last + 1;
-      for (let k = this.ring.length - 1; k >= 0 && obs.length < -count; k--) { const o = this.ring[k]!; if (o.seq < end && (!filter || filter(o.di))) { obs.unshift(o); } }
+      for (let k = this.ring.length - 1; k >= 0 && obs.length < -count; k--) { const o = this.ring[k]!; if (o.seq < end && (!filter || filter(o.di))) { obs.push(o); } }
+      obs.reverse();
       const lastObs = obs[obs.length - 1];
       next = lastObs ? lastObs.seq + 1 : end;
     }

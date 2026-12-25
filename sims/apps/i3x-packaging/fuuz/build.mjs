@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
-import { reason } from '../../../tools/fuuz-reason.mjs';
+import { reason, postTry } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
@@ -54,8 +54,9 @@ export function build() {
     { id: 'get', name: 'POST /v1/objects/value (Line 3)', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(I3X), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '4',
       requestTransform: { type: q('POST'), path: q(cfg.i3x.apiPath + '/objects/value'), data: q({ elementIds: Object.keys(cfg.elements), maxDepth: 0 }), responseType: q('json') }, nextNodes: ['shape'] } },
-    { id: 'shape', name: 'Shape Line 3 snapshot', type: 'transform', logging: LOG, data: { transform: shape, nextNodes: ['post'] } },
-    { id: 'down', name: 'i3X server unreachable', type: 'transform', logging: LOG, data: { transform: `{ "status": "unreachable", "polledAt": $now(), "error": ${reason('the i3X server did not answer')} }`, nextNodes: ['post'] } },
+    { id: 'shape', name: 'Shape Line 3 snapshot', type: 'transform', logging: LOG, data: { transform: shape, nextNodes: ['tryPost'] } },
+    { id: 'down', name: 'i3X server unreachable', type: 'transform', logging: LOG, data: { transform: `{ "status": "unreachable", "polledAt": $now(), "error": ${reason('the i3X server did not answer')} }`, nextNodes: ['tryPost'] } },
+    ...postTry(LOG),
     { id: 'post', name: 'POST to the ingest subscription', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(INGEST_CLIENT), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '5',
       requestTransform: { type: q('POST'), path: q(cfg.ingest.path), data: '$', responseType: q('text') }, nextNodes: [] } }

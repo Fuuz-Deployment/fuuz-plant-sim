@@ -204,11 +204,13 @@ export class LiveSim {
   /* ── views ── */
   health() {
     const elapsed = (Date.now() - this.tickWallStart) / 1000;
+    /* measured now: a step that fails leaves lagMs as it was */
+    const lagMs = this.engine ? Math.max(0, this.simNow() - this.engine.now) : 0;
     return {
-      ok: true, service: 'plant-sim', opcuaEndpoint: this.opcua ? this.opcua.endpointUrl : null,
+      ok: lagMs <= 60000 * Math.max(1, this.tun.timeFactor), service: 'plant-sim', opcuaEndpoint: this.opcua ? this.opcua.endpointUrl : null,
       plant: this.sel ? { type: this.sel.type, size: this.sel.size, seed: this.sel.seed } : null,
       simTime: iso(this.engine ? this.engine.now : this.simNow()), timeFactor: this.tun.timeFactor, paused: this.tun.paused,
-      lagMs: Math.round(this.lagMs), engineCpuPct: elapsed > 0 ? Math.round(this.tickCpuMs / 10 / elapsed * 10) / 10 : 0,
+      lagMs: Math.round(lagMs), engineCpuPct: elapsed > 0 ? Math.round(this.tickCpuMs / 10 / elapsed * 10) / 10 : 0,
       questdb: this.ilp.status()
     };
   }

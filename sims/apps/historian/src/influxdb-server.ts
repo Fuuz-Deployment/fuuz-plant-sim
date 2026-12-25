@@ -198,6 +198,7 @@ export function forward({ port, bind = '0.0.0.0', to }: { port: number; bind?: s
   const server = net.createServer(client => {
     const up = net.connect({ host: '127.0.0.1', port: to });
     conns.add(client); conns.add(up);
+    client.setKeepAlive(true, 30000);   /* a client that lost its power sends no FIN */
     const end = () => { client.destroy(); up.destroy(); conns.delete(client); conns.delete(up); };
     client.on('error', end); up.on('error', end); client.on('close', end); up.on('close', end);
     client.once('data', (d: Buffer) => { up.write(rootIsHealth(d)); client.pipe(up); });

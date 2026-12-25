@@ -11,6 +11,7 @@
  *   README.md, fuuz.marketplace.json              the public repo's front page and its Fuuz Marketplace manifest
  *                                                 (install/marketplace; the release workflow commits them there)
  *   SHA256SUMS                                    every file above, for `sha256sum -c` / `shasum -a 256 -c`
+ *   SHA256SUMS.sig                                Fuuz's signature over it (sign-listing.mjs, in the release workflow)
  *
  *   node install/build.mjs --sums     only SHA256SUMS, again, over every file now in dist/ (after the simulators and apps)
  *   node install/build.mjs            (from sims/)
@@ -52,9 +53,9 @@ if (process.argv.includes('--images')) {
   process.exit(0);
 }
 
-/* SHA256SUMS: every file of the release, in the format `sha256sum -c` and `shasum -a 256 -c` read */
+/* SHA256SUMS: every file of the release but itself and its signature, in the format `sha256sum -c` and `shasum -a 256 -c` read */
 const sha256 = file => crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex');
-const writeSums = () => fs.writeFileSync(path.join(out, 'SHA256SUMS'), fs.readdirSync(out).filter(n => n !== 'SHA256SUMS' && fs.statSync(path.join(out, n)).isFile()).sort().map(n => `${sha256(n)}  ${n}`).join('\n') + '\n');
+const writeSums = () => fs.writeFileSync(path.join(out, 'SHA256SUMS'), fs.readdirSync(out).filter(n => !/^SHA256SUMS(\.sig)?$/.test(n) && fs.statSync(path.join(out, n)).isFile()).sort().map(n => `${sha256(n)}  ${n}`).join('\n') + '\n');
 if (process.argv.includes('--sums')) {
   if (!fs.existsSync(path.join(out, 'README.md'))) { throw new Error(`${out}: run node install/build.mjs first`); }
   writeSums();

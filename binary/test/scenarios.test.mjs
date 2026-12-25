@@ -333,3 +333,57 @@ test('bindCheck on Linux without rights: port 102 is eacces, a high port is ok',
   assert.equal(await bindCheck(102), 'eacces');
   assert.equal(await bindCheck(await freePort()), 'ok');
 });
+
+/* one built-in scenario against a simulator's API; over: SimManager's part, changed */
+const runnerFor = (t, steps, sim, over = {}) => {
+  const home = tmp(); t.after(async () => { await sim?.close(); fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
+  return new ScenarioRunner({ store: scenarioStore({ home, builtin: [{ id: 's', name: 'S', steps }] }), manager: { ...fakeManager([{ id: 'fake', ui: sim?.port, env: {} }]), ...over } });
+};
+
+test('ScenarioRunner: a clear step that fails part way keeps what it could not undo for the end of the run', async t => {
+  const sim = await fakeSim(), once = new Set();
+  const runner = runnerFor(t, [
+    { at: 0, sim: 'fake', action: 'fault', fault: { type: 'powerOff' } }, { at: 0, sim: 'fake', action: 'fault', fault: { type: 'latency' } },
+    { at: 0.05, sim: 'fake', action: 'clearFaults' }, { at: 0.3, action: 'note', message: 'end' }], sim);
+  /* the first try to clear the second fault (the first one undone) does not get through */
+  runner.fetch = (u, init) => (init.method === 'DELETE' && u.endsWith('/f2') && !once.has(u) ? (once.add(u), Promise.reject(new Error('busy'))) : fetch(u, init));
+  const run = await runner.start('s');
+  await until(() => runner.run(run.runId).steps[2].status === 'failed');
+  assert.deepEqual([...sim.st.faults.keys()], ['f2'], 'the other one is cleared all the same');
+  await until(() => runner.run(run.runId).endedAt);
+  assert.equal(sim.st.faults.size, 0);
+  assert.equal(runner.run(run.runId).state, 'done-with-errors');
+});
+
+test('ScenarioRunner: the engine\'s clear step that fails can be tried again', async t => {
+  const eng = await fakeEngine(); t.after(() => eng.close());
+  const runner = runnerFor(t, [{ at: 0, action: 'inject' }, { at: 0, action: 'clear' }, { at: 0, action: 'clear' }], null);
+  runner.engine = { base: eng.base, up: () => true };
+  let failed = false;
+  runner.fetch = (u, init) => (u.endsWith('/clear') && !failed ? (failed = true, Promise.reject(new Error('busy'))) : fetch(u, init));
+  const run = await runner.start('s');
+  await until(() => runner.run(run.runId).endedAt);
+  assert.deepEqual(runner.run(run.runId).steps.map(s => s.status), ['done', 'failed', 'done']);
+  assert.match(runner.run(run.runId).steps[2].result, /cleared jam on CAP-01/);
+});
+
+test('ScenarioRunner: two starts at once make one run', async t => {
+  const sim = await fakeSim();
+  const runner = runnerFor(t, [{ at: 0, sim: 'fake', action: 'write', tag: 'SpeedSP', value: 40 }, { at: 0.2, action: 'note', message: 'end' }], sim);
+  const both = await Promise.allSettled([runner.start('s'), runner.start('s')]);
+  assert.deepEqual(both.map(x => x.status).sort(), ['fulfilled', 'rejected']);
+  assert.match(both.find(x => x.reason).reason.message, /running already/);
+  await until(() => runner.runs().every(r => r.endedAt));
+  assert.equal(sim.st.tags.SpeedSP, 120);
+});
+
+test('ScenarioRunner: startSim stops at the end only what it started, not a simulator that was still coming up', async t => {
+  for (const [answer, stopped] of [[{ started: true }, ['fake']], [{ started: false, preparing: true }, ['fake']], [{ started: false, already: true }, []]]) {
+    const stops = []; let asked = 0;
+    const runner = runnerFor(t, [{ at: 0, sim: 'fake', action: 'startSim' }], null, { uiUp: async () => ++asked > 1, start: async () => answer, stop: async id => { stops.push(id); return { stopped: true }; } });
+    const run = await runner.start('s');
+    await until(() => runner.run(run.runId).endedAt);
+    assert.equal(runner.run(run.runId).state, 'done');
+    assert.deepEqual(stops, stopped, JSON.stringify(answer));
+  }
+});

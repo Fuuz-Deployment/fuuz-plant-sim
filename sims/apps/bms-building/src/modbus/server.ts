@@ -18,6 +18,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import { AddressSpace, ModbusError } from './map.ts';
 import type { Table } from './map.ts';
@@ -145,10 +146,11 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
     enforceLimit(1);
     const client = sim.clients.add({ protocol: 'Modbus TCP', remote: `${sock.remoteAddress}:${sock.remotePort}`, info: {}, kick: () => sock.destroy() });
     conns.set(sock, client);
+    keepAlive(sock);
     const idle = Number(settings().idleTimeoutS) || 0;
     if (idle > 0) { sock.setTimeout(idle * 1000, () => { sim.log.add({ dir: 'info', client: client.id, summary: 'idle timeout' }); sock.destroy(); }); }
     let buf = Buffer.alloc(0);
-    let chain = Promise.resolve();
+    const push = requestQueue(sock, e => sim.log.add({ dir: 'error', client: client.id, summary: e.message }));
     sock.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 7) {
@@ -158,7 +160,7 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
         const unit = buf[6] as number;
         const pdu = Buffer.from(buf.subarray(7, 6 + len));
         buf = buf.subarray(6 + len);
-        chain = chain.then(async () => {
+        push(async () => {
           client.request();
           client.update({ info: { unit } });
           const summary = describe(pdu[0] as number, pdu);
@@ -172,7 +174,7 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
             const isExc = (out[0] as number) & 0x80;
             sim.log.add({ dir: isExc ? 'error' : 'out', client: client.id, summary: isExc ? `exception ${String(out[1]).padStart(2, '0')} (${out.why || ''}) for ${summary}` : `OK ${summary}`, detail: out.length <= 64 ? out.toString('hex') : out.subarray(0, 64).toString('hex') + '…' });
           }
-        }).catch((e: unknown) => sim.log.add({ dir: 'error', client: client.id, summary: e instanceof Error ? e.message : String(e) }));
+        });
       }
     });
     const done = () => { if (conns.delete(sock)) { client.close(); } };

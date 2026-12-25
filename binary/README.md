@@ -78,6 +78,8 @@ What the pages hold:
 
 In Docker (`kojo.compose.yml`) the simulators that were on start again when the container does: a reboot, a Docker
 restart, a crash or an update. Kōjō keeps the list in `running.json` in its data volume. One turned off stays off.
+The dashboard and the control API refuse the other containers on Kōjō's networks. With Docker Desktop a container may still
+reach this computer's own ports through Docker's address for it, so run only containers you trust.
 
 **The look** follows the Fuuz platform: the fuuz-design `--fp-*` tokens as in the shared UI kit
 (`ui/src/kit/theme/DenseTheme.tsx`), dark or light with the OS. The icon is drawn in `src/icon.mjs` from
@@ -278,7 +280,10 @@ the active one), `POST /api/hub/tenants` (add, or edit with `id`; `apiKey`, `rem
 `POST /api/hub/tenants/<id>/activate|delete`, `POST /api/hub/settings` (`packageBase`),
 `POST /api/hub/sims/<id>/ports` (`{ map }`, ports moved), the scenario calls (Scenarios above),
 `POST /api/hub/quit`. The dashboard (4880) and the control API (4851) listen on
-127.0.0.1 and ::1 only, answer only a `localhost` Host (4880 also the Tailscale name in Settings, when set), and take changes only from their own page (Origin). OPC UA and
+127.0.0.1 and ::1 only, answer only a `localhost` Host (4880 also the Tailscale name in Settings, when set), and take changes only from their own page (Origin). A
+request that a proxy passed on (`X-Forwarded-*`, `Forwarded` or `Tailscale-*` headers) never counts as this computer, also
+when its Host says `localhost`: a reverse proxy of your own in front of the dashboard is refused. No page may show the
+dashboard or the gateway console in a frame. OPC UA and
 the simulators' protocol ports stay reachable from the network, for the Fuuz gateway; their own pages do not (This
 computer only, above).
 
@@ -410,7 +415,7 @@ Reading the answers (the test explains them, and Help › Cloud connector lists 
   `401 {"error":"unauthorized"}` and nothing more; the reason goes to the request log on this computer only. A good
   key on a route the allowlist does not forward gets 404, naming the route and listing the simulator's base URLs
   (so a connection with the wrong base URL says so in Fuuz). Failed attempts are logged (never the key) and
-  limited to 10 a minute per source (then 429; a good key from the same source still works); 300 requests a minute per source and 600
+  limited to 10 a minute per source (then 429; a good key from the same source still works); 300 requests a minute per key and 600
   per simulator; bodies up to 64 KB (413); a 15 s response timeout (504); 10 s to send the request. The source
   is the caller's address, or cloudflared's `cf-connecting-ip` with the cloudflared provider.
 - **Credentials of a simulator** (SAP's Basic users) go in `X-Sim-Authorization`, which is sent on as

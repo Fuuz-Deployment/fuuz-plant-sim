@@ -16,6 +16,7 @@
  *                                     presetTare | resetLatch, ... } -> the simulator REST API through the gateway
  *                                     (HTTP Client simsScaleRest) -> GET /api/scale again -> { ok, confirmed, readBack,
  *                                     mismatches, text }. A write counts only when the read-back shows it.
+ *                  simsScaleRead      System: the read alone, for people who may not write
  *                  simsScaleRestLive  Screen: the Native tab's live stream (fuuz/native/generic.mjs liveFlow)
  *                  simsScaleSubscriptions  Document: creates the subscription
  *                  simsIngestHealth, simsDeviceDashboard, simsNativeSeed  the shared flows, copied byte for byte from
@@ -24,7 +25,8 @@
  *                  count, event history, device health, every value), Scale settings (native form: target, fine feed,
  *                  spill, tolerances, tolerance mode, unit, motion band and period, preset tare; Write, Tare, Zero,
  *                  Clear tare, Reset produce latch; each answered with the read-back), Event Console
- *   access         the shared Plant Simulators role, with this screen, its menu entry and simsScaleWrite added
+ *   access         the shared Plant Simulators roles (fuuz/dashboards/access.mjs), with this screen and its menu entry:
+ *                  both run simsScaleRead, only the operator simsScaleWrite
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,9 +34,9 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthEndpoints, INGEST_HEALTH_FLOW } from '../../../tools/fuuz-ingest-health.mjs';
-import { reason } from '../../../tools/fuuz-reason.mjs';
+import { reason, postTry } from '../../../tools/fuuz-reason.mjs';
 import { liveFlow, names, SEED_FLOW } from '../../../fuuz/native/generic.mjs';
-import { screen as dashboardScreen, FLOW_ID } from '../../../fuuz/dashboards/build.mjs';
+import { screen as dashboardScreen, FLOW_ID, tryCall } from '../../../fuuz/dashboards/build.mjs';
 import { records, routePath } from '../../../fuuz/dashboards/access.mjs';
 import { subscriptionFlow } from '../../../fuuz/subscriptions-via-flow.mjs';
 
@@ -47,7 +49,7 @@ const q = s => JSON.stringify(s);
 const CF = { _customFields: { _externalId: null } };
 const DESC = 'Equipment simulator weigh-scale package (sims/apps/weigh-scale/fuuz).';
 export const REST = cfg.rest.deviceId, INGEST_SERVER = 'simsScaleIngestServer', INGEST_CLIENT = 'simsScaleIngestClient';
-export const FLOW_POLL = 'simsScalePoll', FLOW_WRITE = 'simsScaleWrite', FLOW_SUBS = 'simsScaleSubscriptions';
+export const FLOW_POLL = 'simsScalePoll', FLOW_WRITE = 'simsScaleWrite', FLOW_READ = 'simsScaleRead', FLOW_SUBS = 'simsScaleSubscriptions';
 export const SHARED_FLOWS = [INGEST_HEALTH_FLOW, FLOW_ID, SEED_FLOW];
 /* a stable id for a record version: same content, same id (Fuuz refuses a known version id with other content) */
 const vid = (tag, obj) => 'c' + crypto.createHash('sha1').update(tag + JSON.stringify(obj)).digest('hex').slice(0, 24);
@@ -92,13 +94,12 @@ ${VALUES.map(([k, x]) => `      ${q(k)}: ${x}`).join(',\n')}
 /* ── the write-back System flow ──────────────────────────────────────────────────────────────────────────────── */
 export const ACTIONS = ['read', 'settings', 'tare', 'zero', 'clearTare', 'presetTare', 'resetLatch'];
 export const UNITS = ['kg', 'g', 'lb', 'oz', 't', 'custom'];
-/* only these fields reach the scale, as numbers, booleans or one of the allowed words */
+/* only these fields reach the scale, as numbers, booleans or one of the allowed words; CALL refuses an unknown action */
 export const WHITELIST = `(
   $n := function($v) { $type($v) = "number" ? $v : ($type($v) = "string" and $trim($v) != "" ? $number($trim($v)) : ()) };
   $w := function($v, $ok) { $v in $ok ? $v : () };
-  $a := $string($.action);
   {
-    "action": $a in ${q(ACTIONS)} ? $a : "read",
+    "action": $.action ? $string($.action) : "read",
     "settings": $merge([{}, {
       "target": $n($.target), "fineFeed": $n($.fineFeed), "spill": $n($.spill), "tolPlus": $n($.tolPlus), "tolMinus": $n($.tolMinus),
       "tolMode": $w($.tolMode, ["weight", "percent"]), "unit": $w($.unit, ${q(UNITS)}),
@@ -110,13 +111,18 @@ export const WHITELIST = `(
 )`;
 /* settings key -> its key in GET /api/scale (the read-back) */
 const BACK = { target: 'target', fineFeed: 'fineFeed', spill: 'spill', tolPlus: 'tolPlus', tolMinus: 'tolMinus', tolMode: 'tolMode', unit: 'unit', motionBand: 'motionBandD', motionPeriod: 'motionPeriodS', latchMode: 'latchMode' };
-/* a refusal arrives as the HTTP client's error, with the scale's own sentence in the response body it carries */
+/* a refusal arrives as the HTTP client's error, with the scale's own sentence, or its MT-SICS code (I, +, -), in the
+   response body it carries */
 export const CALL = `(
   $c := $state.context;
   $why := function($error) { (
     $e := $type($error) = "string" and $substring($error, 0, 1) = "{" ? $eval($error) : $error;
-    $said := $type($e) = "object" ? $e.jse_info.response.body.error;
-    $said ? "Refused by the scale: " & $said : "The scale did not answer: " & ($type($e) = "object" and $e.message ? $e.message : $string($e))
+    $res := $type($e) = "object" ? $e.jse_info.response;
+    $b := $type($res.body) = "string" and $substring($res.body, 0, 1) = "{" ? $eval($res.body) : $res.body;
+    $b.error ? "Refused by the scale: " & $b.error
+    : $b.code ? "Refused by the scale (code " & $b.code & ")"
+    : $res.statusCode ? "Refused by the scale (HTTP " & $res.statusCode & ")"
+    : "The scale did not answer: " & ($type($e) = "object" and $e.message ? $e.message : $string($e))
   ) };
   $call := function($req) { (
     $x := $executeDeviceFunction({ "deviceId": ${q(REST)}, "functionId": "HTTPRequest", "request": $req, "functionTimeoutSeconds": 8 });
@@ -144,7 +150,8 @@ export const CALL = `(
     $type($v) = "number" ? ($not($type($b) = "number") or $abs($b - $v) > ($exact($k, $s) ? 0.000001 : $s.increment / 2 + 0.000001)) : $b != $v
   ) })).($ & ": wrote " & $string($lookup($w, $)) & ", reads " & $string($lookup($s, $lookup($B, $)))) };
   $down := function($o) { { "ok": false, "confirmed": false, "text": $o.error } };
-  $c.action = "read" ? (
+  $not($c.action in ${q(ACTIONS)}) ? { "ok": false, "confirmed": false, "text": "Unknown action \\"" & $c.action & "\\": use ${ACTIONS.slice(0, -1).join(', ')} or ${ACTIONS.at(-1)}" }
+  : $c.action = "read" ? (
     $g := $read();
     $g.error ? $down($g) : { "ok": true, "confirmed": true, "readBack": $g.body, "form": $form($g.body), "now": $now2($g.body), "text": "Read from the scale" }
   ) : $c.action = "settings" ? (
@@ -183,16 +190,17 @@ export const CALL = `(
     )
   )
 )`;
-export function writeFlow() {
-  return { nodes: [
-    { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },
-    { id: 'try', name: 'Try Scale', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['ctx'], catchNextNodes: ['fail'] } },
-    { id: 'ctx', name: 'Whitelist Inputs', type: 'setContext', logging: LOG, data: { nextNodes: ['call'], transform: WHITELIST } },
-    { id: 'call', name: 'Write, Then Read Back (HTTP Client)', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: CALL } },
-    { id: 'fail', name: 'Write Failed', type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: `{ "ok": false, "confirmed": false, "text": "Write failed: " & ${reason('no reason given')} }` } },
-    { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
-  ] };
-}
+const scaleFlow = (ctx, call, failed) => ({ nodes: [
+  { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },
+  { id: 'try', name: 'Try Scale', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['ctx'], catchNextNodes: ['fail'] } },
+  { id: 'ctx', name: ctx.name, type: 'setContext', logging: LOG, data: { nextNodes: ['call'], transform: ctx.transform } },
+  { id: 'call', name: call, type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: CALL } },
+  { id: 'fail', name: failed, type: 'transform', logging: LOG, data: { nextNodes: ['resp'], transform: `{ "ok": false, "confirmed": false, "text": "${failed}: " & ${reason('no reason given')} }` } },
+  { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
+] });
+export const writeFlow = () => scaleFlow({ name: 'Whitelist Inputs', transform: WHITELIST }, 'Write, Then Read Back (HTTP Client)', 'Write failed');
+/* whatever it is asked, it reads */
+export const readFlow = () => scaleFlow({ name: 'Read Only', transform: '{ "action": "read" }' }, 'Read the Scale (HTTP Client)', 'Read failed');
 
 /* ── the edge poll flow ── */
 function pollNodes() {
@@ -208,8 +216,9 @@ function pollNodes() {
     { id: 'get', name: 'GET /api/scale', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(REST), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '2',
       requestTransform: { type: q('GET'), path: q('/api/scale'), responseType: q('json') }, nextNodes: ['shape'] } },
-    { id: 'shape', name: 'Shape scale snapshot', type: 'transform', logging: LOG, data: { transform: SHAPE, nextNodes: ['post'] } },
-    { id: 'down', name: 'Scale unreachable', type: 'transform', logging: LOG, data: { transform: `{ "status": "unreachable", "polledAt": $now(), "error": ${reason('the scale did not answer')} }`, nextNodes: ['post'] } },
+    { id: 'shape', name: 'Shape scale snapshot', type: 'transform', logging: LOG, data: { transform: SHAPE, nextNodes: ['tryPost'] } },
+    { id: 'down', name: 'Scale unreachable', type: 'transform', logging: LOG, data: { transform: `{ "status": "unreachable", "polledAt": $now(), "error": ${reason('the scale did not answer')} }`, nextNodes: ['tryPost'] } },
+    ...postTry(LOG),
     { id: 'post', name: 'POST to the ingest subscription', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(INGEST_CLIENT), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '5',
       requestTransform: { type: q('POST'), path: q(cfg.ingest.path), data: '$', responseType: q('text') }, nextNodes: [] } }
@@ -316,7 +325,7 @@ export function settingsTab() {
       button('Latch', 'Reset produce latch', 'secondary', 'resetLatch')
     ])
   ]));
-  const READ = `( $r := $executeFlow(${q(FLOW_WRITE)}, { "action": "read" }).data; $merge([{}, $r.form, { "reply": $r.text, "now": $r.now }]) )`;
+  const READ = `( $r := $executeFlow(${q(FLOW_READ)}, {}).data; $merge([{}, $r.form, { "reply": $r.text, "now": $r.now }]) )`;
   put(F, node('Form', formProps(READ, true), F, null, [card, card2]));
   put('wrap', node('Container', box({}), 'simsScaleSettingsWrap', null, [F]));
   put('ROOT', node('Screen', { padding: 8, margin: 0, flexDirection: 'column', flexWrap: false, alignItems: 'stretch', justifyContent: 'flex-start', width: '100%', height: 'auto', hidden: false,
@@ -329,7 +338,10 @@ export function settingsTab() {
       { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['sending'] } },
       setField('sending', 'reply', '"Writing…"', ['settle']),
       { id: 'settle', name: 'Let the Last Keystrokes Arrive', type: 'delay', logging: LOG, data: { delay: FORM_SETTLES, nextNodes: ['form'] } },
-      { id: 'form', name: 'Read the Form', type: 'transform', logging: LOG, data: { transform: FORM_REQUEST, nextNodes: ['call'] } },
+      { id: 'form', name: 'Read the Form', type: 'transform', logging: LOG, data: { transform: FORM_REQUEST, nextNodes: ['reads'] } },
+      { id: 'reads', name: 'Only a Read?', type: 'ifElse', logging: LOG, data: { transform: '$.action = "read"', onTrueNextNodes: ['read'], onFalseNextNodes: ['try'] } },
+      { id: 'read', name: 'Execute Flow: simsScaleRead', type: 'executeFlow', logging: LOG, data: { flowId: FLOW_READ, payloadTransform: '{}', nextNodes: ['text'] } },
+      ...tryCall('call', F, 'resp'),
       { id: 'call', name: 'Execute Flow: simsScaleWrite', type: 'executeFlow', logging: LOG, data: { flowId: FLOW_WRITE, payloadTransform: '$', nextNodes: ['text'] } },
       setField('text', 'reply', '($.data.confirmed = true ? "✔ " : "✖ ") & $string($.data.text)', ['now']),
       setField('now', 'now', '$exists($.data.now) ? $.data.now : "—"', ['resp']),
@@ -404,23 +416,22 @@ export function build() {
   const live = liveFlow(LAYOUT);
   const liveId = names(LAYOUT).flow;
   const flows = [
-    exportFlow({ id: FLOW_POLL, name: FLOW_POLL, type: 'Edge', number: '1.1.0', nodes: poll.nodes,
+    exportFlow({ id: FLOW_POLL, name: FLOW_POLL, type: 'Edge', number: '1.2.0', nodes: poll.nodes,
       description: `Reads the weigh scale (HTTP Client ${REST}, GET /api/scale) every ${poll.every} s, flattens the reply and posts it into ${INGEST_SERVER}'s subscription ${cfg.ingest.path}.` }),
     ...sharedFlows(),
     exportFlow({ id: liveId, name: live.header.name, type: 'Screen', nodes: live.nodes, description: live.header.description }),
-    exportFlow({ id: FLOW_WRITE, name: FLOW_WRITE, type: 'System', number: '1.2.0', nodes: writeFlow().nodes,
+    exportFlow({ id: FLOW_WRITE, name: FLOW_WRITE, type: 'System', number: '1.3.0', nodes: writeFlow().nodes,
       description: `Writes to the weigh scale through the gateway (HTTP Client ${REST}) and reads it back: { action: ${ACTIONS.join(' | ')}, target, fineFeed, spill, tolPlus, tolMinus, tolMode, unit, motionBand, motionPeriod, latchMode, presetTare } -> { ok, confirmed, readBack, mismatches, text }.` }),
+    exportFlow({ id: FLOW_READ, name: FLOW_READ, type: 'System', nodes: readFlow().nodes,
+      description: `Reads the weigh scale through the gateway (HTTP Client ${REST}) and changes nothing: {} -> { ok, readBack, form, now, text }.` }),
     subscriptionFlow({ flowId: FLOW_SUBS, moduleId: MOD, packageName: PKG.name, subscriptions })
   ];
   const design = screenDesign();
   const scr = { header: { id: cfg.screen.id, name: cfg.screen.name, description: `Live dashboard and write-back for the weigh scale (${REST}): weight, stability, unit, tare, the target band, the produce output, the fill count, the event history, device health and every value; the Scale settings tab writes setpoints, tare and zero and confirms each by a read-back.`,
     active: true, edgeScreen: false, forceFullscreen: false, moduleId: MOD, substitutesScreenId: null, isWidget: false, ...CF } };
   const route = { id: cfg.screen.routeId, title: cfg.screen.route, path: routePath(LAYOUT), moduleId: MOD, screenId: cfg.screen.id, isMenuAccessible: true, submenu: '' };
-  scr.version = { id: vid(cfg.screen.id, design), number: '1.2.0', description: 'Weigh scale dashboard and write-back', screenId: cfg.screen.id, design };
+  scr.version = { id: vid(cfg.screen.id, design), number: '1.3.0', description: 'Weigh scale dashboard and write-back', screenId: cfg.screen.id, design };
   scr.routes = [route];
-
-  /* the shared role and policy (dashboards/access.mjs lists this screen, its menu entry and the write flow) */
-  const r = records(), { role, policy: pol } = r;
 
   const gwFlows = [FLOW_POLL, INGEST_HEALTH_FLOW].map(id => ({ id: `${GW}.${id}`, deviceGatewayId: GW, dataFlowId: id, ...CF }));
   const rec = (modelName, payload, early) => ({ api: 'application', modelName, payload, metadata: early ? { insertEarly: true } : {} });
@@ -433,11 +444,7 @@ export function build() {
       rec('DeviceGatewayDevice', links, true),
       rec('Route', [{ ...route, isFullscreen: false, navigateOnQuerystring: false, ignoreQuerystringKeys: null, ...CF }]),
       rec('DeviceGatewayDataFlow', gwFlows),
-      rec('AccessControlPolicy', [{ id: pol.id, name: pol.name, policy: pol.policy, description: pol.description, ...CF }]),
-      rec('AccessControlPolicyGroup', [{ ...r.group, ...CF }]),
-      rec('AccessControlPolicyGroupAccessControlPolicy', [{ ...r.groupPolicy, ...CF }]),
-      rec('Role', [{ id: role.id, name: role.name, description: role.description, menu: role.menu, homeScreenId: null, ...CF }]),
-      rec('RoleAccessControlPolicyGroup', [{ id: r.roleGroup.id, accessControlPolicyGroupId: r.roleGroup.accessControlPolicyGroupId, roleId: r.roleGroup.roleId, ...CF }])
+      ...Object.entries(records().access).map(([model, rows]) => rec(model, rows.map(r => ({ ...r, ...(model === 'Role' ? { homeScreenId: null } : {}), ...CF }))))
     ]
   };
 
@@ -457,11 +464,11 @@ export function build() {
     ['Screen', [cfg.screen.id], ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget']],
     ['Route', [route.id], ['id', 'title', 'path', 'moduleId', 'screenId', 'isMenuAccessible', 'submenu', 'isFullscreen', 'navigateOnQuerystring', 'ignoreQuerystringKeys']],
     ['DeviceGatewayDataFlow', gwFlows.map(x => x.id), ['id', 'deviceGatewayId', 'dataFlowId']],
-    ['AccessControlPolicy', [pol.id], ['id', 'name', 'policy', 'description']],
-    ['AccessControlPolicyGroup', [r.group.id], ['id', 'name', 'description']],
-    ['AccessControlPolicyGroupAccessControlPolicy', [r.groupPolicy.id], ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId']],
-    ['Role', [role.id], ['id', 'name', 'description', 'menu', 'homeScreenId']],
-    ['RoleAccessControlPolicyGroup', [r.roleGroup.id], ['id', 'accessControlPolicyGroupId', 'roleId']]
+    ['AccessControlPolicy', ids('AccessControlPolicy'), ['id', 'name', 'policy', 'description']],
+    ['AccessControlPolicyGroup', ids('AccessControlPolicyGroup'), ['id', 'name', 'description']],
+    ['AccessControlPolicyGroupAccessControlPolicy', ids('AccessControlPolicyGroupAccessControlPolicy'), ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId']],
+    ['Role', ids('Role'), ['id', 'name', 'description', 'menu', 'homeScreenId']],
+    ['RoleAccessControlPolicyGroup', ids('RoleAccessControlPolicyGroup'), ['id', 'accessControlPolicyGroupId', 'roleId']]
   ];
   const selections = order.map(([modelName, list, fields], i) => ({
     id: `${versionId}_${modelName}`, api: 'application', modelName, selected: list.map(id => ({ id, label: id })), fields: f(fields),

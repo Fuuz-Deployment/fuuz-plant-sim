@@ -24,7 +24,8 @@
  *
  * Changes go the way SAP Gateway wants them: GET the service root with x-csrf-token: Fetch, then send the token and the
  * session cookie with the POST. An SAP error answers { ok: false, status, error: { code, message, details } }; warnings
- * of a successful change (the sap-message header) come back as messages.
+ * of a successful change (the sap-message header) come back as messages. A POST whose answer is lost (a timeout, a
+ * gateway error) answers { ok: false, outcome: "unknown", error }: SAP may have posted it.
  */
 import fs from 'node:fs';
 import { readConfig } from '../../../fuuz/gateway.mjs';
@@ -50,11 +51,13 @@ export const SRV = {
 /*
  * Shared JSONata helpers, at the top of every call transform:
  *   $http(method, path, headers, body)  one device call -> { status, headers, body (parsed JSON), text }; throws when SAP
- *                                       cannot be reached or the logon fails (the flow's catch path answers)
+ *                                       cannot be reached or the logon fails (the flow's catch path answers), except for a
+ *                                       POST without an answer: { lost: reason }, because SAP may have posted it
  *   $get(service, rest)                 GET <root><service><rest> with sap-client
  *   $csrf(service)                      { token, cookie } from a token fetch on the service root
  *   $post(service, rest, body, session) POST with the token and the cookie
- *   $fail(r)                            { ok: false, status, error } from an SAP error body
+ *   $fail(r)                            { ok: false, status, error } from an SAP error body; outcome "unknown" for a lost answer
+ *   $lit(v)                             an OData string literal, its quotes doubled; $enc($lit(v)) in a URL
  *   $warn(r)                            the sap-message header as a list of messages
  *   $num, $date                         Edm.Decimal string -> number, /Date(ms)/ -> YYYY-MM-DD
  */
@@ -65,13 +68,14 @@ export const PRELUDE = `
       "request": $merge([{ "type": $method, "path": $path, "headers": $headers, "responseType": "text" }, $exists($body) ? { "data": $string($body) } : {}]) });
     /* the HTTP Client driver answers a non-2xx status as an HttpError with the response in error.jse_info.response */
     $er := $type($x.error) = "object" and $exists($x.error.jse_info.response.statusCode) ? $x.error.jse_info.response : undefined;
-    $x.error and $not($exists($er)) ? $error($method & " " & $path & ": " & ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error)))) : (
-      $res := $exists($er) ? $er : $x.response;
+    $res := $exists($er) ? $er : $x.response;
+    $why := $x.error and $not($exists($er)) ? ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error))) :
+      $not($exists($res)) ? "no answer" : $res.statusCode >= 502 ? "SAP system not reachable (HTTP " & $res.statusCode & ")";
+    $exists($why) ? ($method = "POST" ? { "lost": $why } : $error($method & " " & $path & ": " & $why)) : (
       $text := $type($res.body) = "string" ? $res.body : ($type($res.data) = "string" ? $res.data : undefined);
       $obj := $type($res.body) = "object" ? $res.body : ($type($res.data) = "object" ? $res.data :
         ($exists($text) and $substring($trim($text), 0, 1) = "{" ? $eval($text) : undefined));
       $res.statusCode = 401 ? $error("logon failed (HTTP 401): check the device's user, password and client") :
-      $res.statusCode >= 502 ? $error("SAP system not reachable (HTTP " & $res.statusCode & ")") :
       { "status": $res.statusCode, "headers": $res.headers, "body": $obj, "text": $text }
     )
   ) };
@@ -87,7 +91,7 @@ export const PRELUDE = `
     $http("POST", $url($svc, $rest), $merge([{ "x-csrf-token": $s.token, "Content-Type": "application/json" }, $s.cookie ? { "Cookie": $s.cookie } : {}]), $body)
   ) };
   $okr := function($r) { $r.status >= 200 and $r.status < 300 };
-  $fail := function($r) { { "ok": false, "status": $r.status, "error": $exists($r.body.error) ? {
+  $fail := function($r) { $exists($r.lost) ? { "ok": false, "outcome": "unknown", "error": $r.lost & ". SAP may have posted this: check SAP before you send it again" } : { "ok": false, "status": $r.status, "error": $exists($r.body.error) ? {
     "code": $r.body.error.code, "message": $r.body.error.message.value,
     "details": [$r.body.error.innererror.errordetails[code != $r.body.error.code or message != $r.body.error.message.value].{ "code": code, "message": message, "severity": severity, "target": target }]
   } : { "code": "HTTP " & $r.status, "message": $substring($string($r.text), 0, 300) } } };
@@ -95,6 +99,7 @@ export const PRELUDE = `
   $num := function($v) { $exists($v) and $v != null and $v != "" ? $number($v) : 0 };
   $date := function($v) { $type($v) = "string" and $contains($v, "/Date(") ? $substring($fromMillis($number($match($v, /-?[0-9]+/)[0].match)), 0, 10) : null };
   $enc := $encodeUrlComponent;
+  $lit := function($v) { "'" & $replace($string($v), "'", "''") & "'" };
   $str := function($v) { $exists($v) and $v != null ? $string($v) : "" };`;
 
 /* each flow's work, with $ = the request payload; it returns the response data */
@@ -112,7 +117,7 @@ export const WORK = {
     text: 'Production orders of a plant from SAP S/4HANA (API_PRODUCTION_ORDER_2_SRV, A_ProductionOrder_2 with its system status). Input { plant?, material?, status? } (status: REL, CRTD, TECO, …).',
     body: `
   $plant := $.plant ? $string($.plant) : ${PLANT};
-  $f := "ProductionPlant eq '" & $plant & "'" & ($.material ? " and Material eq '" & $string($.material) & "'" : "");
+  $f := "ProductionPlant eq " & $lit($plant) & ($.material ? " and Material eq " & $lit($.material) : "");
   $r := $get("${SRV.PO}", "/A_ProductionOrder_2?$filter=" & $enc($f) & "&$expand=to_ProductionOrderStatus&$orderby=ManufacturingOrder");
   $okr($r) ? (
     $st := $.status ? $uppercase($string($.status)) : undefined;
@@ -131,7 +136,7 @@ export const WORK = {
     body: `
   $n := $str($.order);
   $n = "" ? $error("order is required") : (
-    $r := $get("${SRV.PO}", "/A_ProductionOrder_2('" & $enc($n) & "')?$expand=to_ProductionOrderItem,to_ProductionOrderOperation,to_ProductionOrderStatus");
+    $r := $get("${SRV.PO}", "/A_ProductionOrder_2(" & $enc($lit($n)) & ")?$expand=to_ProductionOrderItem,to_ProductionOrderOperation,to_ProductionOrderStatus");
     $okr($r) ? (
       $h := $r.body.d;
       {
@@ -155,7 +160,7 @@ export const WORK = {
     text: 'Storage location stock from SAP S/4HANA (API_MATERIAL_STOCK_SRV, A_MatlStkInAcctMod). Input { plant?, material?, storageLocation? }.',
     body: `
   $plant := $.plant ? $string($.plant) : ${PLANT};
-  $f := "Plant eq '" & $plant & "'" & ($.material ? " and Material eq '" & $string($.material) & "'" : "") & ($.storageLocation ? " and StorageLocation eq '" & $string($.storageLocation) & "'" : "");
+  $f := "Plant eq " & $lit($plant) & ($.material ? " and Material eq " & $lit($.material) : "") & ($.storageLocation ? " and StorageLocation eq " & $lit($.storageLocation) : "");
   $r := $get("${SRV.STOCK}", "/A_MatlStkInAcctMod?$filter=" & $enc($f));
   $okr($r) ? (
     $rows := [$r.body.d.results.{ "material": Material, "plant": Plant, "storageLocation": StorageLocation, "batch": Batch, "stockType": InventoryStockType,
@@ -164,7 +169,7 @@ export const WORK = {
   ) : $fail($r)`
   },
   simsSapS4Confirm: {
-    text: 'Confirms an operation of a production order in SAP S/4HANA (POST ProdnOrdConf2 on API_PROD_ORDER_CONFIRMATION_2_SRV; backflushes the components unless noGoodsMovements). Input { order, operation, yield, scrap?, final?, text?, noGoodsMovements? }.',
+    text: 'Confirms an operation of a production order in SAP S/4HANA (POST ProdnOrdConf2 on API_PROD_ORDER_CONFIRMATION_2_SRV; backflushes the components unless noGoodsMovements). Input { order, operation, yield, scrap?, final?, text?, noGoodsMovements? }. A lost answer comes back as outcome unknown: check SAP before sending it again.',
     body: `
   $b := $merge([
     { "OrderID": $str($.order), "OrderOperation": $str($.operation), "ConfirmationYieldQuantity": $exists($.yield) ? $string($.yield) : "0",
@@ -180,7 +185,7 @@ export const WORK = {
   ) : $merge([$fail($r), { "order": $b.OrderID, "operation": $b.OrderOperation }])`
   },
   simsSapS4GoodsMovement: {
-    text: 'Posts a goods movement in SAP S/4HANA (POST A_MaterialDocumentHeader with its items, API_MATERIAL_DOCUMENT_SRV): 101 receipt for an order, 261 issue to an order, 201 to a cost center, 311 transfer, 561 initial entry. Input { movementType, material, quantity, storageLocation, plant?, order?, receivingStorageLocation?, costCenter?, unit? } or { code?, items: [...] }; headerText?, reference?. All items post or none.',
+    text: 'Posts a goods movement in SAP S/4HANA (POST A_MaterialDocumentHeader with its items, API_MATERIAL_DOCUMENT_SRV): 101 receipt for an order, 261 issue to an order, 201 to a cost center, 311 transfer, 561 initial entry. Input { movementType, material, quantity, storageLocation, plant?, order?, receivingStorageLocation?, costCenter?, unit? } or { code?, items: [...] }; headerText?, reference?. All items post or none. A lost answer comes back as outcome unknown: check SAP before sending it again.',
     body: `
   $codes := { "101": "02", "102": "02", "261": "03", "262": "03", "201": "03", "202": "03", "551": "03", "552": "03", "311": "04", "312": "04", "501": "05", "502": "05", "561": "05", "562": "05" };
   $in := $exists($.items) ? $.items : [$];
@@ -214,7 +219,7 @@ export const WORK = {
   ) : $fail($r)`
   },
   simsSapS4WarehouseTaskCreate: {
-    text: 'Creates a warehouse task in SAP S/4HANA EWM (POST WarehouseTask on API_WAREHOUSE_ORDER_TASK) from a source to a destination bin, optionally picking for an outbound delivery item, and with confirm true confirms it at once (ConfirmWarehouseTaskExact). Input { product, quantity, sourceBin, destinationBin, delivery?, deliveryItem?, processType?, warehouse?, confirm? }.',
+    text: 'Creates a warehouse task in SAP S/4HANA EWM (POST WarehouseTask on API_WAREHOUSE_ORDER_TASK) from a source to a destination bin, optionally picking for an outbound delivery item, and with confirm true confirms it at once (ConfirmWarehouseTaskExact). Input { product, quantity, sourceBin, destinationBin, delivery?, deliveryItem?, processType?, warehouse?, confirm? }. A lost answer comes back as outcome unknown: check SAP before sending it again.',
     body: `
   $wh := $.warehouse ? $string($.warehouse) : ${WH};
   $b := $merge([
@@ -227,28 +232,28 @@ export const WORK = {
   $r := $post("${SRV.WT}", "/WarehouseTask", $b, $s);
   $okr($r) ? (
     $t := $r.body.d;
-    $c := $.confirm = true ? $post("${SRV.WT}", "/ConfirmWarehouseTaskExact?Warehouse='" & $enc($wh) & "'&WarehouseTask='" & $t.WarehouseTask & "'&WarehouseTaskItem='" & $t.WarehouseTaskItem & "'", undefined, $s) : undefined;
+    $c := $.confirm = true ? $post("${SRV.WT}", "/ConfirmWarehouseTaskExact?Warehouse=" & $enc($lit($wh)) & "&WarehouseTask='" & $t.WarehouseTask & "'&WarehouseTaskItem='" & $t.WarehouseTaskItem & "'", undefined, $s) : undefined;
     $done := $exists($c) and $okr($c);
     $merge([
       { "ok": $exists($c) ? $done : true, "warehouse": $t.Warehouse, "task": $t.WarehouseTask, "item": $t.WarehouseTaskItem, "warehouseOrder": $t.WarehouseOrder,
         "processType": $t.WarehouseProcessType, "product": $t.ProductName, "quantity": $num($t.TargetQuantityInBaseUnit), "unit": $t.BaseUnit,
         "sourceBin": $t.SourceStorageBin, "destinationBin": $t.DestinationStorageBin,
         "status": $done ? $c.body.d.WarehouseTaskStatus : $t.WarehouseTaskStatus, "confirmed": $done },
-      $exists($c) and $not($done) ? { "confirmError": $fail($c).error } : {}
+      $exists($c) and $not($done) ? ( $e := $fail($c); { "confirmError": $e.error, "outcome": $e.outcome } ) : {}
     ])
   ) : $fail($r)`
   },
   simsSapS4WarehouseTaskConfirm: {
-    text: 'Confirms a warehouse task in SAP S/4HANA EWM (API_WAREHOUSE_ORDER_TASK): ConfirmWarehouseTaskExact, or ConfirmWarehouseTaskProduct when quantity, destinationBin or exceptionCode is given (less than the target needs exceptionCode DIFF, another bin CHBD). Input { task, item?, warehouse?, quantity?, unit?, destinationBin?, exceptionCode? }.',
+    text: 'Confirms a warehouse task in SAP S/4HANA EWM (API_WAREHOUSE_ORDER_TASK): ConfirmWarehouseTaskExact, or ConfirmWarehouseTaskProduct when quantity, destinationBin or exceptionCode is given (less than the target needs exceptionCode DIFF, another bin CHBD). Input { task, item?, warehouse?, quantity?, unit?, destinationBin?, exceptionCode? }. A lost answer comes back as outcome unknown: check SAP before sending it again.',
     body: `
   $wh := $.warehouse ? $string($.warehouse) : ${WH};
-  $key := "Warehouse='" & $enc($wh) & "'&WarehouseTask='" & $enc($str($.task)) & "'&WarehouseTaskItem='" & ($.item ? $enc($string($.item)) : "0001") & "'";
+  $key := "Warehouse=" & $enc($lit($wh)) & "&WarehouseTask=" & $enc($lit($str($.task))) & "&WarehouseTaskItem=" & $enc($lit($.item ? $.item : "0001"));
   $product := $exists($.quantity) or $exists($.destinationBin) or $exists($.exceptionCode);
   $q := $product ? $join([
-    $exists($.quantity) ? "&ActualQuantityInAltvUnit=" & $string($.quantity) & "M" : "",
-    $.unit ? "&AlternativeUnit='" & $enc($string($.unit)) & "'" : "",
-    $.destinationBin ? "&DestinationStorageBin='" & $enc($string($.destinationBin)) & "'" : "",
-    $.exceptionCode ? "&WarehouseTaskExceptionCode='" & $enc($uppercase($string($.exceptionCode))) & "'" : ""
+    $exists($.quantity) ? "&ActualQuantityInAltvUnit=" & $enc($string($.quantity)) & "M" : "",
+    $.unit ? "&AlternativeUnit=" & $enc($lit($.unit)) : "",
+    $.destinationBin ? "&DestinationStorageBin=" & $enc($lit($.destinationBin)) : "",
+    $.exceptionCode ? "&WarehouseTaskExceptionCode=" & $enc($lit($uppercase($string($.exceptionCode)))) : ""
   ]) : "";
   $r := $post("${SRV.WT}", "/" & ($product ? "ConfirmWarehouseTaskProduct" : "ConfirmWarehouseTaskExact") & "?" & $key & $q, undefined, undefined);
   $okr($r) ? (
@@ -259,10 +264,10 @@ export const WORK = {
   ) : $merge([$fail($r), { "task": $str($.task) }])`
   },
   simsSapS4PostGoodsIssue: {
-    text: 'Posts the goods issue of an outbound delivery in SAP S/4HANA (PostGoodsIssue on API_OUTBOUND_DELIVERY_SRV; the delivery must be completely picked). Input { delivery }.',
+    text: 'Posts the goods issue of an outbound delivery in SAP S/4HANA (PostGoodsIssue on API_OUTBOUND_DELIVERY_SRV; the delivery must be completely picked). Input { delivery }. A lost answer comes back as outcome unknown: check SAP before sending it again.',
     body: `
   $n := $str($.delivery);
-  $r := $post("${SRV.DLV}", "/PostGoodsIssue?DeliveryDocument='" & $enc($n) & "'", undefined, undefined);
+  $r := $post("${SRV.DLV}", "/PostGoodsIssue?DeliveryDocument=" & $enc($lit($n)), undefined, undefined);
   $okr($r) ? (
     $d := $r.body.d;
     { "ok": true, "delivery": $d.DeliveryDocument, "goodsMovementStatus": $d.OverallGoodsMovementStatus, "date": $date($d.ActualGoodsMovementDate), "messages": $warn($r) }
@@ -271,14 +276,18 @@ export const WORK = {
 };
 
 export const transformOf = id => `(${PRELUDE}\n${WORK[id].body}\n)`;
-export const FAIL_TRANSFORM = `{ "ok": false, "error": ${reason('SAP did not answer')} }`;
+/* the catch path. A change that stopped anywhere but at the logon or the token fetch may have been posted */
+const BEFORE_POST = '/^(GET |logon failed)/';
+export const failTransform = id => (WORK[id].body.includes('$post(')
+  ? `( $why := ${reason('SAP did not answer')}; $merge([{ "ok": false, "error": $why }, $contains($why, ${BEFORE_POST}) ? {} : { "outcome": "unknown" }]) )`
+  : `{ "ok": false, "error": ${reason('SAP did not answer')} }`);
 
 function flow(id) {
   const nodes = [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },
     { id: 'try', name: 'Try SAP', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['call'], catchNextNodes: ['fail'] } },
     { id: 'call', name: 'Call SAP S/4HANA (OData V2)', type: 'transform', logging: LOG, data: { transform: transformOf(id), nextNodes: ['resp'] } },
-    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: FAIL_TRANSFORM, nextNodes: ['resp'] } },
+    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: failTransform(id), nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ];
   return { id, header: { name: id, dataFlowTypeId: 'System', moduleId: cfg.module, active: true, logLevelId: 'Info', description: WORK[id].text }, nodes, bindToGateway: false };

@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/opcua-food-plant",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "OPC UA food plant simulator: a dairy with HTST, CIP and a PackML (OPC 30050) packaging line.",

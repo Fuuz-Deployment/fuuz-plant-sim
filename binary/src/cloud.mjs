@@ -10,7 +10,7 @@
  * - It forwards only the routes in cloud-routes.mjs, for exposed simulators, to 127.0.0.1.
  * - Every request: Authorization: Bearer <kojo key> (cloud-keys.mjs), the key allowed for that
  *   simulator (and read-write for a write of a named field); else 401 with no detail. Failed attempts
- *   are logged without the key and rate-limited per source. Bodies up to 64 KB, per-source and
+ *   are logged without the key and rate-limited per source. Bodies up to 64 KB, per-key and
  *   per-simulator rate limits, a response timeout.
  * - A simulator's own credentials (SAP's Basic user) go in X-Sim-Authorization, which the listener
  *   sends on as Authorization; the Kōjō key is never sent on.
@@ -35,7 +35,7 @@ import { allow, refusal, describeFaces, facesFor, examplePath } from './cloud-ro
 import { LocalProvider, CloudflaredProvider } from './cloud-tunnel.mjs';
 
 export const DEFAULT_CLOUD_PORT = 4895;
-export const LIMITS = { bodyBytes: 64 * 1024, perSourcePerMin: 300, perSimPerMin: 600, failsPerSourcePerMin: 10, timeoutMs: 15000, requestTimeoutMs: 10000, testTimeoutMs: 10000 };
+export const LIMITS = { bodyBytes: 64 * 1024, perKeyPerMin: 300, perSimPerMin: 600, failsPerSourcePerMin: 10, timeoutMs: 15000, requestTimeoutMs: 10000, testTimeoutMs: 10000 };
 const LOG_KEEP = 500;
 
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -110,7 +110,7 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
 
   const ring = [];
   const totals = { requests: 0, ok: 0, refused: 0, since: new Date(now()).toISOString() };
-  const perSource = rateLimiter(L.perSourcePerMin, 60000, now), perSim = rateLimiter(L.perSimPerMin, 60000, now), fails = rateLimiter(L.failsPerSourcePerMin, 60000, now);
+  const perKey = rateLimiter(L.perKeyPerMin, 60000, now), perSim = rateLimiter(L.perSimPerMin, 60000, now), fails = rateLimiter(L.failsPerSourcePerMin, 60000, now);
   const record = e => { ring.push(e); if (ring.length > LOG_KEEP) { ring.shift(); } };
   /* marks Kōjō's own tunnel test in the request log, so the page can tell a request from Fuuz */
   const selfTest = crypto.randomBytes(16).toString('hex');
@@ -143,15 +143,17 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
       log('[cloud] refused ' + src + ' ' + req.method + ' ' + entry.path + ' (' + reason + ')');
       return done(401, { error: 'unauthorized' }, reason, { 'www-authenticate': 'Bearer' });
     };
-    if (!perSource.hit(src)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (source)', { 'retry-after': String(perSource.retryAfter(src)) }); }
-    if (!u) { req.resume(); return deny('bad url'); }
-    const len = Number(req.headers['content-length'] || 0);
-    if (len > L.bodyBytes) { req.resume(); return done(413, { error: 'too large' }, 'body over ' + L.bodyBytes + ' bytes'); }
-
+    /* the key first: requests without a good one count against their source only, never against a key's own limit. With a
+       tunnel of your own every request comes from 127.0.0.1 */
     const v = keys.validate(bearer(req.headers.authorization));
     entry.key = v.key ? v.key.id + ' (' + v.key.label + ')' : null;
     entry.keyId = v.key?.id || null;
     if (!v.ok) { req.resume(); return deny('key: ' + v.reason); }
+    if (!perKey.hit(v.key.id)) { req.resume(); return done(429, { error: 'too many requests' }, 'rate limited (key)', { 'retry-after': String(perKey.retryAfter(v.key.id)) }); }
+    if (!u) { req.resume(); return deny('bad url'); }
+    const len = Number(req.headers['content-length'] || 0);
+    if (len > L.bodyBytes) { req.resume(); return done(413, { error: 'too large' }, 'body over ' + L.bodyBytes + ' bytes'); }
+
     const m = /^\/s\/([a-z0-9][a-z0-9._-]{0,80})\/(.+)$/.exec(u.pathname);
     if (!m) { req.resume(); return deny('not a simulator path'); }
     const simId = m[1];

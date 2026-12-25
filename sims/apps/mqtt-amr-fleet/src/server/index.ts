@@ -30,6 +30,7 @@
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { apiSecurity, originAllowed } from '@fuuz-sims/sdk';
 import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
 import { Conn, sleep } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { ConnHost, ConnSettings } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
@@ -365,7 +366,7 @@ export class FleetPublisher {
     /* opts.restPort (tests: 0 = any free port) wins; settings.restPort 0 = off */
     const port = this.restPortOverride !== undefined ? +this.restPortOverride : +this.settings().restPort;
     if (this.restPortOverride === undefined && !port) { return; }
-    const f = this.fleet;
+    const f = this.fleet, { origins } = apiSecurity();
     const send = (res: http.ServerResponse, code: number, body: unknown): void => { res.writeHead(code, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(body)); };
     const robotView = (r: Robot) => ({ serial: r.serial, type: r.type, model: r.T.seriesName, manufacturer: r.T.manufacturer, state: r.state, mode: r.mode, battery: Math.round(r.battery * 10) / 10, charging: r.charging,
       position: { x: r.x, y: r.y, theta: r.theta, mapId: SITE.mapId, initialized: !r.lost }, speed: r.v, node: r.node, missionId: r.mission?.id || null, orderId: r.order && !r.order.done ? r.order.orderId : null,
@@ -381,7 +382,10 @@ export class FleetPublisher {
       const l = this.sim.link();
       if (!l.powered || !l.up || !l.accept) { req.socket.destroy(); return; }
       try {
-        if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,DELETE' }); res.end(); return; }
+        /* a page on another site may read, not change the fleet; a client that sends no Origin (Fuuz, a script) may do both */
+        const { origin, host } = req.headers, allowed = originAllowed(origin, host, origins);
+        if (req.method === 'OPTIONS') { res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': allowed ? 'GET,POST,DELETE' : 'GET' }); res.end(); return; }
+        if (method !== 'GET' && !allowed) { return send(res, 403, { error: `origin ${origin} may not change this fleet (SIM_ALLOWED_ORIGINS)` }); }
         /* the root and /api/v1 answer like /status: an HTTP client's connection check (Fuuz HTTPClient) requests the base URL */
         if (method === 'GET' && (p === '' || p === '/api/v1' || p === '/api/v1/status')) { return send(res, 200, { site: SITE.name, mapId: SITE.mapId, robots: ROBOTS.length, vda5050: VDA_VERSION, running: this.sim.isRunning() }); }
         if (method === 'GET' && p === '/api/v1/kpi') { return send(res, 200, f.kpi()); }

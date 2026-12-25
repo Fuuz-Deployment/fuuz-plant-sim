@@ -24,7 +24,7 @@ This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 3. You pair the gateway with your tenant once, then install each simulator's Fuuz package into that tenant from the
    install URL the app shows. Its dashboard goes live straight away.
 4. Every simulator and every package has its own version. A suite release ships the current version of every
-   simulator; the app updates the ones you installed.
+   simulator. The app shows which of the ones you installed have an update; **Update all** installs them.
 
 ## Why use them
 
@@ -65,7 +65,7 @@ The app is not signed with a Microsoft or Apple certificate, so the first start 
 - **macOS**: in Terminal, in the download folder, for example `chmod +x fuuz-sim-darwin-arm64 && xattr -c fuuz-sim-darwin-arm64 && ./fuuz-sim-darwin-arm64`.
 - **Linux**: `chmod +x fuuz-sim-linux-x64 && ./fuuz-sim-linux-x64`.
 
-`SHA256SUMS` in the release lists every file's checksum. In the dashboard, pick simulators (or a bundle) and turn them on.
+In the dashboard, pick simulators (or a bundle) and turn them on.
 
 The Fuuz gateway and the MQTT broker run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
 Linux; OrbStack, Colima and Rancher Desktop work too). Each is one compose file in the suite's release:
@@ -89,6 +89,9 @@ The broker is needed only for the simulators that publish MQTT. Both listen only
 
 ### Everything in Docker
 
+Give Docker about 1.5 GB of memory plus 130 MB for each simulator you turn on (the historian needs 750 MB), or 8 GB for all
+of them. In Docker Desktop: Settings › Resources.
+
 Download [kojo.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/kojo.compose.yml) and, in its folder:
 
 ```
@@ -98,14 +101,46 @@ docker compose -f kojo.compose.yml up -d
 It starts Fuuz Kōjō (http://localhost:4880), the gateway (http://localhost:5990) and the broker, and creates its own
 networks. Do not run it next to the app or the two files above: they use the same ports. `down` keeps the simulators and the
 pairing, `down -v` deletes them. After a restart or an update, the simulators
-that were on start again by themselves.
+that were on start again by themselves. If the gateway ever reaches 2 GB of memory, Docker starts it again with its pairing
+kept; `GATEWAY_MEM_LIMIT=4g` allows more.
 
 To update: `docker compose -f kojo.compose.yml down`, download the new file over the old one, then
-`docker compose -f kojo.compose.yml pull` and `docker compose -f kojo.compose.yml up -d`.
+`docker compose -f kojo.compose.yml pull` and `docker compose -f kojo.compose.yml up -d`. Then update the simulators: in
+Kōjō, All simulators › Install and update › **Update all**. Any change you made in the old file (a port line you deleted)
+has to be made in the new one; settings in a `.env` file stay.
 
 If Docker says a port is already in use, delete that port's line under `kojo:` in the file: the gateway still reaches the
 simulator. For the gateway, its console and the broker, choose other ports instead: set `GATEWAY_PORT`, `CONSOLE_PORT`,
 `MQTT_BROKER_PORT` or `MQTT_BROKER_WS_PORT` before `up -d`, or put them in a `.env` file next to the compose file.
+
+### Open it to other computers
+
+In Docker everything answers this computer only. Set these before `up -d`, or in a `.env` file next to the compose file:
+
+| Setting | Opens |
+|---|---|
+| `SIMS_BIND=0.0.0.0` | the MQTT broker, and with `kojo.compose.yml` the simulators and their pages. The broker and most simulators ask for no password |
+| `GATEWAY_BIND=0.0.0.0` | the gateway and its console. Set `CONSOLE_TOKEN` to a password of your own as well: without it, the console shows its pages but changes nothing |
+
+Up to 1.0.5, `SIMS_BIND` opened the gateway and its console too. Kōjō's own dashboard is never opened by these. It also
+refuses the other containers on Kōjō's networks, but with Docker Desktop a container may still reach this computer's own
+ports through Docker's address for it, so run only containers you trust.
+
+### Check a download
+
+`SHA256SUMS` in the release lists every file's checksum and `SHA256SUMS.sig` is Fuuz's signature over that list. To check
+the files you downloaded, put both next to them and run this in a terminal with OpenSSL 3 (on a Mac `brew install openssl`,
+on Windows Git Bash). It should say `Signature Verified Successfully`, then `OK` for each file:
+
+```bash
+# is the list from Fuuz? then, are the files the ones in it?
+echo 'MCowBQYDK2VwAyEAUhMmifUyvfBVGG3Ef5/hZ4ZlMQbNnRd3edqbJzTkm1c=' | openssl base64 -d -A -out fuuz.key
+head -n 1 SHA256SUMS.sig | openssl base64 -d -A -out fuuz.sig
+openssl pkeyutl -verify -pubin -keyform DER -inkey fuuz.key -rawin -in SHA256SUMS -sigfile fuuz.sig
+shasum -a 256 --ignore-missing -c SHA256SUMS
+```
+
+The app checks the simulators it installs by itself.
 
 ### Connect to Fuuz
 

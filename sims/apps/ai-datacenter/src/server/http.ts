@@ -16,13 +16,13 @@
 import http from 'node:http';
 import type { IncomingMessage, OutgoingHttpHeaders, Server, ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
+import { followLink } from '@fuuz-sims/sdk';
 import type { ClientHandle, Simulator } from '@fuuz-sims/sdk';
 import { query, promValue, PromQLError, PromQLTimeout } from './promql.ts';
 import type { Labels, Series } from './promql.ts';
 import { DRIVER, FB_TOTAL_MIB, GPU_MODEL, MEM_MHZ, GPUS_PER_TRAY, REASON, hostsOf, workOn } from '../model.ts';
 import type { DataCenterModel, Gpu, Snapshot } from '../model.ts';
 import { decodePromQuery, promTime } from '../schemas.ts';
-import { followLink } from './link.ts';
 
 const safeDecode = (v: string) => { try { return decodeURIComponent(v); } catch { return v; } };
 
@@ -133,7 +133,12 @@ function face(sim: Simulator, name: string, port: number, handler: Handler): Fac
     if (sim.log.on) { sim.log.add({ dir: 'in', client: c?.id, summary: `${name} ${req.method} ${url.pathname}${url.search.length > 1 ? ' ' + safeDecode(url.search).slice(0, 160) : ''}` }); }
     if (l.error) { c?.error('injected protocol error'); res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Service Unavailable\n'); return; }
     let body = '';
-    if (req.method === 'POST') { for await (const ch of req) { body += ch; if (body.length > 1e6) { break; } } }
+    if (req.method === 'POST') {
+      let size = 0;
+      /* a body that is too large is read to its end but not kept: a client still sending would not see the answer */
+      try { for await (const ch of req) { size += ch.length; if (size <= 1e6) { body += ch; } } } catch { return; }   /* the client went away mid-request */
+      if (size > 1e6) { res.writeHead(413, { 'Content-Type': 'text/plain', connection: 'close' }); res.end('request entity too large\n'); return; }
+    }
     try {
       const r = await handler(req, url, body);
       const status = r.status || 200;

@@ -17,7 +17,8 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import type { Link, Sim } from '@fuuz-sims/sdk';
+import { followLink, keepAlive, requestQueue } from '@fuuz-sims/sdk';
+import type { Sim } from '@fuuz-sims/sdk';
 import { structFields } from '../ecc/ddic.ts';
 import { RfcError, RFC_RC } from '../ecc/abap.ts';
 import type { RfcInfo } from '../ecc/abap.ts';
@@ -91,11 +92,16 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
   const onSocket = (socket: Socket): void => {
     if (!sim.link().accept) { socket.destroy(); return; }
     sockets.add(socket);
+    keepAlive(socket);
     const remote = `${socket.remoteAddress}:${socket.remotePort}`;
     const client = sim.clients.add({ protocol: 'rfc', remote, kick: () => socket.destroy() });
     const decoder = new NiDecoder(PRE_LOGON_BYTES);
     const st: { phase: string; conversationId: Buffer; connIdx: number; conn: Conn | null; session: Buffer; stream: Buffer[] | null; streamed: number; openedAt: number; lastAt: number } = { phase: 'gateway', conversationId: Buffer.from(String(++convSeq % 1e8).padStart(8, '0'), 'latin1'), connIdx: (convSeq % 9000) + 1, conn: null, session: Buffer.alloc(16), stream: null, streamed: 0, openedAt: Date.now(), lastAt: Date.now() };
-    let queue: Promise<void> = Promise.resolve();
+    const push = requestQueue(socket, e => {
+      log('error', client.id, `RFC protocol error: ${e.message}`);
+      client.error(e.message);
+      socket.destroy();
+    });
     let closed = false;
 
     const write = (payload: Buffer): void => { if (!socket.destroyed) { socket.write(niFrame(payload)); } };
@@ -124,13 +130,7 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
     socket.on('data', (chunk: Buffer) => {
       let frames: Buffer[];
       try { frames = decoder.push(chunk); } catch (e) { log('error', client.id, `NI: ${(e as Error).message}`); socket.destroy(); return; }
-      for (const f of frames) {
-        queue = queue.then(() => handle(f)).catch((e: unknown) => {
-          log('error', client.id, `RFC protocol error: ${(e as Error).message}`);
-          client.error((e as Error).message);
-          socket.destroy();
-        });
-      }
+      for (const f of frames) { push(() => handle(f)); }
     });
     socket.on('error', () => {});
     socket.on('close', () => finish('connection closed'));
@@ -368,9 +368,10 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
 
   const listen = (): Promise<void> => new Promise((resolve, reject) => {
     const srv = net.createServer(onSocket);
+    const failed = (e: Error) => { server = null; reject(e); };
     server = srv;
-    srv.once('error', reject);
-    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; srv.off('error', reject); srv.on('error', (e: Error) => console.error('[sap-ecc] RFC listener: ' + e.message)); resolve(); });
+    srv.once('error', failed);
+    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; srv.off('error', failed); srv.on('error', (e: Error) => console.error('[sap-ecc] RFC listener: ' + e.message)); resolve(); });
   });
   const close = (): Promise<void> => new Promise(resolve => {
     for (const s of sockets) { s.destroy(); }
@@ -379,17 +380,17 @@ export async function startRfcServer(sim: Sim, sys: EccSystem, { port = 3300, ho
     const s = server; server = null;
     s.close(() => resolve());
   });
-  const onLink = async (l: Link): Promise<void> => {
+  const link = followLink(sim, 'classic RFC', async () => {
+    const l = sim.link();
     if (!l.powered) { await close(); return; }
     if (!server) { await listen(); }
     if (!l.up) { for (const s of sockets) { s.destroy(); } }
-  };
-  sim.on('link', onLink);
+  });
   if (sim.link().powered) { await listen(); }
   console.log(`[${sim.app.id}] classic RFC (gateway sapgw${sysnr()}) on ${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
   return {
     get port() { return port; },
-    close: async () => { sim.off('link', onLink); await close(); }
+    close: async () => { await link.stop(); await close(); }
   };
 }
 

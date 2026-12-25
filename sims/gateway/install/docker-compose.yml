@@ -27,6 +27,9 @@
 #
 # Update the gateway:  docker compose -p fuuz-sims-gateway pull gateway && docker compose -p fuuz-sims-gateway up -d
 #   (to make the new gateway download its own drivers, remove the gateway-drivers volume before `up`).
+# Logs: every service keeps at most 30 MB (docker logs); the gateway alone writes about 200 MB a day with every simulator on.
+# Memory: the gateway uses about 0.9 GB with every simulator on. At GATEWAY_MEM_LIMIT (2g) Docker ends it and starts it
+# again, pairing kept, before it takes the memory of everything else in Docker.
 # The pairing lives in the gateway-data volume: `down` keeps it, `down -v` forgets it.
 
 name: fuuz-sims-gateway
@@ -38,7 +41,7 @@ services:
   # 1 s, because Docker's DNS closes idle TCP connections and a reused one failed large answers (S3's: the gateway could
   # not download drivers, "getaddrinfo ENOTFOUND mfgx-public.s3.amazonaws.com").
   init:
-    image: busybox:1.37
+    image: busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
     command:
       - sh
       - -c
@@ -81,11 +84,13 @@ services:
         # Only POSIX sh, grep, tail, sed, date and stat: the gateway image has no curl, ps or node.
 
         MODE=$${SIMS_WATCHDOG:-on}
-        [ "$$MODE" = off ] || [ "$$MODE" = 0 ] && { echo "watchdog off"; exit 0; }
         DATA=$${SIMS_WATCHDOG_DATA:-/root/.fuuzdevicegateway}
+        : > "$$DATA/.sims-gateway-beat"                             # the gateway runs: its console waits for this (server.mjs)
+        [ "$$MODE" = off ] || [ "$$MODE" = 0 ] && { echo "watchdog off"; exit 0; }
         LOGS=$${SIMS_WATCHDOG_LOGS:-$$DATA/logs}
         HIST=$${SIMS_WATCHDOG_HISTORY:-$$DATA/sims-watchdog.log}
-        STATE=$${SIMS_WATCHDOG_STATE:-/tmp/sims-watchdog}           # /tmp: forgotten when the container restarts, as it should be
+        STATE=$${SIMS_WATCHDOG_STATE:-/run/sims-watchdog}           # a tmpfs (docker-compose.yml): empty again when the container restarts,
+                                                                   # so a new gateway is not judged by the SIGTERM of the one before
         STALL=$${SIMS_WATCHDOG_STALL_SEC:-300}
         GAP=$${SIMS_WATCHDOG_GAP_SEC:-1800}
         KILL=$${SIMS_WATCHDOG_KILL:-kill}                           # tests swap this for a stub
@@ -181,7 +186,8 @@ services:
     restart: "no"
 
   dns:
-    image: coredns/coredns:1.12.1
+    image: coredns/coredns:1.12.1@sha256:e8c262566636e6bc340ece6473b0eed193cad045384401529721ddbe6463d31c
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     command: ["-conf", "/config/Corefile"]
     volumes: ["proxy-config:/config:ro"]
     depends_on: { init: { condition: service_completed_successfully } }
@@ -190,7 +196,8 @@ services:
     restart: unless-stopped
 
   proxy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     command: ["caddy", "run", "--config", "/sims-proxy/Caddyfile", "--adapter", "caddyfile", "--watch"]
     # not /etc/caddy: Docker fills an empty volume from the image, and the init would then keep Caddy's sample site
     volumes: ["proxy-config:/sims-proxy:ro", "proxy-data:/data"]
@@ -211,16 +218,21 @@ services:
     hostname: sims-gateway
     command: /fuuzdevicegateway/fuuzdevicegateway
     stop_grace_period: 60s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
+    mem_limit: ${GATEWAY_MEM_LIMIT:-2g}
+    memswap_limit: ${GATEWAY_MEM_LIMIT:-2g}      # the same: no swap on top
     # this computer only: the gateway UI pairs the gateway to a Fuuz account, and the console changes where the gateway sends
-    # its Fuuz traffic and cuts its WAN. SIMS_BIND=0.0.0.0 opens both to the network (a lab machine reached remotely).
+    # its Fuuz traffic and cuts its WAN. GATEWAY_BIND=0.0.0.0 opens both to the network (a lab machine reached remotely): set
+    # CONSOLE_TOKEN too, without it the console then changes nothing. SIMS_BIND does not open them.
     ports:
-      - "${SIMS_BIND:-127.0.0.1}:${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"
-      - "${SIMS_BIND:-127.0.0.1}:${CONSOLE_PORT:-4860}:4860"        # the console (shares this network namespace), not the gateway UI
+      - "${GATEWAY_BIND:-127.0.0.1}:${GATEWAY_PORT:-5990}:${GATEWAY_PORT:-5990}"
+      - "${GATEWAY_BIND:-127.0.0.1}:${CONSOLE_PORT:-4860}:4860"        # the console (shares this network namespace), not the gateway UI
     environment:
       NODE_ENV: production
       NODE_EXTRA_CA_CERTS: /proxy-data/caddy/pki/authorities/local/root.crt
       SIMS_WATCHDOG: ${SIMS_WATCHDOG:-on}
     # the watchdog (see the top of this file): restarts the gateway when a driver is stuck. Runs the script the init wrote.
+    tmpfs: ["/run/sims-watchdog"]
     healthcheck:
       test: ["CMD", "sh", "/root/.fuuzdevicegateway/sims-watchdog.sh"]
       interval: 30s
@@ -250,6 +262,7 @@ services:
   console:
     image: ${CONSOLE_IMAGE:-ghcr.io/fuuz-deployment/plant-sim-gateway-console:0.3.0}
     pull_policy: missing
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     network_mode: "service:gateway"
     cap_add: ["NET_ADMIN"]
     environment:
@@ -259,7 +272,8 @@ services:
       PROXY_IP: 172.30.0.241
       # always cut, whatever the proxy settings: the standard Fuuz clouds
       CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-}
-      # optional: changes (WAN cut, proxy settings) then need this token; set it when SIMS_BIND opens the console to the network
+      CONSOLE_BIND: ${GATEWAY_BIND:-127.0.0.1}      # where the console is published: beyond this computer, changes need the token
+      # changes (WAN cut, proxy settings) then need this token; optional while the console is on this computer only
       CONSOLE_TOKEN: ${CONSOLE_TOKEN:-}
       # extra names the console answers to, besides localhost, IP addresses and private names (.local, .lan, .ts.net)
       CONSOLE_ALLOWED_HOSTS: ${CONSOLE_ALLOWED_HOSTS:-}

@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/modbus-energy",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Energy equipment on Modbus TCP: a Schneider Link150 gateway with PowerLogic PM5560 meters, and an ABB ACS880 drive with an FENA-21 adapter.",

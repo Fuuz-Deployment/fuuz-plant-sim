@@ -6,14 +6,15 @@
 #
 # Anonymous MQTT on 1883 and MQTT over websockets on 9001. The simulators run on this computer (the fuuz-sim app) and
 # publish to mqtt://localhost:1883; the ports are published on 127.0.0.1 only (SIMS_BIND=0.0.0.0 opens them to the
-# network). The Fuuz packages' MQTT devices reach it from the gateway as mqtt-broker:1883 (172.30.0.51 on the
+# network, where anyone can then read and publish). The Fuuz packages' MQTT devices reach it from the gateway as mqtt-broker:1883 (172.30.0.51 on the
 # plant-floor network). Retained messages persist in the broker-data volume.
 
 name: fuuz-sims-broker
 
 services:
   mqtt-broker:
-    image: eclipse-mosquitto:2.1.4-alpine
+    image: eclipse-mosquitto:2.1.4-alpine@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     hostname: mqtt-broker
     # the configuration is written here, so the install needs no other file
     command:

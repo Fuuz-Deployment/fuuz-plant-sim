@@ -46,10 +46,11 @@ ranges keeps flowing, so:
 
 That is how a real cable cut looks from the plant floor.
 
-## API (port 4860, published on the `gateway` service, on this computer only)
+## API (port 4860, published on the `gateway` service, on this computer only unless `GATEWAY_BIND` opens it)
 
 Writes (`POST`, `PUT`) from another web site's page are refused (403): the API sends no CORS headers and checks the
-`Origin`, so only the console's own page, `curl` and scripts can change anything.
+`Origin`, so only the console's own page, `curl` and scripts can change anything. With `CONSOLE_TOKEN` set they need it in
+`x-console-token` (401). Opened to the network (`GATEWAY_BIND`) without a token, the console refuses every change (403).
 
 | Method | Path | Body | Returns |
 |---|---|---|---|

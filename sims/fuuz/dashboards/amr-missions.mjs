@@ -45,16 +45,23 @@ const model = (id, name, description, fields, { indices, triggers, labelField, r
 });
 
 /* A step can overtake the one before it, and one is sent again until it is acknowledged: the status never goes back, and the
-   first time of each step stays. */
+   first time of each step stays.
+   Two flows can change a mission at once, so what comes too late changes nothing: a robot assigned after another attempt
+   or after the mission ended, and a cancel of a waiting mission (it has no lastSeq) that a robot got in the meantime. */
 const FIRST = ['receivedAt', 'acknowledgedAt', 'startedAt', 'inProcessAt', 'completedAt'];
 export const KEEP_ORDER = `(
+  $attempt := $type($before.attempt) = "number" ? $before.attempt : 0;
+  $ended := $before.status in ${JSON.stringify(CLOSED)};
+  $refused := $.status = "SENT" ? $ended or $.attempt <= $attempt
+    : $.status = "WAITING" ? $ended
+    : $.status = "CANCELLED" and $not($exists($.lastSeq)) and $before.status != "WAITING";
   $late := $exists($.lastSeq) and $exists($before.lastSeq) and $before.lastSeq != null and $.lastSeq < $before.lastSeq and $.status != "SENT";
-  $merge([$, $late ? { "status": $before.status, "phase": $before.phase, "lastSeq": $before.lastSeq } : {},
+  $refused ? $merge([$keys($).( $k := $; { $k: $lookup($before, $k) } )]) : $merge([$, $exists($.attempt) and $.attempt < $attempt ? { "attempt": $attempt } : {}, $late ? { "status": $before.status, "phase": $before.phase, "lastSeq": $before.lastSeq } : {},
     ${FIRST.map(f => `$before.${f} ? { "${f}": $before.${f} } : {}`).join(',\n    ')}])
 )`;
 
 export const MODELS = [
-  model('simsAmrMission', 'SimsAmrMission', 'A mission for the simulated AMR fleet: created by a user or as a sample, given to a robot that asks, and followed until it is done. A trigger on update keeps the status from going back and keeps the first time of each step.', [
+  model('simsAmrMission', 'SimsAmrMission', 'A mission for the simulated AMR fleet: created by a user or as a sample, given to a robot that asks, and followed until it is done. A trigger on update keeps the status from going back, keeps the first time of each step, and refuses a change that comes too late.', [
     field('id', 'ID!', 'Unique identifier.', { update: false, unique: true }),
     field('number', 'String!', 'Mission number from the sequence simsAmrMissionNumber, for example F-00012. The robots and the fleet manager use it as the mission id.', { create: false, update: false, sequence: { id: 'simsAmrMissionNumber' } }),
     field('status', 'String!', 'WAITING, SENT, RECEIVED, ACKNOWLEDGED, STARTED, IN_PROCESS, COMPLETED, FAILED, CANCELLED or REJECTED.'),
@@ -103,10 +110,15 @@ export const MODELS = [
 export const SEQUENCE = { id: 'simsAmrMissionNumber', name: 'Plant Sim AMR Mission Number', type: 'String', increment: 1, prefix: 'F-', suffix: '', zeroPadding: 5, _customFields: { _externalId: null } };
 
 /* What the Plant Simulators role needs besides the shared policy (access.mjs): the mission records and their history page. */
-export const MISSION_POLICY = {
-  policy: { id: 'plantSimAmrMissions', name: 'Plant Simulators: AMR missions', description: 'Create, follow and cancel missions of the simulated AMR fleet.', policy: { statements: [
-    { effect: 'allow', actions: ['graphql:query', 'graphql:create', 'graphql:update', 'graphql:upsert', 'graphql:mutate'], resources: [`graphql:${GROUP}:${MODULE}:*`], rules: [] },
-    { effect: 'allow', actions: ['orchestration:executeFlow'], resources: ['orchestration:dataFlow:simsAmrMissionHistory'], rules: [] }
-  ] }, _customFields: { _externalId: null } },
-  join: { id: 'plantSimulatorsViewers.plantSimAmrMissions', accessControlPolicyGroupId: 'plantSimulatorsViewers', accessControlPolicyId: 'plantSimAmrMissions', _customFields: { _externalId: null } }
+const CF = { _customFields: { _externalId: null } };
+const policy = (id, name, description, statements) => ({ id, name, description, policy: { statements: statements.map(([actions, resource]) => ({ effect: 'allow', actions, resources: [resource], rules: [] })) }, ...CF });
+export const MISSION_ACCESS = {
+  AccessControlPolicy: [
+    policy('plantSimAmrMissions', 'Plant Simulators: AMR missions', 'Follow the missions of the simulated AMR fleet.', [
+      [['graphql:query'], `graphql:${GROUP}:${MODULE}:*`], [['orchestration:executeFlow'], 'orchestration:dataFlow:simsAmrMissionHistory']]),
+    policy('plantSimAmrMissionsOperate', 'Plant Simulators: AMR missions, operate', 'Create and cancel missions of the simulated AMR fleet.', [
+      [['graphql:create', 'graphql:update', 'graphql:upsert', 'graphql:mutate'], `graphql:${GROUP}:${MODULE}:*`]])
+  ],
+  AccessControlPolicyGroupAccessControlPolicy: [['plantSimulatorsViewers', 'plantSimAmrMissions'], ['plantSimulatorsOperators', 'plantSimAmrMissionsOperate']]
+    .map(([g, p]) => ({ id: `${g}.${p}`, accessControlPolicyGroupId: g, accessControlPolicyId: p, ...CF }))
 };

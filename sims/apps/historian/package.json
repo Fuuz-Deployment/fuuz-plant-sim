@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/historian",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "private": true,
   "description": "An on-premise plant historian (InfluxDB 3 Core) pre-filled with a day of 1-minute history from the distillery, dairy and auto plant simulators, plus feeders that keep appending, and the InfluxDB flows of its Fuuz package (HTTP Client device + System flows) to read history from it and write values into it.",
   "type": "module",

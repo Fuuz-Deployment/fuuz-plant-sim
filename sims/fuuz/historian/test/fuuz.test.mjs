@@ -5,6 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import jsonata from 'jsonata';
 import { build, WORK, transformOf, FAIL_TRANSFORM } from '../build.mjs';
 import { packageDefinition } from '../package.mjs';
@@ -47,4 +48,9 @@ test('a flow without a device answer fails into the catch path with a message', 
   e.registerFunction('executeDeviceFunction', async () => ({ error: { message: 'gateway offline' } }));
   await assert.rejects(e.evaluate({}), { message: /GET \/api\/v3\/query_sql: gateway offline/ });
   assert.deepEqual(JSON.parse(JSON.stringify(await jsonata(FAIL_TRANSFORM).evaluate({ tag: "x" }, { state: { lastError: { message: "x" } } }))), { ok: false, error: "x" });
+});
+
+test('the flows are the historian simulator\'s own', () => {
+  const read = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(read('../flows.mjs').split('\n').slice(2).join('\n'), read('../../../apps/historian/fuuz/flows.mjs'));
 });

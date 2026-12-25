@@ -34,7 +34,7 @@ Without `UI_PORT` the UI is on 8080. [SIMULATOR.md](SIMULATOR.md) lists the vari
    same tenant: copy its install URL from the fuuz-sim dashboard, and in Fuuz use **Package Management › Fuuz
    Packages › Manual Installation › Install From URL**. It adds 1 device, 1 device subscription, 6 data flows and 1
    screen.
-3. Give yourself the **Plant Simulators** role, then open **Torque Station Dashboard**. The simulator's own page walks through
+3. Give yourself the **Plant Simulators Operator** role (**Plant Simulators** only looks: it cannot send commands), then open **Torque Station Dashboard**. The simulator's own page walks through
    the same steps under **Connect to Fuuz**.
 
 For development, demos and training, not for production use.

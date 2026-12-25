@@ -9,6 +9,7 @@ import net from 'node:net';
 import { main } from '../src/main.ts';
 import { ZplStream, quantityOf } from '../src/server/zpl.ts';
 import { renderZpl } from '../src/render.ts';
+import { keepAliveMs, bytesTaken } from '../../../core/test/sockets.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zpl-'));
 let ctx, port, base;
@@ -253,4 +254,24 @@ test('a port taken while the power is off is tried again until it is free', asyn
   } finally { await new Promise(r => taken.close(r)); }
   await sleep(2500);
   assert.equal(await answers(), true);
+});
+
+test('accepted sockets have keep-alive; a flood of data is not read ahead of the printer; a job whose sender is gone still prints', async () => {
+  assert.equal(await keepAliveMs(port), 30000);
+  const f = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 300, jitterMs: 0 } });
+  try {
+    const n = await bytesTaken(port, Buffer.from('~HS'), { mb: 12 });
+    assert.ok(n < 8e6, `${n} of 12000000 bytes read`);
+    const printed = async () => (await get('/api/printer')).labelsPrinted;
+    const before = await printed();
+    const s = net.connect(port, '127.0.0.1');
+    s.on('error', () => {});
+    s.write('^XA^FO10,10^FDa^FS^XZ');
+    await sleep(100);
+    s.write('^XA^FO10,10^FDb^FS^XZ');
+    await sleep(100);
+    s.resetAndDestroy();
+    await sleep(1500);
+    assert.equal(await printed() - before, 2);
+  } finally { ctx.sim.clearFault(f.id); }
 });

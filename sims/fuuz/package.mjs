@@ -29,7 +29,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEVICES } from './dashboards/devices.mjs';
 import { FLOW_ID } from './dashboards/build.mjs';
-import { ROLE, GROUP, POLICY, routeId } from './dashboards/access.mjs';
+import { accessPicks, routeId } from './dashboards/access.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CFG = JSON.parse(fs.readFileSync(path.join(HERE, 'packages.json'), 'utf8'));
@@ -84,11 +84,7 @@ export function definitions(only = null) {
       DeviceGatewayDevice: devs.map(d => [`${gw}.${d.id}`, `${gw}.${d.id}`]),
       DeviceSubscription: devs.flatMap(d => (d.subscriptions || []).map(k => [`${pre}.${d.id}.${k}`, k])),
       DeviceGatewayDataFlow: (p.edgeFlows || []).map(f => [`${gw}.${f}`, `${gw}.${f}`]),
-      AccessControlPolicy: [[POLICY, POLICY]],
-      AccessControlPolicyGroup: [[GROUP, GROUP]],
-      AccessControlPolicyGroupAccessControlPolicy: [[`${GROUP}.${POLICY}`, `${GROUP}.${POLICY}`]],
-      Role: [[ROLE, 'Plant Simulators']],
-      RoleAccessControlPolicyGroup: [[`${ROLE}.${GROUP}`, `${ROLE}.${GROUP}`]]
+      ...Object.fromEntries(accessPicks().map(([model, rows]) => [model, rows.map(r => [r.id, model === 'Role' ? r.name : r.id])]))
     };
     const used = Object.keys(F).filter(m => picks[m].length);
     const selections = used.map((modelName, i) => ({
@@ -98,7 +94,7 @@ export function definitions(only = null) {
     }));
     return {
       definition: { id: p.id, name: p.name, tags: p.tags,
-        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and the shared Plant Simulators role: assign it to yourself after installing.\nNeeds a device gateway with id ${gw} on the plant-floor network, and the simulator running there.`) },
+        description: rich(`${p.description}\nIncludes a live dashboard (${dash ? dash.route : 'none'}) and two shared roles, Plant Simulators (look) and Plant Simulators Operator (look and operate): assign yourself one after installing.\nNeeds a device gateway with id ${gw} on the plant-floor network, and the simulator running there.`) },
       version: { id: vid, version: p.version, description: rich(p.versionNotes || CFG.versionNotes || `${p.version}: ${p.description}`), packageDefinitionId: DEF_ID[p.id] || p.id, metadata: LINTER },
       selections
     };

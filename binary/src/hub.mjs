@@ -17,7 +17,8 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
+import { once } from 'node:events';
+import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, cleanKey, sameServer, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 import { localHost, fromTailscale, tailscaleName, IN_DOCKER } from './local.mjs';
 import { gatewayPage, gatewayProbe } from './setup.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
@@ -233,6 +234,24 @@ async function setupNeeds(s) {
 /* (or one still preparing its suite: npm ci, the UI build) */
 const isAlive = rec => !!rec && !rec.exit && (rec.preparing || (rec.child.exitCode === null && rec.child.signalCode === null));
 
+/* it ended with an error: an exit code, or a signal (out of memory, a crash). How one taken back (leftover.mjs) ended is not known */
+const crashed = rec => !!rec?.exit && !rec.stopping && !!(rec.exit.code || (rec.exit.signal && rec.exit.signal !== 'ended'));
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* fn() is true within ms */
+async function within(ms, fn) { for (const end = Date.now() + ms; !fn();) { if (Date.now() >= end) { return false; } await sleep(50); } return true; }
+
+/*
+ * What a simulator started and left behind when it ended (its process group; it is the leader): SIGTERM, then SIGKILL.
+ * Not on Windows: there Node's child processes end with it.
+ */
+async function endGroup(pid, ms) {
+  const signal = s => { try { process.kill(-pid, s); return true; } catch { return false; /* none left */ } };
+  if (WIN || !signal('SIGTERM') || await within(ms, () => !signal(0))) { return; }
+  signal('SIGKILL');
+  await within(ms, () => !signal(0));
+}
+
 /* what the page shows of a simulator's Fuuz side in one tenant ({ id, name, host } or null) with its status */
 export function fuuzFor(s, packageBase = null, tenant = null, status = null, urls = null) {
   const f = s.fuuz || {};
@@ -254,8 +273,9 @@ export class SimManager {
   /* suites: () => suite checkouts (fuuz-plant-sim folders) whose sims/apps run in place of a release; npm: how to run npm */
   /* portMap: simId → { from: to } (ports moved, applyPortMap); platform and bind: for the port-below-1024 checks */
   /* remember: keep which simulators are on in <home>/running.json, for startRemembered() after a restart */
-  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null, portMap = () => ({}), platform = process.platform, bind = bindCheck, remember = false }) {
-    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, portMap, platform, bind, remember, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
+  /* stopMs: how long a simulator has to stop by itself before it is killed */
+  constructor({ home, roots, runtime, enginePorts = {}, log = () => {}, suites = () => [], npm = null, portMap = () => ({}), platform = process.platform, bind = bindCheck, remember = false, stopMs = 5000 }) {
+    Object.assign(this, { home, roots, runtime, enginePorts, log, suites, portMap, platform, bind, remember, stopMs, npm: npm || (WIN ? { command: 'npm.cmd', shell: true } : { command: 'npm' }) });
     this.procs = new Map();
     this.preparing = new Map();
     this.bound = new Map();
@@ -345,7 +365,7 @@ export class SimManager {
       const p = this.procs.get(s.id);
       const up = await canConnect('127.0.0.1', s.ui);
       const alive = isAlive(p);
-      const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : p?.exit && p.exit.code && !p.stopping ? 'failed' : 'stopped';
+      const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : crashed(p) ? 'failed' : 'stopped';
       const low = await this.lowPorts(s, up || alive);
       /* refused now, or it stopped with EACCES in its log */
       const refused = low.find(l => l.bind === 'eacces') || (state === 'failed' && low.length && /EACCES/.test(this.tail(s.id)) ? low[0] : null);
@@ -386,6 +406,7 @@ export class SimManager {
     if (s.error) { throw Object.assign(new Error(s.error), { status: 409 }); }
     const cur = this.procs.get(id);
     if (isAlive(cur)) { return { started: false, already: true }; }
+    await cur?.ended;
     const hosts = listenHosts(s.env);
     for (const p of s.ports) { for (const h of hosts) { if (await canConnect(h, p)) { throw Object.assign(new Error('port ' + p + ' on ' + h + ' is in use' + (Object.values(this.enginePorts).includes(p) ? ' (by fuuz-sim itself)' : '')), { status: 409 }); } } }
     if (this.platform !== 'win32') {
@@ -413,40 +434,56 @@ export class SimManager {
     }
     const out = fs.openSync(this.logFile(id), 'a');
     fs.writeSync(out, '\n--- ' + new Date().toISOString() + ' fuuz-sim starts ' + id + '\n');
-    const child = spawn(this.runtime.command, [...this.runtime.args, ...s.cmd], {
-      cwd: s.dir, env: { ...process.env, ...(this.enginePorts.dashboard ? { SIM_PORTAL_URL: 'http://localhost:' + this.enginePorts.dashboard + '/' } : {}), ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
-    });
-    fs.closeSync(out);
-    const rec = { child, exit: null, at: Date.now() };
-    child.on('exit', (code, signal) => { rec.exit = { code, signal, at: new Date().toISOString() }; fs.rmSync(this.runFile(id), { force: true }); this.log('[hub] ' + id + ' exited ' + (signal || code)); });
-    child.on('error', e => { rec.exit = { code: -1, error: e.message }; });
-    this.procs.set(id, rec);
-    if (child.pid) { writeRun(this.runFile(id), child.pid); this.setRemembered(id, true); }
-    this.log('[hub] started ' + id + ' (pid ' + child.pid + ') on http://localhost:' + s.ui);
-    return { started: true, pid: child.pid };
+    const rec = { child: null, exit: null, at: Date.now() };
+    try {
+      const child = rec.child = spawn(this.runtime.command, [...this.runtime.args, ...s.cmd], {
+        cwd: s.dir, env: { ...process.env, ...(this.enginePorts.dashboard ? { SIM_PORTAL_URL: 'http://localhost:' + this.enginePorts.dashboard + '/' } : {}), ...simEnv(s, data) }, stdio: ['ignore', out, out], windowsHide: true, detached: !WIN
+      });
+      child.on('exit', (code, signal) => {
+        rec.exit = { code, signal, at: new Date().toISOString() };
+        rec.ended = endGroup(child.pid, this.stopMs);
+        fs.rmSync(this.runFile(id), { force: true });
+        this.log('[hub] ' + id + ' exited ' + (signal || code));
+      });
+      this.procs.set(id, rec);
+      if (child.pid) { writeRun(this.runFile(id), child.pid); }
+      await once(child, 'spawn'); /* or its error */
+    } catch (e) {
+      if (!rec.child?.pid) { rec.exit = { code: -1, error: e.message, at: new Date().toISOString() }; }
+      this.procs.set(id, rec);
+      fs.writeSync(out, '[fuuz-sim] ' + e.message + '\n');
+      throw Object.assign(new Error(s.title + ' could not be started: ' + e.message), { status: 500 });
+    } finally { fs.closeSync(out); }
+    this.setRemembered(id, true);
+    this.log('[hub] started ' + id + ' (pid ' + rec.child.pid + ') on http://localhost:' + s.ui);
+    return { started: true, pid: rec.child.pid };
   }
 
-  /* the process and its children. forget: it stays off after a restart (not when Kōjō quits, or stops it for an update) */
+  /* the process and its children; it answers when they are gone. forget: it stays off after a restart (not when Kōjō quits, or stops it for an update) */
   async stop(id, { forget = !this.closing } = {}) {
     await this.starting.get(id)?.catch(() => {}); /* a start in progress first, so nothing is left behind */
     if (forget) { this.setRemembered(id, false); }
     const rec = this.procs.get(id);
-    if (!isAlive(rec)) { return { stopped: false }; }
+    if (!isAlive(rec)) { await rec?.ended; return { stopped: false }; }
     /* still preparing: it will not start; npm finishes the suite for the next start */
     if (rec.preparing) { rec.cancelled = true; rec.preparing = false; rec.stopping = true; rec.exit = { code: null, signal: 'cancelled', at: new Date().toISOString() }; return { stopped: true }; }
     const pid = rec.child.pid;
     rec.stopping = true;
     if (WIN) { spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } else { try { process.kill(-pid, 'SIGTERM'); } catch { /* gone */ } }
-    for (let i = 0; i < 50 && isAlive(rec); i++) { await new Promise(r => setTimeout(r, 100)); }
-    if (isAlive(rec) && !WIN) { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }
-    if (rec.leftover) { fs.rmSync(this.runFile(id), { force: true }); }
+    const ended = () => !isAlive(rec);
+    if (!await within(this.stopMs, ended)) {
+      if (!WIN) { try { process.kill(-pid, 'SIGKILL'); } catch { /* gone */ } }
+      if (!await within(2000, ended)) { rec.stopping = false; throw Object.assign(new Error(id + ' did not stop (pid ' + pid + ')'), { status: 500 }); }
+    }
+    if (rec.leftover) { rec.ended = endGroup(pid, this.stopMs); fs.rmSync(this.runFile(id), { force: true }); }
+    await rec.ended;
     return { stopped: true };
   }
 
   /* for quitting: no start after this */
   async stopAll() {
     this.closing = true;
-    await Promise.all([...new Set([...this.starting.keys(), ...this.procs.keys()])].map(id => this.stop(id)));
+    await Promise.all([...new Set([...this.starting.keys(), ...this.procs.keys()])].map(id => this.stop(id).catch(e => this.log('[hub] ' + e.message))));
   }
 }
 
@@ -459,7 +496,7 @@ const slug = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').repl
 const bad = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const httpsUrl = (u, what) => {
   const v = String(u || '').trim().replace(/\/+$/, '');
-  if (v && !/^https:\/\/[^\s/]+/.test(v)) { throw bad(what + ' must start with https://'); }
+  if (v && !(/^https:\/\/[^\s/]+/.test(v) && URL.canParse(v))) { throw bad(what + ' must be an address that starts with https://'); }
   return v || null;
 };
 export function hubSettings(home, { log } = {}) {
@@ -474,15 +511,18 @@ export function hubSettings(home, { log } = {}) {
     /* a simulator's own tenant, if it has one that still exists */
     assigned(simId) { const a = this.get().simTenants?.[simId]; return a && this.tenant(a) ? a : null; },
     tenantFor(simId) { const a = this.assigned(simId); return a ? this.tenant(a) : this.active(); },
+    /* with p.apiKey (or removeApiKey) its key too. All of it is checked before anything is written */
     saveTenant(p) {
       const v = this.get(), ts = [...(v.tenants || [])];
       const host = tenantHost(p.host);
       if (!host) { throw bad('the tenant needs its host, like acme.fuuz.app'); }
       const name = String(p.name || '').trim().slice(0, 80) || host;
       const gateway = String(p.gateway || '').trim().slice(0, 120) || null;
-      const apiUrlV = httpsUrl(p.apiUrl, 'the API URL');
+      const apiUrlV = httpsUrl(p.apiUrl, 'the API URL'), key = cleanKey(p.apiKey);
+      if (!URL.canParse(apiUrl({ host, apiUrl: apiUrlV }))) { throw bad('the tenant host is a name like acme.fuuz.app'); }
       let t = p.id ? ts.find(x => x.id === p.id) : null;
       if (p.id && !t) { throw bad('no tenant ' + p.id, 404); }
+      const was = t && { ...t };
       if (t) { Object.assign(t, { name, host, apiUrl: apiUrlV, gateway }); }
       else {
         let id = slug(name), n = 2;
@@ -490,7 +530,11 @@ export function hubSettings(home, { log } = {}) {
         t = { id, name, host, apiUrl: apiUrlV, gateway };
         ts.push(t);
       }
+      /* a key is for the server it was entered for: gone before the tenant gets another address (or a new one its id) */
+      const keys = keyStore(home, t.id);
+      if (p.removeApiKey || !sameServer(was, t)) { keys.set(''); }
       write({ ...v, tenants: ts, activeTenant: v.activeTenant && ts.some(x => x.id === v.activeTenant) ? v.activeTenant : t.id });
+      if (key) { keys.set(key); }
       return t;
     },
     removeTenant(id) {
@@ -711,13 +755,10 @@ export function hubApi({ manager, settings, release = null, cloud = null, tenant
       if (parts[0] === 'tenants' && req.method === 'POST') {
         if (parts.length === 1) {
           const body = await readBody(req);
-          const was = body.id ? settings.tenant(body.id) : null;
+          const had = !!body.id && keys(body.id).has();
           const t = settings.saveTenant(body);
-          /* a key is for the server it was entered for: another address does not get it */
-          const moved = !!was && !body.apiKey && keys(t.id).has() && new URL(apiUrl(was)).origin !== new URL(apiUrl(t)).origin;
-          if (body.apiKey) { keys(t.id).set(body.apiKey); } else if (body.removeApiKey || moved) { keys(t.id).set(''); }
           tenant?.invalidate(t.id); urls?.clear();
-          return send(res, 200, { ...publicSettings(), saved: t.id, keyRemoved: moved });
+          return send(res, 200, { ...publicSettings(), saved: t.id, keyRemoved: had && !keys(t.id).has() });
         }
         const id = decodeURIComponent(parts[1]);
         if (parts[2] === 'activate') { settings.setActive(id); return send(res, 200, publicSettings()); }

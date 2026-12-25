@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/ai-datacenter",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "AI data center pod simulator: 4 GB200 NVL72 racks with CDUs, CRAHs, heat rejection and 2N UPS. Modbus TCP EPMS / BMS gateway plus dcgm-exporter, Prometheus, Redfish and slurmrestd over HTTP.",

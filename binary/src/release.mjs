@@ -218,6 +218,9 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
   const isMine = dir => path.dirname(path.resolve(dir)) === path.resolve(simsDir);
   const running = id => { const rec = manager.procs.get(id); return !!rec && !rec.exit; };
 
+  /* how the program that was there ended says nothing about the one there now */
+  const forgetExit = id => { if (manager.procs.get(id)?.exit) { manager.procs.delete(id); } };
+
   async function download(src, entry, job) {
     const at = archiveLocation(src, entry);
     if (!at) { throw bad('the listing has no archive for ' + entry.id); }
@@ -300,6 +303,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
         }
         job.stage = 'installing';
         done = await swap(entry, work.unpacked);
+        forgetExit(id);
       } finally {
         await rmrf(work.tmp).catch(() => {});
         /* it ran before: it runs again, the new version or, when the swap failed, the old one */
@@ -334,6 +338,7 @@ export function releaseInstaller({ home, manager, source = () => null, fetch = g
     }
     if (data) { await rmrf(manager.dataDir(id)); }
     jobs.delete(id);
+    forgetExit(id);
     log('[release] removed ' + id + (data ? ' and its data' : ''));
     return { removed: dirs, data: data ? manager.dataDir(id) : null };
   }

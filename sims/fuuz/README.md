@@ -92,22 +92,24 @@ To change what a package selects, edit `packages.json`. The subscription keys ar
 - A live dashboard with three tabs (Dashboard, Native, Event Console): screen, route and module, plus the shared
   `simsDeviceDashboard` render flow and the Native tab's flows (`simsNativeSeed` and `<device>Live`), all in module
   `simsShared` or the package's own. See [dashboards/](dashboards/README.md) and [native/](native/).
-- The shared **Plant Simulators** role, its policy group and policy. Every package ships the same records with
-  the same ids, and the role's menu links every dashboard. After installing, assign yourself the role
-  (Access Control → Users) and switch to it.
+- Two shared roles with their policy groups and policies: **Plant Simulators** looks at the dashboards, **Plant Simulators
+  Operator** also changes the simulators (weigh scale settings, torque controller commands, AMR missions). Every package
+  ships the same records with the same ids, and both roles' menus link every dashboard. After installing, assign yourself
+  one (Access Control → Users) and switch to it.
 
 ### Access
 
-The role opens the simulator dashboards and runs their flows, nothing else on the screen and flow side. Two of its
-grants are wider than the simulators: it can read **every** device, gateway and subscription record in the tenant
+The roles open the simulator dashboards and run their flows, nothing else on the screen and flow side. Someone who had
+the Plant Simulators role before it was split needs the operator role to keep changing the simulators. Two grants of both
+roles are wider than the simulators, and their descriptions say so: they can read **every** device, gateway and subscription record in the tenant
 (`graphql:system:internetOfThings:*`), a device's configuration included, and receive **every** device subscription's
 live values (`websocket:deviceSubscription:*`). Fuuz's policy reference gives no per-record resource for the first, and
 for the second a form (`websocket:deviceSubscription:{deviceId}:{subscriptionId}`) that the real topics don't follow, so
-the packages don't narrow them untested. In a tenant that also holds real devices, give the role only to people who may
+the packages don't narrow them untested. In a tenant that also holds real devices, give the roles only to people who may
 see those too.
 
 The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, to the dashboard page ([dashboards/build.mjs](dashboards/build.mjs)), to the
-subscriptions flow, or to a flow the historian, SAP, MTConnect, i3X or AI data center app builds, write it into the packages
+subscriptions flow, or to any other flow a builder here makes, write it into the packages
 (each changed one gets a new version everywhere it is named):
 
 ```
