@@ -31,6 +31,7 @@ import { readConfig } from '../../../fuuz/gateway.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SAMPLES, sampleFlow, suiteFlow } from './samples.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = readConfig(path.join(HERE, 'config.json'));
@@ -270,7 +271,7 @@ export const WORK = {
 };
 
 export const transformOf = id => `(${PRELUDE}\n${WORK[id].body}\n)`;
-export const FAIL_TRANSFORM = '{ "ok": false, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)) }';
+export const FAIL_TRANSFORM = `{ "ok": false, "error": ${reason('SAP did not answer')} }`;
 
 function flow(id) {
   const nodes = [

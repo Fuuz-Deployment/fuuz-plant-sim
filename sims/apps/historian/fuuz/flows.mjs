@@ -188,7 +188,8 @@ export const WORK = {
 };
 
 export const transformOf = id => `(${PRELUDE}\n${WORK[id].body}\n)`;
-export const FAIL_TRANSFORM = '{ "ok": false, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)) }';
+/* the catch branch gets the data the flow stopped at; the error itself is in $state.lastError */
+export const FAIL_TRANSFORM = '{ "ok": false, "error": $type($state.lastError.message) = "string" ? $state.lastError.message : "the historian did not answer" }';
 
 /* the HTTP Client device's configuration: no Authorization header (the historian's InfluxDB runs without a logon) */
 export const deviceConfiguration = baseUrl => ({ baseUrl, headers: { Accept: 'application/json' } });

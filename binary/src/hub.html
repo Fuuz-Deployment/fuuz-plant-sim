@@ -326,6 +326,8 @@ const icon = n => '<svg class="i" viewBox="0 0 24 24"><path d="' + P[n] + '"/></
 const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: null, log: null, simLog: {}, scn: null, at: null, error: null };
 const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
 const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
+/* over Tailscale (https) just the port: the full name is long and in the link */
+const addressOf = s => (s.uiUrl.startsWith('https:') ? 'port ' : 'localhost:') + s.ui;
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 const sims = () => D.sims?.sims || [];
 const settings = () => D.info?.settings || {};
@@ -519,7 +521,7 @@ const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.
 function simTable(list) {
   return '<table class="act"><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
     '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t"><a href="' + esc(href('sim', null, s.id)) + '">' + esc(s.title) + '</a>' + fromBadge(s) + (relOf(s.id)?.update ? ' <span class="pill warn">Update' + (relOf(s.id).update === 'build' ? '' : ' ' + esc(relOf(s.id).version)) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
-    '<td>' + (isUp(s) ? ext(s.uiUrl, 'localhost:' + s.ui) : '<span class="sub2">localhost:' + esc(s.ui) + '</span>') + '</td>' +
+    '<td>' + (isUp(s) ? ext(s.uiUrl, addressOf(s)) : '<span class="sub2">' + esc(addressOf(s)) + '</span>') + '</td>' +
     '<td>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : '<div class="sub2">the active one</div>') : '<span class="sub2">none</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
     '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
 }

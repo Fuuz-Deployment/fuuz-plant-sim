@@ -24,6 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8'));
@@ -79,7 +80,7 @@ export function build() {
         advancedConfigurationTransform: "{ \"emptyTag\": '', \"explicitCharkey\": false, \"trim\": false, \"normalizeTags\": false, \"normalize\": false, \"explicitRoot\": true, \"explicitArray\": false, \"ignoreAttrs\": false, \"mergeAttrs\": false, \"xmlns\": false, \"explicitChildren\": false, \"strict\": true }",
         nextNodes: ['shape'] } },
       /* an agent that does not answer is reported the way MTConnect reports a machine that is off */
-      { id: `down${i}`, name: `${m.key} unreachable`, type: 'transform', logging: LOG, data: { transform: `{ "machine": ${q(m.key)}, "availability": "UNAVAILABLE", "polledAt": $now(), "error": $string($) }`, nextNodes: ['post'] } }
+      { id: `down${i}`, name: `${m.key} unreachable`, type: 'transform', logging: LOG, data: { transform: `{ "machine": ${q(m.key)}, "availability": "UNAVAILABLE", "polledAt": $now(), "error": ${reason('the MTConnect agent did not answer')} }`, nextNodes: ['post'] } }
     );
   });
   poll.push(

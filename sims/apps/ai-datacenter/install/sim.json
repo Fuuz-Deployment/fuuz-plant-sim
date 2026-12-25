@@ -27,7 +27,7 @@
   },
   "fuuz": {
     "package": "Plant Sim AI Data Center",
-    "packageVersion": "1.1.8",
+    "packageVersion": "1.1.9",
     "dashboardRoute": "/simsAidc/plantSimAiDataCenterDashboard"
   }
 }

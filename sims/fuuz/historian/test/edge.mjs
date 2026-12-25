@@ -56,7 +56,7 @@ export function edgeSuite(label, startBackend, { skip = false } = {}) {
       const res = await deviceNode(node('get'), q, call);
       return { batch: await ev(node('shape').data.transform, res), path: q.path };
     } catch (e) {
-      return { batch: await ev(node('fail').data.transform, { message: e.message }), failed: e.message };
+      return { batch: await ev(node('fail').data.transform, input, { state: { lastError: { message: e.message } } }), failed: e.message };
     }
   }
 

@@ -9,6 +9,7 @@ import {
 } from '../src/schemas.ts';
 import { loadCatalog, CATALOG_FILE } from '../src/feeder.ts';
 import { RELEASE } from '../src/influxdb-server.ts';
+import { page } from '../src/main.ts';
 
 const sim = JSON.parse(fs.readFileSync(new URL('../install/sim.json', import.meta.url), 'utf8'));
 
@@ -105,4 +106,11 @@ test('InfluxDB answers: query rows, /ping, the database list and a refused reque
   assert.deepEqual(decodeErrorBody({}), {});
   assert.equal(decodeErrorBody(null), null);
   assert.equal(decodeErrorBody([1]), null);
+});
+
+test('the page links to itself only, so it also works over Tailscale', () => {
+  const html = page({ state: 'ready', ok: true, error: null, influxdb: { url: 'http://localhost:9124', port: 9124 }, counts: null, feeder: null, hf: { state: 'live' }, hfPort: 7127 });
+  const links = [...html.matchAll(/href="([^"]*)"/g)].map(m => m[1]);
+  assert.ok(links.includes('/api/status'));
+  assert.deepEqual(links.filter(l => !l.startsWith('/')), []);
 });

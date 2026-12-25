@@ -20,7 +20,7 @@
   },
   "fuuz": {
     "package": "Plant Sim i3X Packaging Line",
-    "packageVersion": "1.1.8",
+    "packageVersion": "1.1.9",
     "dashboardRoute": "/simsI3x/plantSimI3XPackagingLineDashboard"
   }
 }

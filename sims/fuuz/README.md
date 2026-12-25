@@ -106,8 +106,9 @@ for the second a form (`websocket:deviceSubscription:{deviceId}:{subscriptionId}
 the packages don't narrow them untested. In a tenant that also holds real devices, give the role only to people who may
 see those too.
 
-The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, to the dashboard page ([dashboards/build.mjs](dashboards/build.mjs)), or to the
-subscriptions flow, write it into the packages (each changed one gets a new version everywhere it is named):
+The shared records come from [dashboards/access.mjs](dashboards/access.mjs). After a change there, to the dashboard page ([dashboards/build.mjs](dashboards/build.mjs)), to the
+subscriptions flow, or to a flow the historian, SAP, MTConnect, i3X or AI data center app builds, write it into the packages
+(each changed one gets a new version everywhere it is named):
 
 ```
 node fuuz/refresh-packages.mjs --dry-run            # from sims/: what would change, record by record

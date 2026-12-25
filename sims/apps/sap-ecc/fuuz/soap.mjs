@@ -13,6 +13,7 @@
  *          output transform shapes the flow's answer.
  */
 import fs from 'node:fs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const cfg = JSON.parse(fs.readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
 
@@ -239,7 +240,7 @@ export function soapFlow(id, moduleId) {
     { id: 'parse', name: 'Parse SOAP replies', type: 'xmlToJson', logging: LOG, data: {
       inputTransform: '$', attributeKeyTransform: '"@"', charKeyTransform: '"_"', outputTransform: soapParseTransform(id),
       enableAdvancedConfiguration: true, advancedConfigurationTransform: XML_OPTIONS, nextNodes: ['resp'] } },
-    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: '{ "ok": false, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)) }', nextNodes: ['resp'] } },
+    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: `{ "ok": false, "error": ${reason('SAP did not answer')} }`, nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ];
   return { id, header: { name: id, dataFlowTypeId: 'System', moduleId, active: true, logLevelId: 'Info', description: SOAP_WORK[id].text }, nodes, bindToGateway: false };
