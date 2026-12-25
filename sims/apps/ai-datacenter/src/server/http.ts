@@ -134,7 +134,10 @@ function face(sim: Simulator, name: string, port: number, handler: Handler): Fac
     if (l.error) { c?.error('injected protocol error'); res.writeHead(503, { 'Content-Type': 'text/plain' }); res.end('Service Unavailable\n'); return; }
     let body = '';
     if (req.method === 'POST') {
-      try { for await (const ch of req) { body += ch; if (body.length > 1e6) { res.writeHead(413, { 'Content-Type': 'text/plain', connection: 'close' }); res.end('request entity too large\n'); return; } } } catch { return; }   /* the client went away mid-request */
+      let size = 0;
+      /* a body that is too large is read to its end but not kept: a client still sending would not see the answer */
+      try { for await (const ch of req) { size += ch.length; if (size <= 1e6) { body += ch; } } } catch { return; }   /* the client went away mid-request */
+      if (size > 1e6) { res.writeHead(413, { 'Content-Type': 'text/plain', connection: 'close' }); res.end('request entity too large\n'); return; }
     }
     try {
       const r = await handler(req, url, body);

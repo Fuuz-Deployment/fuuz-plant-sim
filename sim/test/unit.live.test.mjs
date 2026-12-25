@@ -87,11 +87,12 @@ test('after the computer slept, sim time jumps to the wall clock; sim time that 
   const s = mk({ type: 'example', size: 'M', seed: 3, timeFactor: 1 });
   await s.startup();
   const e = s.engine;
-  e.now -= 8 * 3600000; s.anchorSim = e.now; s.anchorWall = Date.now() - 8 * 3600000;   /* 8 h asleep */
+  const gap = 30 * 86400000;   /* 30 days asleep: more than any computer simulates in the time a tick may take */
+  e.now -= gap; s.anchorSim = e.now; s.anchorWall = Date.now() - gap;
   let steps = 0; const step = e.step.bind(e); e.step = () => { steps++; step(); };
   s.tick();
   assert.ok(Math.abs(e.now - Date.now()) < 5000, 'at the wall clock, ' + (e.now - Date.now()) + ' ms off');
-  assert.ok(steps * e.stepMs < 4 * 3600000, 'the gap is not simulated');
+  assert.ok(steps * e.stepMs < gap / 2, 'the gap is not simulated');
   const at = e.now;
   e.skipTo(at - 3600000);
   assert.equal(e.now, at, 'never back');
