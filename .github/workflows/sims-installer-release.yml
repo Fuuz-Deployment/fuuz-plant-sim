@@ -6,7 +6,7 @@
 #   - the shared Docker services: the gateway console image (linux/amd64 and linux/arm64, so Apple-silicon Macs run
 #     it natively), gateway.compose.yml and broker.compose.yml
 #   - all of it in Docker, for those who prefer that: the Kōjō image (the same Linux executables) and kojo.compose.yml
-#   - SHA256SUMS over all of it
+#   - SHA256SUMS over all of it, signed (SHA256SUMS.sig)
 # and prepares the public repo's README, marketplace manifest and listing, which go live with the release. The suite is
 # the one marketplace listing, and
 # each Fuuz package installs from its simulator's folder in this repo (sims/apps/<id>). The retired factory-sim-* and
@@ -24,16 +24,19 @@
 #   SIMS_REGISTRY_USER    the GitHub user SIMS_RELEASE_TOKEN belongs to     (default csFuuz); it must be able to
 #                         create packages in SIMS_IMAGE_OWNER (a member of that org, which allows members to
 #                         create container packages)
-# and two secrets:
-#   SIMS_SIGNING_KEY      the private key that signs sims.json (sims/install/release-key.mjs makes it). The app installs
-#                         simulators from Fuuz's release only from a list signed with it. It does not cover the app itself,
-#                         the compose files or SHA256SUMS: SIMS_RELEASE_TOKEN alone can still replace those
+# and two secrets, in the environment `release` (Settings → Environments; sims/install/README.md has its settings). The jobs
+# that use them name it, so with a required reviewer a release waits for an approval before `plan` and before `release`, and
+# no other branch or workflow reads them. Repository secrets of the same names still work, but any workflow can read those.
+#   SIMS_SIGNING_KEY      the private key that signs sims.json and SHA256SUMS (sims/install/release-key.mjs makes it). The app
+#                         installs simulators from Fuuz's release only from a list signed with it; the README says how to
+#                         check the other files against SHA256SUMS.sig
 #                         (SIMS_SIGNING_KEY_2: a second key while keys change, see sims/install/README.md)
 #   SIMS_RELEASE_TOKEN    a token that can create releases in that repo. Use a fine-grained token limited to that one
 #                         repository with Contents read/write: users run what this token can publish, so it
 #                         should be able to do nothing else. In the image owner's org (the usual case) the images
 #                         are pushed with this workflow's own GITHUB_TOKEN and the secret is never given to the
-#                         image job; only from outside that org does it also need write:packages (a classic token).
+#                         image job; only from outside that org does it also need write:packages (a classic token),
+#                         as a repository secret.
 # A new image package starts private on ghcr.io: make it public once, in the package's settings.
 #
 # What a release must pass before anything is published:
@@ -44,8 +47,9 @@
 #   - the macOS apps start on a Mac: the release is made as a draft, and the run's summary has the commands to check the
 #     apps (binary/test/mac-check.sh) and publish it. The public repo's front page moves only then: its new README,
 #     manifest and listing wait on the branch release-v<version>, which the release's tag is made from
-#   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release, and it does
-#     not move the images' :latest and :x.y tags
+#   - the version is x.y.z, or x.y.z-rc.N for a pre-release: testers on "latest" do not get a pre-release
+#   - the images get the tag :<version> only. :latest and :x.y move after publishing (sims-release-tags.yml, the last
+#     command in the run's summary)
 #   - the version is not published yet: a published version's files and image tags are never overwritten. A run for a
 #     version that is still a draft replaces the draft's files
 # Third-party actions are pinned to a commit (the tag is in the comment); update them deliberately.
@@ -80,6 +84,7 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-latest
+    environment: release      # the signing key
     outputs:
       images: ${{ steps.sims.outputs.images }}
       version: ${{ steps.version.outputs.version }}
@@ -99,30 +104,20 @@ jobs:
         run: |
           git fetch --no-tags origin main
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not on main. Releases are cut from main: merge first, then tag or run from main."; exit 1; }
-      - name: The version is not published yet
-        env:
-          GH_TOKEN: ${{ github.token }}
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          # the release repo is public, so this workflow's own token can read it
-          code="$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' "https://api.github.com/repos/$RELEASE_REPO/releases/tags/v$V" || echo 000)"
-          case "$code" in
-            404) echo "v$V is new" ;;
-            200) echo "::error::v$V is already published in $RELEASE_REPO. Pick the next version."; exit 1 ;;
-            *) echo "::error::could not check $RELEASE_REPO for v$V (HTTP $code)"; exit 1 ;;
-          esac
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.24.0
       # a fix for an older line (1.0.4 after 1.1.0) is published without moving "latest" or the front page back
-      - name: Is it the highest full release?
+      - name: The version is not published yet; is it the highest full release?
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
           V: ${{ steps.version.outputs.version }}
         run: |
-          top="$(gh api --paginate "repos/$RELEASE_REPO/releases" --jq '.[] | select(.prerelease == false and .draft == false) | .tag_name' | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sed 's/^v//' | sort -V | tail -n 1)"
-          latest=false
-          if [ "$PRERELEASE" != true ] && [ "$(printf '%s\n' "$V" "${top:-0.0.0}" | sort -V | tail -n 1)" = "$V" ]; then latest=true; fi
-          echo "highest full release so far: ${top:-none}; $V becomes latest: $latest"
+          node sims/install/release-state.mjs unpublished "$V"
+          latest="$(node sims/install/release-state.mjs latest "$V")"
+          echo "$V becomes latest: $latest"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - name: The key that signs the list of simulators is set, and the app trusts it
         env:
@@ -153,7 +148,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
           cache-dependency-path: sims/package-lock.json
       - run: npm ci --no-audit --no-fund
@@ -187,7 +182,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22      # the app's Node: every simulator runs on it (fuuz-sim <script>)
+          node-version: 22.24.0      # the app's Node: every simulator runs on it (fuuz-sim <script>)
       - name: binary/ is in this commit
         shell: bash
         run: |
@@ -280,18 +275,8 @@ jobs:
           # else it takes SIMS_RELEASE_TOKEN of SIMS_REGISTRY_USER (expression == ignores case)
           username: ${{ github.repository_owner == env.IMAGE_OWNER && github.actor || env.REGISTRY_USER }}
           password: ${{ github.repository_owner == env.IMAGE_OWNER && secrets.GITHUB_TOKEN || secrets.SIMS_RELEASE_TOKEN }}
-      - name: Image tags
-        id: tags
-        env:
-          V: ${{ needs.plan.outputs.version }}
-          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
-          LATEST: ${{ needs.plan.outputs.latest }}
-          NAME: ${{ matrix.name }}
-        run: |
-          img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-$NAME"
-          # a pre-release gets its own tag only: :latest and :x.y stay on the last full release
-          if [ "$PRERELEASE" = true ]; then { echo "tags<<EOF"; echo "$img:$V"; echo "EOF"; } >> "$GITHUB_OUTPUT"
-          else { echo "tags<<EOF"; echo "$img:$V"; echo "$img:${V%.*}"; if [ "$LATEST" = true ]; then echo "$img:latest"; fi; echo "EOF"; } >> "$GITHUB_OUTPUT"; fi
+      - id: owner
+        run: echo "lower=${IMAGE_OWNER,,}" >> "$GITHUB_OUTPUT"
       - name: The Kōjō image starts, with the PLCs' addresses, before it is pushed
         if: matrix.app
         run: |
@@ -300,15 +285,25 @@ jobs:
           docker run -d --name kojo --cap-add NET_ADMIN --network plcs --ip 198.18.0.31 -p 127.0.0.1:4880:4880 kojo:check
           for i in $(seq 60); do curl -sf http://localhost:4880/api/hub/sims >/dev/null && break; sleep 1; done
           curl -sf http://localhost:4880/api/hub/sims >/dev/null || { docker logs kojo; exit 1; }
+          for i in $(seq 30); do h=$(docker inspect --format '{{.State.Health.Status}}' kojo); [ "$h" = healthy ] && break; sleep 1; done
+          [ "$h" = healthy ] || { echo "::error::the image's health check says $h"; docker logs kojo; exit 1; }
           for ip in 198.18.0.31 198.18.0.32 198.18.0.92; do docker exec kojo ip -o -4 addr show | grep -q " $ip/" || { echo "::error::$ip is missing"; exit 1; }; done
           docker rm -f kojo; docker network rm plcs
+      # published while this ran: its images stay as they are
+      - name: The version is still not published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
+          V: ${{ needs.plan.outputs.version }}
+        run: node sims/install/release-state.mjs unpublished "$V"
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: sims
           file: sims/${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.tags.outputs.tags }}
+          # this tag only: :latest and :x.y move once the release is published (sims-release-tags.yml)
+          tags: ghcr.io/${{ steps.owner.outputs.lower }}/plant-sim-${{ matrix.name }}:${{ needs.plan.outputs.version }}
           build-args: |
             SIM_VERSION=${{ needs.plan.outputs.version }}
           labels: |
@@ -321,11 +316,12 @@ jobs:
   release:
     needs: [plan, image, sims, app]
     runs-on: ubuntu-latest
+    environment: release      # the signing key and the release token
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 22.24.0
       - name: Build the release files (gateway and broker compose, README, manifest)
         env:
           SIMS_RELEASE_REPO: ${{ env.RELEASE_REPO }}
@@ -354,6 +350,17 @@ jobs:
           for t in win-x64.exe darwin-arm64 darwin-x64 linux-x64 linux-arm64; do test -f "fuuz-sim-$t" || { echo "::error::fuuz-sim-$t is missing"; exit 1; }; done
           node ../build.mjs --sums
           ls -l
+      - name: Sign SHA256SUMS (SHA256SUMS.sig), and check it with the README's own commands
+        env:
+          SIMS_SIGNING_KEY: ${{ secrets.SIMS_SIGNING_KEY }}
+          SIMS_SIGNING_KEY_2: ${{ secrets.SIMS_SIGNING_KEY_2 }}
+        run: |
+          node sims/install/sign-listing.mjs sims/install/dist/SHA256SUMS
+          unset SIMS_SIGNING_KEY SIMS_SIGNING_KEY_2
+          cp -r sims/install/dist "$RUNNER_TEMP/check" && cd "$RUNNER_TEMP/check"
+          sed -n '/^# is the list from Fuuz/,/^```$/{/^```$/!p;}' README.md > ../check.sh
+          grep -q pkeyutl ../check.sh || { echo "::error::the README has no commands to check SHA256SUMS.sig"; exit 1; }
+          bash -euo pipefail ../check.sh
       # users pull without signing in: a new ghcr.io package starts private, and the release must not go out before
       # every image it names can be pulled anonymously (this job never logs in to ghcr.io)
       - name: Every image the compose files name can be pulled without signing in
@@ -428,6 +435,10 @@ jobs:
           case "$(gh release view "$tag" --repo "$RELEASE_REPO" --json isDraft --jq .isDraft 2>/dev/null || true)" in
             true)
               gh release upload "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --clobber
+              # files of the earlier run that this one no longer has (a simulator with a new version)
+              gh release view "$tag" --repo "$RELEASE_REPO" --json assets --jq '.assets[].name' | while read -r n; do
+                [ -e "sims/install/dist/$n" ] || gh release delete-asset "$tag" "$n" --repo "$RELEASE_REPO" --yes
+              done
               gh release edit "$tag" --repo "$RELEASE_REPO" --notes "$notes" "${target[@]}" ;;
             false) echo "::error::$tag was published while this ran: its files are not replaced. Pick the next version."; exit 1 ;;
             *) gh release create "$tag" sims/install/dist/* --repo "$RELEASE_REPO" --title "$tag" --notes "$notes" --draft "${flags[@]}" "${target[@]}" ;;
@@ -441,6 +452,10 @@ jobs:
             if [ -n "$FRONT_SHA" ]; then
               echo "# after publishing: the public front page, manifest and listing"
               echo "gh api -X PATCH repos/$RELEASE_REPO/git/refs/heads/$FRONT_BASE -f sha=$FRONT_SHA --jq .object.sha && gh api -X DELETE repos/$RELEASE_REPO/git/refs/heads/$FRONT_BRANCH"
+            fi
+            if [ "$PRERELEASE" != true ]; then
+              echo "# then the images' :latest and :${V%.*}"
+              echo "gh workflow run sims-release-tags.yml --repo $GITHUB_REPOSITORY -f version=$V"
             fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

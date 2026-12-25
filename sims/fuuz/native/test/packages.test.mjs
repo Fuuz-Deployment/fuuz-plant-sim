@@ -37,9 +37,30 @@ test('a package has one version: file name and sim.json, definition, manifest, p
   assert.deepEqual([...listed.keys()], [], 'packages.json lists only packages that ship');
 });
 
-test('refresh-packages.mjs has nothing to do: shared access records, subscription flows and the apps\' own flows are current', () => {
+test('refresh-packages.mjs has nothing to do: access records, screens and every node of every flow are current', () => {
   assert.deepEqual(Object.keys(historian.WORK).map(historian.transformOf), Object.keys(historianApp.WORK).map(historianApp.transformOf), 'the two copies of the historian flows');
   for (const p of PKGS) { assert.deepEqual(diff(p.data, refresh(p.data, p.definition)), [], `${p.id}: run node fuuz/refresh-packages.mjs ${p.id}`); }
+});
+
+/* the weigh scale and the label printer have builders of their own, with a test each */
+test('refresh-packages.mjs puts any node, header or screen back that differs from its source', () => {
+  const REST = ['weigh-scale', 'zpl-printer'], COPY = 'plantSimControlLogixNative';
+  const nodesOf = f => f.version.flow.nodes.map(({ logging, ...n }) => n);   /* a node without logging runs with the defaults */
+  for (const p of PKGS.filter(x => !REST.includes(x.id))) {
+    const old = structuredClone(p.data), screens = old.screens.filter(s => s.header.id !== COPY);
+    for (const f of old.dataFlows) { f.version.flow.nodes.at(-1).name = 'old'; }
+    for (const s of screens) { s.version.design.components.at(-1).name = 'old'; }
+    const next = refresh(old, p.definition);
+    for (const [i, f] of next.dataFlows.entries()) {
+      assert.deepEqual(diff(nodesOf(p.data.dataFlows[i]), nodesOf(f)), [], `${p.id}: ${f.header.id}`);
+      assert.notEqual(f.version.number, p.data.dataFlows[i].version.number, `${p.id}: ${f.header.id} gets a new version`);
+      assert.deepEqual([f.version.flow.version, f.version.flow.id], [f.version.number, f.version.id]);
+    }
+    for (const s of screens) { assert.deepEqual(diff(p.data.screens.find(x => x.header.id === s.header.id).version.design, next.screens.find(x => x.header.id === s.header.id).version.design), [], `${p.id}: ${s.header.id}`); }
+  }
+  const p = structuredClone(PKGS.find(x => x.id === 'mtconnect-cnc')), listener = d => d.dataFlows.find(f => f.header.id === 'simsMtconnectListener');
+  listener(p.data).header.active = true;
+  assert.equal(listener(refresh(p.data, p.definition)).header.active, false);
 });
 
 /* A catch branch gets the data the flow stopped at, not the error: that is in $state.lastError. */
@@ -75,14 +96,43 @@ test('no two MQTT subscriptions of a device match the same topic', () => {
   }
 });
 
-test('the shared menu and policy cover exactly the dashboards and System flows the packages ship', () => {
-  const r = records(), [screens, flows] = r.policy.policy.statements.map(s => s.resources);
+/* what a role may do: the statements of every policy its groups join, over all packages */
+const resourcesOf = (role, action) => {
+  const all = model => PKGS.flatMap(p => rows(p, model));
+  const groups = all('RoleAccessControlPolicyGroup').filter(x => x.roleId === role).map(x => x.accessControlPolicyGroupId);
+  const policies = all('AccessControlPolicyGroupAccessControlPolicy').filter(x => groups.includes(x.accessControlPolicyGroupId)).map(x => x.accessControlPolicyId);
+  return [...new Set(all('AccessControlPolicy').filter(x => policies.includes(x.id)).flatMap(x => x.policy.statements).filter(s => s.effect === 'allow' && s.actions.includes(action)).flatMap(s => s.resources))].sort();
+};
+const VIEWER = 'plantSimulators', OPERATOR = 'plantSimulatorsOperator', flowsOf = role => resourcesOf(role, 'orchestration:executeFlow').map(r => r.replace('orchestration:dataFlow:', ''));
+
+test('both roles open exactly the dashboards the packages ship, from the same menu', () => {
+  const withRole = PKGS.filter(p => rows(p, 'Role').length), screens = withRole.flatMap(p => p.data.screens.map(s => 'screen:' + s.header.id)).sort();
+  for (const role of [VIEWER, OPERATOR]) { assert.deepEqual(resourcesOf(role, 'screen:*'), screens, role); }
+  const routes = withRole.flatMap(p => rows(p, 'Route').map(x => x.path)).filter(x => x !== '/simsLogix/plantSimControlLogixNative').sort();   /* a second ControlLogix screen, not in the menu */
+  for (const p of withRole) { assert.deepEqual(rows(p, 'Role').map(r => [r.id, r.menu.items[0].children.map(x => x.link).sort()]), [[VIEWER, routes], [OPERATOR, routes]], p.id); }
+});
+
+test('a viewer runs only flows that read, the operator every System flow', () => {
   const withRole = PKGS.filter(p => rows(p, 'Role').length);
-  assert.deepEqual(screens.slice().sort(), withRole.flatMap(p => p.data.screens.map(s => 'screen:' + s.header.id)).sort());
-  const shipped = new Set(withRole.flatMap(p => p.data.dataFlows.filter(f => f.header.dataFlowTypeId === 'System').map(f => 'orchestration:dataFlow:' + f.header.id)));
-  assert.deepEqual(flows.filter(f => !shipped.has(f)), [], 'every flow in the policy ships');
-  const routes = withRole.flatMap(p => rows(p, 'Route').map(x => x.path)).filter(x => x !== '/simsLogix/plantSimControlLogixNative');   /* a second ControlLogix screen, not in the menu */
-  assert.deepEqual(r.role.menu.items[0].children.map(x => x.link).sort(), routes.sort());
+  const shipped = new Map(withRole.flatMap(p => p.data.dataFlows.filter(f => f.header.dataFlowTypeId === 'System').map(f => [f.header.id, f])));
+  assert.deepEqual(flowsOf(OPERATOR), [...shipped.keys()].filter(id => id !== 'simsIngestHealth').sort());   /* that one answers the gateway */
+  const writes = flowsOf(OPERATOR).filter(id => !flowsOf(VIEWER).includes(id));
+  assert.deepEqual(writes, ['simsAmrMissionRequest', 'simsScaleWrite', 'simsTorqueCommand']);
+  for (const id of flowsOf(VIEWER)) {
+    const nodes = shipped.get(id).version.flow.nodes;
+    assert.ok(!nodes.some(n => n.type === 'mutate') && !writes.some(w => new RegExp(`(executeFlow\\(|"flowId":)\\W*${w}`).test(JSON.stringify(nodes))), `${id} changes nothing`);
+  }
+  assert.deepEqual(shipped.get('simsScaleRead').version.flow.nodes.find(n => n.type === 'setContext').data.transform, '{ "action": "read" }', 'whatever it is asked');
+  for (const a of ['graphql:create', 'graphql:update', 'graphql:upsert', 'graphql:mutate']) { assert.deepEqual([resourcesOf(VIEWER, a), resourcesOf(OPERATOR, a)], [[], ['graphql:plantSimulators:simsAmr:*']], a); }
+  /* what a screen loads by itself, a viewer may run */
+  for (const p of withRole) {
+    for (const s of p.data.screens) { for (const m of JSON.stringify(s).matchAll(/\$executeFlow\(\\+"([A-Za-z0-9]+)/g)) { assert.ok(flowsOf(VIEWER).includes(m[1]), `${s.header.id} loads ${m[1]}`); } }
+  }
+});
+
+test('the roles say how far their read access goes', () => {
+  const r = records().access;
+  for (const x of [...r.Role, r.AccessControlPolicy.find(p => p.policy.statements.some(s => s.resources.includes('graphql:system:internetOfThings:*')))]) { assert.match(x.description, /every device, gateway and subscription record in this tenant/, x.id); }
 });
 
 test('coil and e-coat lines: the wiring and the package name the port install/sim.json gives the simulator', () => {

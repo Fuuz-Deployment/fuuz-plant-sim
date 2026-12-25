@@ -129,7 +129,9 @@ export async function start(opts: StartOptions = {}): Promise<S4Server> {
   const server = http.createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     let size = 0;   /* read before logon, so capped: an endless POST must not fill the process's memory */
-    for await (const c of req as AsyncIterable<Buffer>) { size += c.length; if (size > 8e6) { res.writeHead(413, { 'content-type': 'text/plain', connection: 'close' }); res.end('request entity too large'); req.destroy(); return; } chunks.push(c); }
+    try {
+      for await (const c of req as AsyncIterable<Buffer>) { size += c.length; if (size > 8e6) { res.writeHead(413, { 'content-type': 'text/plain', connection: 'close' }); res.end('request entity too large'); req.destroy(); return; } chunks.push(c); }
+    } catch { return; }   /* the client went away mid-request: nobody to answer */
     const body = Buffer.concat(chunks).toString('utf8');
     let url: URL;   /* a malformed request line answers 400 and must not end the process */
     try { url = new URL(req.url as string, 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }

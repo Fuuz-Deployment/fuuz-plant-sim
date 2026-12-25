@@ -242,6 +242,21 @@ test('the console exits when the gateway restart leaves it with loopback only', 
   clearInterval(t);
 });
 
+test('while the gateway is stopped the console waits: Docker gives up on a start it cannot join', async () => {
+  const { watchNamespace } = await import('../src/server.mjs');
+  const lo = { lo: [{ address: '127.0.0.1', internal: true }] };
+  let now = { ...lo, eth0: [{ address: '172.30.0.240', internal: false }] }, exited = 0, beat = Date.now() - 20000;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const t = watchNamespace({ ifaces: () => now, everyMs: 5, exit: () => { exited++; }, log: () => {}, beat: () => beat });
+  now = lo;
+  await wait(60);
+  assert.equal(exited, 0, 'the gateway is stopped: its last beat is from before');
+  beat = Date.now();
+  await wait(40);
+  assert.equal(exited, 1, 'a gateway runs again: exit, to start in its namespace');
+  clearInterval(t);
+});
+
 test('writes from another site are refused; the console page and Origin-less clients are not', async () => {
   const { sameOrigin } = await import('../src/server.mjs');
   assert.equal(sameOrigin({ headers: { host: 'localhost:4860' } }), true, 'curl, scripts: no Origin');
@@ -294,6 +309,32 @@ test('HTTP: answers only to private host names, and changes need the token when 
     assert.equal((await raw('POST', '/wan', { 'x-console-token': 'c0nsole-toé' }, down)).status, 401, 'same length, other bytes: refused, no crash');
     assert.equal(n.state.state, 'up');
     assert.equal((await raw('POST', '/wan', { 'x-console-token': 'c0nsole-tok' }, down)).status, 200);
+    const ui = await fetch(`http://127.0.0.1:${port}/ui`);
+    assert.deepEqual([ui.headers.get('x-frame-options'), ui.headers.get('content-security-policy')], ['DENY', "frame-ancestors 'none'"], 'no page shows the console in a frame');
     assert.equal((await raw('GET', '//')).status, 400, 'a malformed request line');
   } finally { await n.apply({ state: 'up' }).catch(() => {}); server.close(); }
+});
+
+test('HTTP: published to the network without a token, it changes nothing; the page still shows', async () => {
+  const { consoleAccess } = await import('../src/server.mjs');
+  for (const bind of [undefined, '', '127.0.0.1', '127.0.0.2', '::1', '[::1]', 'localhost']) { assert.equal(consoleAccess({ CONSOLE_BIND: bind }).open, false, String(bind)); }
+  for (const bind of ['0.0.0.0', '::', '192.168.1.20', '100.64.0.7']) { assert.equal(consoleAccess({ CONSOLE_BIND: bind }).open, true, bind); }
+  const down = JSON.stringify({ state: 'down', mode: 'drop' });
+  const ask = async (env, headers = {}) => {
+    const n = createNetctl({ exec: createModel().exec, bins, log: quiet, access: consoleAccess(env) });
+    const server = http.createServer(n.handler);
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const url = 'http://127.0.0.1:' + server.address().port;
+    try {
+      const post = await fetch(url + '/wan', { method: 'POST', headers, body: down });
+      return { get: (await fetch(url + '/wan')).status, put: (await fetch(url + '/proxy', { method: 'PUT', headers, body: '{"mode":"direct"}' })).status, post: post.status, error: (await post.json()).error, state: n.state.state };
+    } finally { await n.apply({ state: 'up' }).catch(() => {}); server.close(); }
+  };
+  /* through Docker's published port every caller can look like this computer (address and Host), so none is let in */
+  const open = await ask({ CONSOLE_BIND: '0.0.0.0' });
+  assert.deepEqual([open.get, open.post, open.put, open.state], [200, 403, 403, 'up']);
+  assert.match(open.error, /CONSOLE_TOKEN/);
+  assert.equal((await ask({ CONSOLE_BIND: '0.0.0.0', CONSOLE_TOKEN: 'tok' })).post, 401);
+  assert.equal((await ask({ CONSOLE_BIND: '0.0.0.0', CONSOLE_TOKEN: 'tok' }, { 'x-console-token': 'tok' })).post, 200);
+  assert.equal((await ask({ CONSOLE_BIND: '127.0.0.1' })).post, 200, 'on this computer only: as before');
 });

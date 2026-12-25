@@ -40,7 +40,7 @@ tracker: it follows the missions you sent, from the form's answer to done.
 
 The AMR screen has a fourth tab, **Missions** (`missionsTab()` in `build.mjs`): the timeline page `amr-history.js`, rendered and fed by
 the System flow `simsAmrMissionHistory`. An inline web flow hands it each `SimsAmrMission` that changes (Data Changes node). The
-data models, their number sequence and the policy for them are in `amr-missions.mjs`; `amr-package.mjs` puts all of this into the
+data models, their number sequence and the policies for them are in `amr-missions.mjs`; `amr-package.mjs` puts all of this into the
 package when you run `node fuuz/refresh-packages.mjs mqtt-amr-fleet`.
 
 ## How it works
@@ -114,13 +114,15 @@ users with that role get the emails; add users, other roles or plain addresses o
 
 `access.mjs` defines the shared records every package ships with the same ids:
 
-- Role `plantSimulators` ("Plant Simulators"), whose menu is one group linking every dashboard;
-- AccessControlPolicy `plantSimulatorsView`: the dashboard screens, executing the render flow, querying
+- Roles `plantSimulators` ("Plant Simulators": looks) and `plantSimulatorsOperator` ("Plant Simulators Operator": looks and
+  operates), whose menu is one group linking every dashboard;
+- AccessControlPolicy `plantSimulatorsView`: the dashboard screens, executing the flows that only read, querying
   `internetOfThings` models, and `websocket:deviceSubscription:*`;
-- AccessControlPolicyGroup `plantSimulatorsViewers`, joined to the policy and the role;
+- AccessControlPolicy `plantSimulatorsOperate`: executing the flows that change a simulator (`WRITES`);
+- AccessControlPolicyGroups `plantSimulatorsViewers` (both roles) and `plantSimulatorsOperators` (the operator), each joined to its policy;
 - a Route per dashboard.
 
-After installing, assign yourself the **Plant Simulators** role (Access Control → Users), then switch to it.
+After installing, assign yourself one of the roles (Access Control → Users), then switch to it.
 
 ## Build and push (in the tenant the records are built in)
 
@@ -129,7 +131,7 @@ node build.mjs          # dist/: the flow and each screen design, with a sandbox
 node preview.mjs        # dist/preview/<device>.html: each page fed with fake data, to check layout offline
 node push.mjs           # create or update the native flows and the screens through the tenant's MCP server, then deploy
                         # (--only flow pushes simsDeviceDashboard: it is shared with devices on other branches)
-node access.mjs         # prints the GraphQL that creates routes, role, policy and policy group
+node access.mjs         # prints the GraphQL that creates routes, roles, policies and policy groups
 ```
 
 `push.mjs` sends its arguments through `../tools/mcp-call.mjs`, which reads the MCP server's URL and token from

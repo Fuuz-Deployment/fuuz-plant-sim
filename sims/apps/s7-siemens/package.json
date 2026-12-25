@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/s7-siemens",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Siemens S7 simulator: CPU 1516-3 PN/DP, 1215C and 315-2 PN/DP personas on S7comm (ISO-on-TCP 102), our own server in plain Node.",

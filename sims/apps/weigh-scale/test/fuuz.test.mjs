@@ -54,11 +54,11 @@ test('the committed package is what the builder makes, lints clean, and carries 
   const theirs = readFuuz(path.join(import.meta.dirname, '..', '..', SHARED_SOURCE, src)).data.dataFlows;
   for (const id of SHARED_FLOWS) { assert.deepEqual(p.data.dataFlows.find(f => f.header.id === id), theirs.find(f => f.header.id === id), id); }
   const ids = p.data.dataFlows.map(f => f.header.id);
-  assert.deepEqual(ids, ['simsScalePoll', 'simsIngestHealth', 'simsDeviceDashboard', 'simsNativeSeed', 'simsScaleRestLive', 'simsScaleWrite', 'simsScaleSubscriptions']);
+  assert.deepEqual(ids, ['simsScalePoll', 'simsIngestHealth', 'simsDeviceDashboard', 'simsNativeSeed', 'simsScaleRestLive', 'simsScaleWrite', 'simsScaleRead', 'simsScaleSubscriptions']);
   assert.deepEqual(p.data.screens[0].version.design.components.map(c => c.tabTitle), ['Native', 'Scale settings', 'Event Console']);
-  const pol = p.data.data.find(e => e.modelName === 'AccessControlPolicy').payload[0].policy.statements;
-  assert.ok(pol[0].resources.includes('screen:plantSimWeighScaleDashboard'));
-  assert.ok(pol[1].resources.includes('orchestration:dataFlow:simsScaleWrite'));
+  const [view, operate] = p.data.data.find(e => e.modelName === 'AccessControlPolicy').payload.map(x => JSON.stringify(x.policy));
+  assert.ok(view.includes('screen:plantSimWeighScaleDashboard') && view.includes('dataFlow:simsScaleRead') && !view.includes('simsScaleWrite'));
+  assert.ok(operate.includes('dataFlow:simsScaleWrite'));
   const bound = p.data.data.find(e => e.modelName === 'DeviceGatewayDataFlow').payload.map(x => x.id);
   assert.deepEqual(bound, ['sims-gateway.simsScalePoll', 'sims-gateway.simsIngestHealth']);
 });
@@ -129,9 +129,12 @@ test('write-back: the buttons send an action, and the flow reads the form when i
   const buttons = Object.values(settingsTab().props.design).filter(n => n.displayName === 'FlowButton').map(n => n.props.payload);
   assert.deepEqual(buttons.map(p => JSON.parse(p.__transform).action).sort(), ['clearTare', 'presetTare', 'read', 'resetLatch', 'settings', 'tare', 'zero']);
   for (const p of buttons) { assert.deepEqual([Object.keys(JSON.parse(p.__transform)), p.__dynamicFields.context], [['action'], []], 'no form value in a payload'); }
-  const path = [], nodes = settingsTab().props.inlineWebFlows[0].flowDefinition.nodes;
-  for (let n = nodes[0]; n; n = nodes.find(x => x.id === n.data.nextNodes[0])) { path.push(n.type); }
-  assert.deepEqual(path.slice(0, 5), ['request', 'setFieldValue', 'delay', 'transform', 'executeFlow'], 'the form is read after a wait, right before the write');
+  const nodes = settingsTab().props.inlineWebFlows[0].flowDefinition.nodes, node = id => nodes.find(n => n.id === id);
+  const pathOf = async action => { const path = []; for (let n = nodes[0]; n;) { path.push(n.data.flowId ?? n.type); const next = n.data.nextNodes ?? n.data.tryNextNodes ?? (await jsonata(n.data.transform).evaluate({ action }) ? n.data.onTrueNextNodes : n.data.onFalseNextNodes); n = node(next[0]); } return path.slice(0, 7); };
+  assert.deepEqual(await pathOf('settings'), ['request', 'setFieldValue', 'delay', 'transform', 'ifElse', 'tryCatch', 'simsScaleWrite'], 'the form is read after a wait, right before the write');
+  assert.equal((await pathOf('read'))[5], 'simsScaleRead', 'reading needs no right to write');
+  const refused = node(node('try').data.catchNextNodes[0]);
+  assert.equal(await jsonata(refused.data.valueTransform).evaluate({}, { state: { lastError: { message: 'access denied' } } }), '✖ Failed: access denied. Only the Plant Simulators Operator role may do this.');
   const data = { target: '24', unit: 'kg', tolMode: 'weight', presetTare: 0.5, reply: 'Read from the scale' };
   const sent = await jsonata(FORM_REQUEST).evaluate({ action: 'settings' }, { components: { [SETTINGS_FORM]: { data } } });
   assert.deepEqual({ ...sent }, { action: 'settings', target: '24', unit: 'kg', tolMode: 'weight', presetTare: 0.5 });
@@ -168,10 +171,27 @@ test('write-back: tare, preset tare, clear tare, zero and reset latch, each conf
   await until(async () => (await api('GET', '/api/scale')).stable);
   const far = await writeFlow({ action: 'zero' });
   assert.deepEqual([far.ok, far.confirmed], [false, false], 'zero outside the zero range is refused');
+  assert.equal(far.text, 'Refused by the scale (code +)');
   const read = await writeFlow({ action: 'read' });
   assert.equal(read.ok, true);
   assert.match(read.now, /^Net \*\*35\.00 kg\*\* · gross 35\.00 · tare 0\.00 · stable/);
   const nothing = await writeFlow({ action: 'presetTare' });
   assert.equal(nothing.text, 'Preset tare needs a weight');
   await api('POST', '/api/scale/unload');
+});
+
+test('write-back: a refusal without a sentence gives the code, and an unknown action is refused', { skip: !jsonata && 'jsonata not installed' }, async () => {
+  const answer = (statusCode, body) => jsonata(CALL).evaluate({}, { state: { context: { action: 'tare' } }, executeDeviceFunction: async () => ({ error: { message: `Request failed with status code ${statusCode}`, jse_info: { response: { statusCode, body } } } }) });
+  assert.deepEqual({ ...await answer(409, { code: 'I', gross: 1 }) }, { ok: false, confirmed: false, text: 'Refused by the scale (code I)' });
+  assert.equal((await answer(409, JSON.stringify({ code: 'I' }))).text, 'Refused by the scale (code I)', 'a body handed over as text');
+  assert.equal((await answer(500, 'oops')).text, 'Refused by the scale (HTTP 500)');
+  const calls = [];
+  for (const action of ['clear_tare', 'Tare', 7]) {
+    const context = await jsonata(WHITELIST).evaluate({ action });
+    const r = await jsonata(CALL).evaluate({}, { state: { context }, executeDeviceFunction: async x => { calls.push(x); return device(x); } });
+    assert.deepEqual([r.ok, r.confirmed], [false, false]);
+    assert.match(r.text, new RegExp(`^Unknown action "${action}": use read, settings, tare, `));
+  }
+  assert.deepEqual(calls, [], 'nothing is sent to the scale');
+  for (const payload of [{}, { action: '' }, { action: null }]) { assert.equal((await writeFlow(payload)).text, 'Read from the scale', 'no action still reads'); }
 });

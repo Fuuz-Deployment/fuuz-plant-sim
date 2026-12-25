@@ -15,7 +15,7 @@
  * N04 to N07 check the simulator's own message classes (ZSIM_EWM, ZSIM_SHP) only by HTTP status: a real system answers
  * with its own numbers there.
  */
-import { transformOf, FAIL_TRANSFORM } from './build.mjs';
+import { transformOf, failTransform } from './build.mjs';
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
 export const WRITES = ['simsSapS4SampleP05Confirm', 'simsSapS4SampleP06TransferPosting', 'simsSapS4SampleP07WarehouseTask'];
@@ -87,7 +87,7 @@ export const sampleCallTransform = id => {
   { ${head(s)}, "pass": (${s.check}) = true, "result": $r } )`;
 };
 /* the catch path: SAP not reachable, logon failed, or a transform error */
-export const sampleFailTransform = id => `( $e := ${FAIL_TRANSFORM}; { ${head(byId[id])}, "pass": false, "error": $e.error } )`;
+export const sampleFailTransform = id => `( $e := ${failTransform(byId[id].work)}; { ${head(byId[id])}, "pass": false, "error": $e.error } )`;
 
 export function sampleFlow(id, moduleId) {
   const s = byId[id];

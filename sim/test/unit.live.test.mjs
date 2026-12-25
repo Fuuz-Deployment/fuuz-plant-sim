@@ -97,3 +97,16 @@ test('after the computer slept, sim time jumps to the wall clock; sim time that 
   assert.equal(e.now, at, 'never back');
   await s.shutdown();
 });
+
+test('health says so when the engine no longer steps (its tick fails), with the real lag', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk({ type: 'example', size: 'S', seed: 3 });
+  await s.startup();
+  assert.equal(s.health().ok, true);
+  s.anchorWall -= 120000;                       /* two minutes without a step */
+  assert.equal(s.health().ok, false);
+  assert.ok(s.health().lagMs >= 120000);
+  s.tick();
+  assert.equal(s.health().ok, true);
+  await s.shutdown();
+});

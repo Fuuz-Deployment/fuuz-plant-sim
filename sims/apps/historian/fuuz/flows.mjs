@@ -8,7 +8,7 @@
  *            Each "call" transform talks to the InfluxDB 3 HTTP API through $executeDeviceFunction(HTTPRequest):
  *              simsHistorianTags     the tag catalog: { site?, asset?, search? }
  *              simsHistorianHistory  one tag over a time range, raw or aggregated: { tag, site?, from?, to?, interval?, fill?, source?, limit? }
- *              simsHistorianLatest   the newest value of every tag: { site?, asset?, tags? }
+ *              simsHistorianLatest   the newest value of every tag: { site?, asset?, tags?, from? }
  *              simsHistorianEvents   alarms, unplanned stops, communication losses: { site?, asset?, tag?, kind?, state?, from?, to?, limit? }
  *              simsHistorianQuery    any read-only SQL: { query, database?, limit? }
  *              simsHistorianWrite    values into tag_history over the line protocol: { site, tag, value, asset?, unit?, quality?, ts?, source? }
@@ -42,6 +42,7 @@ export const CALL_NODE_NAME = 'Call the historian (InfluxDB HTTP API)';
  *   $time(v, default)                   ISO time, epoch ms or "-8h" -> ISO string (UTC)
  *   $z(t)                               an InfluxDB time ("2026-11-24T00:00:00") as ISO UTC ("…Z")
  *   $limit(v)                           a row limit, default ${ROWS}, at most ${MAX}
+ *   $cap(query, n)                      the query, answering at most n rows
  */
 export const PRELUDE = String.raw`
   $http := function($method, $path, $headers, $body) { (
@@ -79,6 +80,8 @@ export const PRELUDE = String.raw`
     $contains($s, /^-[0-9]+[smhd]$/) ? $fromMillis($millis() - $number($substring($s, 1, $length($s) - 2)) * $lookup({ "s": 1000, "m": 60000, "h": 3600000, "d": 86400000 }, $substring($s, -1))) :
     $fromMillis($toMillis($s))
   ) };
+  /* $q with its rows limited by InfluxDB; a query with a LIMIT of its own keeps it, inside */
+  $cap := function($q, $n) { $contains($q, /\blimit\b[^\x29']*$/i) ? "SELECT * FROM (" & $q & "\n) AS q LIMIT " & $n : $q & "\nLIMIT " & $n };
   $limit := function($v) { $exists($v) and $v != null ? ( $n := $floor($number($v)); $n < 1 ? 1 : $n > ${MAX} ? ${MAX} : $n ) : ${ROWS} };
   $list := function($v) { $type($v) = "array" ? $v : $exists($v) and $v != null and $v != "" ? [$v] : [] };
   $in := function($col, $v) { ( $l := $list($v); $count($l) = 0 ? "" : $count($l) = 1 ? " AND " & $col & " = " & $lit($l[0]) : " AND " & $col & " IN (" & $join($l.$lit($), ", ") & ")" ) };`;
@@ -95,7 +98,7 @@ export const WORK = {
   $r.ok ? { "ok": true, "count": $r.count, "tags": $r.rows } : $r`
   },
   simsHistorianHistory: {
-    text: 'History of one tag from the historian (InfluxDB table tag_history). Raw samples, or with interval ("15m", "1h", "1d") the average, minimum, maximum and sample count per interval (date_bin on the UTC calendar; fill NULL, PREV or LINEAR shows the empty intervals, date_bin_gapfill). Input { tag, site?, from?, to?, interval?, fill?, source?, limit? }; from / to are ISO times, epoch ms or relative ("-8h"); default the last 24 hours.',
+    text: 'History of one tag from the historian (InfluxDB table tag_history). Raw samples, or with interval ("15m", "1h", "1d") the average, minimum, maximum and sample count per interval (date_bin on the UTC calendar; fill NULL, PREV or LINEAR shows the empty intervals, date_bin_gapfill). Input { tag, site?, from?, to?, interval?, fill?, source?, limit? }; from / to are ISO times, epoch ms or relative ("-8h"); default the last 24 hours. At most limit rows (default 10000 raw samples or 100000 intervals); limitReached says there may be more.',
     body: String.raw`
   $tag := $str($.tag);
   $tag = "" ? $error("tag is required") : (
@@ -109,23 +112,26 @@ export const WORK = {
       $span := "INTERVAL '" & $substring($iv, 0, $length($iv) - 1) & " " & $lookup({ "s": "seconds", "m": "minutes", "h": "hours", "d": "days" }, $substring($iv, -1)) & "'";
       $gap := $fill != "" and $fill != "NONE";
       $agg := function($f) { $fill = "PREV" ? "locf(" & $f & ")" : $fill = "LINEAR" ? "interpolate(" & $f & ")" : $f };
-      $q := $iv != "" ?
+      $n := $iv != "" and $not($exists($.limit) and $.limit != null) ? ${MAX} : $limit($.limit);
+      /* fill makes a row for every interval, with samples or without */
+      $steps := $iv = "" ? 0 : $ceil(($toMillis($to) - $toMillis($from)) / ($number($substring($iv, 0, $length($iv) - 1)) * $lookup({ "s": 1000, "m": 60000, "h": 3600000, "d": 86400000 }, $substring($iv, -1))));
+      $q := $gap and $steps > ${MAX} ? $error("too many intervals (" & $string($steps) & ", at most ${MAX}): use a longer interval or a shorter time range") : $iv != "" ?
         "SELECT " & ($gap ? "date_bin_gapfill(" : "date_bin(") & $span & ", time) AS ts, " & $agg("avg(value)") & " AS value, " & $agg("min(value)") & " AS min, " &
-          $agg("max(value)") & " AS max, count(value) AS samples, last_value(unit ORDER BY time) AS unit FROM tag_history WHERE " & $where & " GROUP BY 1 ORDER BY 1" :
-        "SELECT time AS ts, site, value, unit, quality, source FROM tag_history WHERE " & $where & " ORDER BY time LIMIT " & $limit($.limit);
+          $agg("max(value)") & " AS max, count(value) AS samples, last_value(unit ORDER BY time) AS unit FROM tag_history WHERE " & $where & " GROUP BY 1 ORDER BY 1 LIMIT " & $n :
+        "SELECT time AS ts, site, value, unit, quality, source FROM tag_history WHERE " & $where & " ORDER BY time LIMIT " & $n;
       $r := $sql(${Q(DB)}, $q, $iv != "" ? ["ts", "value", "min", "max", "samples", "unit"] : ["ts", "site", "value", "unit", "quality", "source"]);
       $r.ok ? {
         "ok": true, "tag": $tag, "site": $.site ? $.site : null, "from": $from, "to": $to, "interval": $iv != "" ? $iv : null,
-        "unit": ($r.rows[$exists(unit) and unit != null].unit)[0], "count": $r.count,
+        "unit": ($r.rows[$exists(unit) and unit != null].unit)[0], "count": $r.count, "limitReached": $r.count >= $n,
         "points": $iv != "" ? [$r.rows.{ "ts": ts, "value": value, "min": min, "max": max, "samples": samples }] : [$r.rows.{ "ts": ts, "site": site, "value": value, "quality": quality, "source": source }]
       } : $r
     )
   )`
   },
   simsHistorianLatest: {
-    text: 'The newest value of every tag in the historian (InfluxDB table tag_history, SELECT DISTINCT ON (site, tag) … ORDER BY site, tag, time DESC), or of some: input { site?, asset?, tags? } (tags: one name or a list).',
+    text: 'The newest value of every tag in the historian (InfluxDB table tag_history, SELECT DISTINCT ON (site, tag) … ORDER BY site, tag, time DESC), or of some: input { site?, asset?, tags?, from? } (tags: one name or a list; from: only values since then, an ISO time, epoch ms or "-8h", so a historian that keeps a long history reads only that part).',
     body: String.raw`
-  $where := "1 = 1" & $in("site", $.site) & $in("asset", $.asset) & $in("tag", $.tags);
+  $where := "1 = 1" & $in("site", $.site) & $in("asset", $.asset) & $in("tag", $.tags) & ($.from ? " AND time >= " & $lit($time($.from, undefined)) : "");
   $r := $sql(${Q(DB)}, "SELECT DISTINCT ON (site, tag) time AS ts, site, asset, tag, value, unit, quality, source FROM tag_history WHERE " & $where & " ORDER BY site, tag, time DESC",
     ["ts", "site", "asset", "tag", "value", "unit", "quality", "source"]);
   $r.ok ? { "ok": true, "count": $r.count, "values": $r.rows } : $r`
@@ -141,15 +147,19 @@ export const WORK = {
   $r.ok ? { "ok": true, "from": $from, "to": $to, "count": $r.count, "events": $r.rows } : $r`
   },
   simsHistorianQuery: {
-    text: `Any read-only SQL on the historian (InfluxDB 3 SQL, the Apache DataFusion dialect: date_bin, date_bin_gapfill, DISTINCT ON, window functions …; the time column is time). Input { query, database?, limit? }; database ${DB} (tag_history, events; the default), ${CATALOG_DB} (tags) or historian_raw (tag_raw); only SELECT, WITH, SHOW, EXPLAIN and DESCRIBE, one statement. Answers { ok, count, rows } (at most limit rows; total is how many the query returned).`,
+    text: `Any read-only SQL on the historian (InfluxDB 3 SQL, the Apache DataFusion dialect: date_bin, date_bin_gapfill, DISTINCT ON, window functions …; the time column is time). Input { query, database?, limit? }; database ${DB} (tag_history, events; the default), ${CATALOG_DB} (tags) or historian_raw (tag_raw); only SELECT, WITH, SHOW, EXPLAIN and DESCRIBE, one statement. Answers { ok, count, total, rows }: at most limit rows (default 10000), limited by InfluxDB; total is how many the query has.`,
     body: String.raw`
   $q := $trim($str($.query));
   $db := $.database ? $string($.database) : ${Q(DB)};
   $q = "" ? $error("query is required") :
   $not($contains($lowercase($q), /^(select|with|show|explain|describe)\b/)) or $contains($q, ";") ? $error("only one read-only statement (SELECT, WITH, SHOW, EXPLAIN, DESCRIBE)") : (
-    $r := $sql($db, $q, undefined);
     $lim := $limit($.limit);
-    $r.ok ? { "ok": true, "count": $count($r.rows) > $lim ? $lim : $r.count, "total": $r.count, "rows": $count($r.rows) > $lim ? [$r.rows[[0..($lim - 1)]]] : $r.rows } : $r
+    $rows := $contains($lowercase($q), /^(select|with)\b/);
+    $r := $sql($db, $rows ? $cap($q, $lim + 1) : $q, undefined);
+    $more := $r.count > $lim;
+    $r.ok ? { "ok": true, "count": $more ? $lim : $r.count,
+      "total": $more and $rows ? $sql($db, "SELECT count(*) AS n FROM (" & $q & "\n) AS q", undefined).rows[0].n : $r.count,
+      "rows": $more ? [$r.rows[[0..($lim - 1)]]] : $r.rows } : $merge([$r, { "query": $q }])
   )`
   },
   simsHistorianWrite: {

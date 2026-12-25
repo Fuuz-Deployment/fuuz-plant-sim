@@ -32,10 +32,10 @@ milliseconds, or relative to now: `"-8h"`, `"-30m"`, `"-7d"` (the historian keep
 | Flow | Input | Answer |
 |---|---|---|
 | `simsHistorianTags` | `{ site?, asset?, search? }` | `{ ok, count, tags: [ … ] }` |
-| `simsHistorianHistory` | `{ tag, site?, from?, to?, interval?, fill?, source?, limit? }` | `{ ok, tag, from, to, interval, unit, count, points }` |
-| `simsHistorianLatest` | `{ site?, asset?, tags? }` | `{ ok, count, values }` |
+| `simsHistorianHistory` | `{ tag, site?, from?, to?, interval?, fill?, source?, limit? }` | `{ ok, tag, from, to, interval, unit, count, points }`, `limitReached` (true: there may be more; at most `limit` rows, 10000 samples or 100000 intervals) |
+| `simsHistorianLatest` | `{ site?, asset?, tags?, from? }` (`from` reads less of a long history) | `{ ok, count, values }` |
 | `simsHistorianEvents` | `{ site?, asset?, tag?, kind?, state?, from?, to?, limit? }` | `{ ok, from, to, count, events }` (newest first) |
-| `simsHistorianQuery` | `{ query, limit? }` (read-only SQL, one statement) | `{ ok, count, rows }` |
+| `simsHistorianQuery` | `{ query, limit? }` (read-only SQL, one statement) | `{ ok, count, total, rows }` (`total`: all rows of the query, of which at most `limit` come back) |
 | `simsHistorianWrite` | `{ site, tag, value, … }` or `{ site?, values: [ … ] }` | `{ ok, written, rows }` |
 
 Each flow's own description (in `flows.mjs`) gives the details.

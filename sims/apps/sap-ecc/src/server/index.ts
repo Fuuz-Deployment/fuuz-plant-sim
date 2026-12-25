@@ -25,7 +25,8 @@
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Socket, AddressInfo } from 'node:net';
-import type { ClientHandle, Link, Sim } from '@fuuz-sims/sdk';
+import { apiSecurity, followLink, originAllowed } from '@fuuz-sims/sdk';
+import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import { RfcError, RFC_RC, commFailure } from '../ecc/abap.ts';
 import type { Conn, EccSystem, LogonData } from '../ecc/system.ts';
 import { soapRfc, wsdl } from './soap.ts';
@@ -49,6 +50,7 @@ export interface RfcHttpServer { readonly port: number; sessions: Map<string, Se
 
 export async function startServer(sim: Sim, sys: EccSystem, { port = 8000, host = '0.0.0.0', idleS = () => 600 }: ServerOptions = {}): Promise<RfcHttpServer> {
   let server: http.Server | null = null;
+  const { origins } = apiSecurity();
   const sockets = new Set<Socket>();
   const sessions = new Map<string, Session>();                /* id -> { conn, client, lastAt } */
   const remotes = new Map<string | undefined, { client: ClientHandle; lastAt: number }>();   /* remote -> { client, lastAt } for connection-per-call callers */
@@ -245,6 +247,13 @@ export async function startServer(sim: Sim, sys: EccSystem, { port = 8000, host 
   const onRequest = (req: IncomingMessage, res: ServerResponse): void => {
     let url: URL;   /* a malformed request line answers 400 and must not end the process */
     try { url = new URL(req.url || '', 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('bad request'); return; }
+    /* a page on another site may read, not call: the browser would do it with the user's network access */
+    const { origin, host: at } = req.headers;
+    if (!['GET', 'HEAD'].includes(req.method || '') && !originAllowed(origin, at, origins)) {
+      res.writeHead(req.method === 'OPTIONS' ? 204 : 403, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: `origin ${origin} may not call this system (SIM_ALLOWED_ORIGINS)` } }));
+      return;
+    }
     if (req.method === 'OPTIONS') { return send(res, 204, ''); }
     Promise.resolve().then(() => routes(req, res, url)).catch((e: unknown) => {
       if (e instanceof RfcError) { return send(res, e.http || 500, { error: e.rfc }); }
@@ -267,7 +276,7 @@ export async function startServer(sim: Sim, sys: EccSystem, { port = 8000, host 
     server = srv;
     srv.keepAliveTimeout = 5000;
     srv.on('connection', (s: Socket) => { if (!sim.link().accept) { s.destroy(); return; } sockets.add(s); s.on('close', () => sockets.delete(s)); });
-    srv.once('error', reject);
+    srv.once('error', e => { server = null; reject(e); });
     srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; resolve(); });
   });
   const close = (): Promise<void> => new Promise(resolve => {
@@ -280,19 +289,19 @@ export async function startServer(sim: Sim, sys: EccSystem, { port = 8000, host 
     s.close(() => resolve());
   });
 
-  const onLink = async (l: Link): Promise<void> => {
+  const link = followLink(sim, 'RFC endpoint', async () => {
+    const l = sim.link();
     if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: RFC endpoint closed, sessions rolled back' }); return; }
     if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: RFC endpoint listening on ' + port }); }
     if (!l.up) { for (const s of sockets) { s.destroy(); } }
-  };
-  sim.on('link', onLink);
+  });
 
   if (sim.link().powered) { await listen(); }
   console.log(`[${sim.app.id}] RFC endpoint on http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/rfc/v1`);
   return {
     get port() { return port; },
     sessions,
-    close: async () => { clearInterval(sweep); sim.off('link', onLink); await close(); }
+    close: async () => { clearInterval(sweep); await link.stop(); await close(); }
   };
 }
 

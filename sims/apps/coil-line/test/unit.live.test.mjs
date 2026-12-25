@@ -74,3 +74,19 @@ test('selection, tunables and modes persist; a clean restart continues the seqs,
   assert.equal(d.sel.seed, 4);
   assert.equal(d.engine.machines[0].cmdLastSeq, 0, 'fresh mailbox');
 });
+
+test('health says so when the engine no longer steps, with the real lag', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk({ type: 'example', size: 'S', seed: 3 });
+  await s.startup();
+  assert.equal(s.health().ok, true);
+  const step = s.engine.step;
+  s.engine.step = () => { throw new Error('step'); };
+  assert.throws(() => s.advance(120000), /step/);
+  assert.equal(s.health().ok, false);
+  assert.ok(s.health().lagMs >= 119000);
+  s.engine.step = step;
+  s.advance(0);
+  assert.equal(s.health().ok, true);
+  await s.shutdown();
+});

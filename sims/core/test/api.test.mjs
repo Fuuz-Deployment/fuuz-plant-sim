@@ -33,6 +33,20 @@ before(async () => {
 
 after(async () => { await ctx.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
+test('health: 503 with the reason while the simulator cannot tick, 200 again once it can', async () => {
+  ctx.sim.tick = () => { throw new Error('boom'); };
+  try {
+    await new Promise(r => setTimeout(r, 200));
+    const h = await api('GET', '/api/health');
+    assert.equal(h.status, 503);
+    assert.equal(h.json.ok, false);
+    assert.match(h.json.error, /boom/);
+  } finally { delete ctx.sim.tick; }
+  await new Promise(r => setTimeout(r, 200));
+  const h = await api('GET', '/api/health');
+  assert.deepEqual([h.status, h.json.ok, h.json.error], [200, true, undefined]);
+});
+
 test('meta, health, device (first-boot DEVICE_NAME applied)', async () => {
   const m = await api('GET', '/api/meta');
   assert.equal(m.status, 200);

@@ -19,6 +19,8 @@ import { fileURLToPath } from 'node:url';
 import { DEVICES } from './devices.mjs';
 import { nativeTab } from '../native/generic.mjs';
 import { design as logixDesign } from '../native/logix.mjs';
+import { LISTS } from './amr-missions.mjs';
+import { reason } from '../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const rd = f => fs.readFileSync(path.join(HERE, f), 'utf8');
@@ -173,7 +175,13 @@ const setField = (id, form, field, value, next = []) => ({ id, name: 'Set ' + fi
   data: { screenElementTransform: JSON.stringify(form), fieldTransform: JSON.stringify(field), valueTransform: value, nextNodes: next } });
 const inlineFlow = (id, name, description, nodes) => ({ name, description, flowDefinition: { id, name, type: 'Screen', nodes } });
 
-/* AMR: the native mission request card (Options inputs fed by the fleet manager's lists, a Flow Button, the reply) */
+/* a button that changes something runs its flow in a Try: for someone who may only look, the reply field says why nothing happened */
+export const tryCall = (call, form, next) => [
+  { id: 'try', name: 'Try', type: 'tryCatch', logging: LOG, data: { tryNextNodes: [call], catchNextNodes: ['failed'] } },
+  { ...setField('failed', form, 'reply', `"✖ Failed: " & ${reason('no reason given')} & ". Only the Plant Simulators Operator role may do this."`, [next]), name: 'Say Why' }
+];
+
+/* AMR: the native mission request card (Options inputs fed by the site's lists, a Flow Button, the reply) */
 function amrRequest(d, F, put) {
   const P = d.package, o = `$components.${F}.data`, ctx = f => `components.${F}.data.${f}`;
   const opt = (name, dataPath, label, options, deps, extra = {}) => put(name, node('OptionsInput', { padding: 8, width: '260px', height: 'auto', validation: { required: false }, uniqueValidationEnabled: false,
@@ -199,15 +207,15 @@ function amrRequest(d, F, put) {
   const row = put(P + 'ReqRow', node('Container', box({ flexDirection: 'row', flexWrap: true, alignItems: 'flex-end', gap: 4 }), P + 'ReqRow', null, [...fields, btn]));
   const card = put(P + 'ReqCard', node('Container', box({ padding: 12, margin: 0, background: 'paper', borderRadius: 8, label: 'Send mission request', collapsible: true,
     style: { minWidth: 0, maxWidth: '100%' } }), P + 'ReqCard', null, [row, reply, hidden]));
-  const OPTIONS = `( $o := $executeFlow("simsAmrMissionRequest", { "action": "options" }).data;
-    { "opts": $o.ok ? $o.options : null, "type": "transport", "robot": "any",
-      "reply": $string($count($o.options.stations)) & " stations · " & $string($count($o.options.robots)) & " robots" } )`;
-  const form = put(F, node('Form', formProps(OPTIONS, true), F, null, [card]));
+  /* the pick lists are in the screen: a viewer may not run the request flow */
+  const start = JSON.stringify({ opts: LISTS, type: 'transport', robot: 'any', reply: `${LISTS.stations.length} stations · ${LISTS.robots.length} robots` });
+  const form = put(F, node('Form', formProps(start, false), F, null, [card]));
   /* the request flow: the button's payload (the form's current values) -> simsAmrMissionRequest -> the reply fields */
   const send = inlineFlow(`inline_${P}SendMission`, 'Send mission request', 'Sends the form to the fleet manager through the System flow simsAmrMissionRequest and shows its answer.', [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
     { id: 'ctx', name: 'Request and Start Time', type: 'setContext', logging: LOG, data: { nextNodes: ['sending'], transform: '$merge([$, { "requestId": "dash-" & $string($millis()), "t0": $millis() }])' } },
-    setField('sending', F, 'reply', '"Sending…"', ['call']),
+    setField('sending', F, 'reply', '"Sending…"', ['try']),
+    ...tryCall('call', F, 'resp'),
     { id: 'call', name: 'Execute Flow: simsAmrMissionRequest', type: 'executeFlow', logging: LOG,
       data: { flowId: 'simsAmrMissionRequest', payloadTransform: '$merge([$sift($state.context, function($v, $k) { $k != "t0" }), { "action": "request" }])', nextNodes: ['json'] } },
     setField('json', F, BRIDGE.amrReply, '$string({ "accepted": $.data.accepted = true, "missionId": $.data.missionId, "mission": $.data.mission, "reason": $.data.reason, "type": $state.context.type, "requestId": $state.context.requestId, "ms": $millis() - $state.context.t0, "at": $millis() })', ['text']),
@@ -251,7 +259,8 @@ function missionsTab(P) {
     inlineFlow(`inline_${P}Missions`, 'Add or cancel missions', 'The buttons: run the System flow simsAmrMissionRequest, show its answer and reload the missions.', [
       { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['ctx'] } },
       { id: 'ctx', name: 'Keep the Action', type: 'setContext', logging: LOG, data: { transform: '$', nextNodes: ['busy'] } },
-      setField('busy', act, 'reply', '"Working…"', ['call']),
+      setField('busy', act, 'reply', '"Working…"', ['try']),
+      ...tryCall('call', act, 'resp'),
       { id: 'call', name: 'Execute Flow: simsAmrMissionRequest', type: 'executeFlow', logging: LOG, data: { flowId: 'simsAmrMissionRequest', payloadTransform: '$state.context', nextNodes: ['say'] } },
       setField('say', act, 'reply', '$.data.note', ['load']),
       load(['resp']),

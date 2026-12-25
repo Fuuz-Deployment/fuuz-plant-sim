@@ -12,6 +12,7 @@ import { main } from '../src/main.ts';
 import { BLOCKS, allPoints } from '../src/points.ts';
 import { parse, evaluate, PromQLError } from '../src/server/promql.ts';
 import { hostlist } from '../src/server/http.ts';
+import { keepAliveMs, bytesTaken } from '../../../core/test/sockets.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aidc-'));
 let ctx, P, base;
@@ -216,4 +217,22 @@ test('a port taken at the first start stops the program', async () => {
   clearTimeout(timer); taken.close();
   assert.equal(code, 1, err);
   assert.match(err, /EADDRINUSE/);
+});
+
+test('Modbus: accepted sockets have keep-alive; a flood of requests is not read ahead of the answers', async () => {
+  assert.equal(await keepAliveMs(ctx.server.port), 30000);
+  const f = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 500, jitterMs: 0 } });
+  try { const n = await bytesTaken(ctx.server.port, Buffer.from([0, 1, 0, 0, 0, 6, 1, 3, 0, 0, 0, 1])); assert.ok(n < 1e6, `${n} of 4000000 bytes read`); } finally { ctx.sim.clearFault(f.id); }
+});
+
+test('HTTP: a body cut off by the client is no unhandled error; one over 1 MB is refused', async () => {
+  const errors = [], note = e => errors.push(String(e));
+  process.on('unhandledRejection', note);
+  try {
+    await new Promise(r => { const s = net.connect(P.prom, '127.0.0.1', () => { s.write('POST /api/v1/query HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nquery='); setTimeout(() => { s.destroy(); r(); }, 200); }); });
+    await sleep(300);
+    assert.deepEqual(errors, []);
+    const big = await fetch(`http://127.0.0.1:${P.prom}/api/v1/query`, { method: 'POST', body: 'query=' + 'x'.repeat(1.5e6) });
+    assert.equal(big.status, 413);
+  } finally { process.off('unhandledRejection', note); }
 });

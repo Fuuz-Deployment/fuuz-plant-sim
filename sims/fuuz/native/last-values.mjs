@@ -1,17 +1,19 @@
 /*
  * native/last-values.mjs: the last values of an MQTT Native tab, kept in the tenant so a freshly opened tab fills at once.
+ * NOT SHIPPED: no package carries the model or the store flows, and no access policy lets a user read the model, so the
+ * tabs and simsNativeSeed don't ask for these values. Shipping it takes all three, and the tab's two queries.
  *
  * An MQTT device has nothing to read once (the mqttClient driver only publishes and reports its status), so its Native tab
- * started empty and filled as messages came in: 6 to 30 s. Now an Edge flow per MQTT device (<device>LastValuesGw)
+ * started empty and filled as messages came in: 6 to 30 s. With this, an Edge flow per MQTT device (<device>LastValuesGw)
  * listens to the same subscriptions as the tab and collects 10 s of messages; simsNativeStore decodes them with the tab's
  * own decode.js and merges them into one PlantSimNativeValue record (id = the dashboard's device): every value row, each with the time it
- * last arrived, and the last 2 minutes of trend samples. When the tab opens, simsNativeSeed {dash, stored: true} returns
- * that record, and the value table and the trends start from it; live messages then upsert over it as before.
+ * last arrived, and the last 2 minutes of trend samples. STORED_QUERY and STORED_READ turn that
+ * record into the rows and samples a tab would start from.
  *
  *   MODEL            the PlantSimNativeValue data model (module simsShared), for createDataModel + createDataModelVersion
  *   storeFlow(d)     the Edge flow <device>LastValuesGw (collects on the gateway)
  *   storeSystemFlow  the System flow simsNativeStore (decodes, merges, writes)
- *   STORED_READ      the simsNativeSeed branch that returns a stored record as { rows, hist }
+ *   STORED_READ      a stored record as { rows, hist }
  *   stored(d)        whether a dashboard keeps its last values (the MQTT devices, generic.mjs batched)
  */
 import { DECODE_JS, nativeCfg, streamsOf, batched } from './generic.mjs';
@@ -32,7 +34,7 @@ export const MODEL = {
   version: { number: '1', dataModelTypeId: 'transactional', description: 'PlantSimNativeValue 1',
     modelDefinition: {
       name: 'PlantSimNativeValue', kind: 'Reference',
-      description: 'The last decoded values and trend samples of one plant simulator MQTT dashboard (id = its device). Written every 10 s by <device>LastValues, read by simsNativeSeed.',
+      description: 'The last decoded values and trend samples of one plant simulator MQTT dashboard (id = its device). Written every 10 s by <device>LastValues, not shipped.',
       metadata: { mfgx: { module: { id: 'simsShared', group: { id: 'plantSimulators' } }, labelField: 'id', dataChangeCapture: { exposed: false } },
         mongo: { collection: MODEL_ID }, graphql: { type: 'Object' } },
       fields: [
@@ -102,7 +104,7 @@ export function storeSystemFlow(devices) {
     description: 'Native dashboard tabs: decodes a batch of an MQTT dashboard\'s messages ({dash, msgs}, sent every 10 s by <device>LastValuesGw on the gateway) and merges it into its PlantSimNativeValue record.' }, nodes };
 }
 
-/* simsNativeSeed {dash, stored: true}: the stored record as { rows, hist }, rows stamped with the time each value arrived */
+/* the stored record as { rows, hist }, rows stamped with the time each value arrived */
 export const STORED_READ = `(
   $e := ${MODEL_ID}.edges[0].node;
   $d := $type($e.data) = "string" ? $eval($e.data) : {};

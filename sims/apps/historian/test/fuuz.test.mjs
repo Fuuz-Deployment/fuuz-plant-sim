@@ -89,3 +89,51 @@ test('influx-package: the call nodes, the device and the module change; nothing 
   d2.dataFlows.pop();
   assert.throws(() => influxify(d2, def2), /no DataFlow simsHistorianWrite/);
 });
+
+/* the statements a flow sends, and what it makes of n rows, or as many as its own LIMIT lets through */
+async function ask(id, input, n = 0) {
+  const sql = [], e = jsonata(transformOf(id));
+  e.registerFunction('executeDeviceFunction', async ({ request }) => {
+    const q = new URL(request.path, 'http://x').searchParams.get('q');
+    sql.push(q);
+    const most = /^SELECT count\(\*\) AS n FROM \(/.test(q) ? null : Math.min(n, +(/\bLIMIT (\d+)$/.exec(q)?.[1] ?? Infinity));
+    return { response: { statusCode: 200, body: most === null ? [{ n }] : Array.from({ length: most }, (_, i) => ({ ts: new Date(i * 1000).toISOString(), value: i })) } };
+  });
+  return { sql, out: JSON.parse(JSON.stringify(await e.evaluate(input))) };
+}
+
+test('query: InfluxDB limits the rows, not the flow; the total is counted there too', async () => {
+  const q = 'SELECT time, value FROM tag_history ORDER BY time';
+  const big = await ask('simsHistorianQuery', { query: q }, 20000);
+  assert.deepEqual(big.sql, [`${q}\nLIMIT 10001`, `SELECT count(*) AS n FROM (${q}\n) AS q`]);
+  assert.deepEqual([big.out.count, big.out.rows.length, big.out.total], [10000, 10000, 20000]);
+  const few = await ask('simsHistorianQuery', { query: q, limit: 3 }, 3);
+  assert.deepEqual([few.sql.length, few.out.count, few.out.total], [1, 3, 3]);
+  assert.equal((await ask('simsHistorianQuery', { query: q, limit: 1e9 })).sql[0], `${q}\nLIMIT 100001`);
+  /* a LIMIT of its own is kept; one in a comment, a sub-query or a text is not taken for it */
+  const own = 'SELECT value FROM tag_history ORDER BY time LIMIT 9000000 OFFSET 5';
+  assert.equal((await ask('simsHistorianQuery', { query: own })).sql[0], `SELECT * FROM (${own}\n) AS q LIMIT 10001`);
+  for (const other of ['SELECT * FROM (SELECT * FROM tag_history LIMIT 5)', "SELECT * FROM events WHERE message = 'over limit 5'", 'WITH a AS (SELECT 1) SELECT * FROM a -- all']) {
+    assert.equal((await ask('simsHistorianQuery', { query: other })).sql[0], `${other}\nLIMIT 10001`);
+  }
+  assert.match((await ask('simsHistorianQuery', { query: 'SELECT * FROM events -- limit 5' })).sql[0], /\n\) AS q LIMIT 10001$/);
+  for (const other of ['SHOW TABLES', 'EXPLAIN SELECT 1', 'DESCRIBE events']) { assert.deepEqual((await ask('simsHistorianQuery', { query: other })).sql, [other]); }
+});
+
+test('history: intervals are limited too, and a fill that would make too many is refused', async () => {
+  const day = { tag: 'T', from: '2026-12-01T00:00:00Z', to: '2026-12-02T00:00:00Z' };
+  const h = await ask('simsHistorianHistory', { ...day, interval: '1m' }, 1440);
+  assert.match(h.sql[0], / GROUP BY 1 ORDER BY 1 LIMIT 100000$/);
+  assert.deepEqual([h.out.count, h.out.limitReached], [1440, false]);
+  assert.match((await ask('simsHistorianHistory', { ...day, interval: '1m', limit: 10 })).sql[0], / LIMIT 10$/);
+  assert.equal((await ask('simsHistorianHistory', day, 86400)).out.limitReached, true, 'raw samples stop at 10000');
+  const fine = { tag: 'T', from: '2026-01-01T00:00:00Z', to: '2027-01-01T00:00:00Z', interval: '1s' };
+  await assert.rejects(ask('simsHistorianHistory', { ...fine, fill: 'NULL' }), { message: /too many intervals \(31536000, at most 100000\)/ });
+  assert.equal((await ask('simsHistorianHistory', fine)).sql.length, 1, 'without fill only intervals with samples come back');
+  assert.equal((await ask('simsHistorianHistory', { ...day, interval: '1s', fill: 'PREV' })).sql.length, 1);
+});
+
+test('latest: from limits how far back it reads; without it, as before', async () => {
+  assert.match((await ask('simsHistorianLatest', { site: 'A', from: '2026-12-01T00:00:00Z' })).sql[0], /site = 'A' AND time >= '2026-12-01T00:00:00.000Z' ORDER BY/);
+  assert.doesNotMatch((await ask('simsHistorianLatest', {})).sql[0], /time >=/);
+});

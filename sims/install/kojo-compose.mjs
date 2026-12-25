@@ -49,8 +49,10 @@ export function kojoCompose({ gateway = lf(path.join(SIMS, 'gateway/install/dock
     container_name: fuuz-kojo
     init: true
     stop_grace_period: 30s
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
     cap_add: ["NET_ADMIN"]          # only to add the PLCs' addresses to its own network interface
-    # this computer only; SIMS_BIND=0.0.0.0 opens the simulators to the network, never Kōjō's dashboard and control API.
+    # this computer only; SIMS_BIND=0.0.0.0 opens the simulators, their pages and the MQTT broker (no password) to the
+    # network, never Kōjō's dashboard and control API. The gateway and its console have GATEWAY_BIND.
     # A port that another program here uses: delete its line, the gateway reaches the simulator without it
     ports:
 ${ports.map(p => `      - "${OWN.includes(p) ? '127.0.0.1' : '\${SIMS_BIND:-127.0.0.1}'}:${p}:${p}"`).join('\n')}

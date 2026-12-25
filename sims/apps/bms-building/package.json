@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/bms-building",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Building management system simulator (ACME Columbus, Building 1): air handlers, VAV zones, chiller, cooling tower, boiler, lighting and metering behind one building automation controller on Modbus TCP and OPC UA.",

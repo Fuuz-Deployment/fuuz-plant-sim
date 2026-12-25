@@ -18,6 +18,7 @@ bundles and its Fuuz package.
 | `kojo.compose.yml` | all of it in Docker: Fuuz Kōjō, the gateway and the broker (below) |
 | `README.md`, `fuuz.marketplace.json` | the public repo's front page and its Fuuz Marketplace manifest (`marketplace/`) |
 | `SHA256SUMS` | every file above, for `sha256sum -c` / `shasum -a 256 -c` |
+| `SHA256SUMS.sig` | the signature over `SHA256SUMS`, with the same key; the public README ("Check a download") has the commands that check it |
 
 ## The simulators in the release
 
@@ -82,6 +83,14 @@ app and the two files above. `kojo-compose.mjs` makes it from those two files, a
 ([../kojo/Dockerfile](../kojo/Dockerfile)) is the release's Linux executable on Debian; the app installs the simulators into
 its volume as it does anywhere else.
 
+**Memory.** Kōjō, the gateway and the broker take about 1.5 GB, each simulator about 130 MB more (the historian 750 MB). The
+gateway uses about 0.9 GB with every simulator on; at `GATEWAY_MEM_LIMIT` (default `2g`) Docker ends it and starts it again,
+pairing kept. **Logs:** each service keeps at most 30 MB.
+
+**Updating from 1.0.5.** `down`, the new file in the old one's place, `pull`, `up -d`: the project, volumes, addresses and
+the gateway's host name are the same, so the pairing and the simulators stay. Two things to know: `SIMS_BIND` no longer opens
+the gateway and its console (`GATEWAY_BIND`, below), and the simulators keep their versions until **Update all** in Kōjō.
+
 ## The shared gateway (`gateway.compose.yml`, project `fuuz-sims-gateway`)
 
 | Service | Address | Host port | |
@@ -134,13 +143,16 @@ waits 30 minutes, and each one after that waits twice as long (at most 4 hours),
 cannot keep restarting it. While a driver is stuck, `docker ps` shows the gateway as unhealthy;
 `docker inspect --format "{{json .State.Health}}" fuuz-sims-gateway-gateway-1` says which device, and every restart is
 listed in `sims-watchdog.log` in the gateway's data volume. Set `SIMS_WATCHDOG=report` (reports, never restarts) or
-`off` before starting the stack to change it.
+`off` before starting the stack to change it. What it remembers between checks is in a tmpfs, so a restarted gateway starts
+with a clean slate. Each check also leaves a beat in the data volume: when the gateway stops, the console waits for the next
+one before it exits to join the new gateway's network, because Docker does not retry a start it cannot join.
 
 ## Network
 
-Every port of both compose files is published as `${SIMS_BIND:-127.0.0.1}:<port>`: on this computer only, by default.
-`SIMS_BIND=0.0.0.0` opens them to other computers; set `CONSOLE_TOKEN` (and `CONSOLE_ALLOWED_HOSTS`) for the gateway
-console then. The console answers only to this computer's own names (localhost, an IP address, a private name such as
+By default both compose files publish every port on this computer only. `SIMS_BIND=0.0.0.0` opens the MQTT broker, and in
+`kojo.compose.yml` the simulators, to other computers: the broker and most simulators ask for no password. `GATEWAY_BIND=0.0.0.0` opens the
+gateway and its console; set `CONSOLE_TOKEN` (and `CONSOLE_ALLOWED_HOSTS`) then. Without a token an open console shows its
+pages and refuses every change: through a published port it cannot tell this computer from another. The console answers only to this computer's own names (localhost, an IP address, a private name such as
 `.local` or `.ts.net`; `CONSOLE_ALLOWED_HOSTS` adds others). With `CONSOLE_TOKEN` set, cutting the WAN and changing the
 proxy need the token, and the console page asks for it.
 
@@ -153,6 +165,7 @@ is cut.
 | File | |
 |---|---|
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: `gateway.compose.yml`, `broker.compose.yml`, the public README and marketplace manifest, `SHA256SUMS`. Checks every simulator (`../sources.json`) and bundle is in the README's tables and that the gateway image stays `:latest`. `--images` lists what the release builds (the gateway console); `--sums` writes `SHA256SUMS` again over everything in `dist/` (after the simulators and the app are added). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
+| `release-state.mjs` | what is published: refuses a version that is, and says which image tags belong to it (the two release workflows) |
 | `build-sims.mjs`, `sims-archive.mjs` | every simulator as the release ships it (above); `test/` its test, `test/lib.mjs <folder>...` starts built folders as the app does |
 | `bundles.json` | the bundles the fuuz-sim setup wizard offers (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
 | `fuuz-packages.mjs` | where each simulator's Fuuz package lives: `apps/<id>/<name>@<version>.fuuz`, the version its `sim.json` names (`fuuz.package`, `fuuz.packageVersion`), the only copy. `build.mjs`, `build-sims.mjs` and `tools/sims-e2e.mjs` read it from there |
@@ -178,9 +191,9 @@ git tag sims-installer-v1.0.0 && git push origin sims-installer-v1.0.0
 
 It builds every simulator (`build-sims.mjs`), the fuuz-sim app for each OS (`binary/build.mjs pack`, then `exe
 --target` per target: Windows on Windows, the Linux and macOS targets on Linux), and the gateway
-console image (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<version>`, `<major.minor>` and `latest`.
+console and Kōjō images (`build.mjs --images`) for linux/amd64 and linux/arm64, tagged `<version>` only.
 It then runs `build.mjs` with the gateway compose pinned to that version, adds the simulators and the executables,
-checks every archive against `sims.json`, writes `SHA256SUMS` over everything and creates release `v<version>` in the
+checks every archive against `sims.json`, writes `SHA256SUMS` over everything, signs it and creates release `v<version>` in the
 public repo with the files, as a draft. Its macOS apps have not been started yet: the run's summary has the commands to
 check them on a Mac (`binary/test/mac-check.sh`) and then publish the release. `binary/` must be in the released commit.
 
@@ -190,17 +203,27 @@ creates has the new manifest. The last command in the run's summary, run after p
 branch to that commit. It is refused if the default branch got other commits in the meantime: merge the tag there by hand
 then. A pre-release, or a fix for an older line, leaves the front page alone.
 
+After publishing, move the images' `latest` and `<major.minor>` tags: `gh workflow run sims-release-tags.yml -f
+version=<version>` (in the run's summary too). It refuses a version that is not published, and never moves a tag back to an
+older one. Until then `latest` is the last published release, which is right: Kōjō refuses the simulators of an older release.
+
 Before anything is published the workflow checks that the commit is on `main`, runs the `sims tests` workflow on it,
 and refuses a version that is already published: its files are never replaced. While a version is still a draft, running
 it again replaces the draft's files. A version
 `x.y.z-rc.N` is a pre-release: it gets its own image tag and a GitHub pre-release, and `latest` stays on the last full
 release.
 
-It signs `sims.json` with the secret `SIMS_SIGNING_KEY`. `node install/release-key.mjs` makes the key once: the private
+**The environment `release`.** The jobs that sign or publish run in it, and it holds the two secrets below. Set it up once
+in the repository's settings, before the next `release-key.mjs`: Environments › New environment `release`; Required
+reviewers: a person other than the one who releases, where there is one; Deployment branches and tags › Selected: branch
+`main` and tag `sims-installer-v*`. Then no other branch or workflow can read the secrets. Until it is set up, GitHub makes an
+empty one at the first run and the repository secrets of the same names are used, which any workflow of the repository can read.
+
+It signs `sims.json` and `SHA256SUMS` with the secret `SIMS_SIGNING_KEY`. `node install/release-key.mjs` makes the key once: the private
 key goes straight into the secret, the public one into `binary/src/release-keys.mjs` (commit it). The key cannot be read
 back from GitHub, and an app only trusts the keys it was built with. To change keys: run it again, which adds a second key
 (`SIMS_SIGNING_KEY_2`); releases are then signed with both. Once users have an app with the new key, `--replace
-SIMS_SIGNING_KEY`. A key that is lost or leaked is replaced at once: users then have to update the app.
+SIMS_SIGNING_KEY`, and put the new public key in `marketplace/README.md` (a test compares them). A key that is lost or leaked is replaced at once: users then have to update the app.
 
 It also needs the secret `SIMS_RELEASE_TOKEN`: a token that can create releases in the public repo
 (`Fuuz-Deployment/factory-simulation-suite`; fine-grained, Contents read/write). With this repository in the

@@ -64,6 +64,8 @@ export { Faults } from './faults.ts';
 export type { DeviceModel, ModelConfig, StateDef } from './model.ts';
 export type { Scenario, ScenarioStep, ScenarioRun, ScenarioRunView, StepAction } from './scenarios.ts';
 export type { Posting, PostingDef, PostingField, PostingMessage, PostingStatus, PostingEvent, PostingHistoryEntry, PostingState } from './postings.ts';
+export { keepAlive, requestQueue, followLink, KEEP_ALIVE_MS } from './net.ts';
+export type { QueueOptions } from './net.ts';
 export { Clients, ProtocolLog } from './clients.ts';
 export type { ProtocolLog as SimLog, ClientHandle, ClientView, ClientSpec, ClientInfo, ClientEvent, LogEntry, LogInput } from './clients.ts';
 export type { SimEnv, EnvInput } from './schemas.ts';

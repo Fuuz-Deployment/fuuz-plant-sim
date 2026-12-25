@@ -31,11 +31,12 @@ the ECC's `/sap/bc/soap/rfc` service active in SICF and an RFC user with the BAP
 
 Call them from a screen, another flow or the API with a request payload; each answers `{ data: … }`. An error the
 flow cannot turn into BAPI messages (logon, unknown function, SAP not reachable) comes back as
-`{ ok: false, error }`.
+`{ ok: false, error }`. When the answer to a commit, or to any call of `…Call`, never came, it is
+`{ ok: false, outcome: "unknown", error }`: SAP may have posted it, so check SAP before you send it again.
 
 | Flow (HTTP / SAP RFC) | Input | Calls | Returns |
 |---|---|---|---|
-| `…Call` | `{ functionName, parameters, commit? }` | any function module (+ `BAPI_TRANSACTION_COMMIT` in the same session) | the result (SOAP: the response as JSON, `fault` for exceptions) |
+| `…Call` | `{ functionName, parameters, commit? }` | any function module (with `commit`, + `BAPI_TRANSACTION_COMMIT` in the same session, or `_ROLLBACK` when its `RETURN` holds an `E` or `A`) | the result (SOAP: the response as JSON, `fault` for exceptions), messages, `committed` |
 | `…OrderList` | `{ plant?, material?, status? }` | `BAPI_PRODORD_GET_LIST` | orders with quantities, dates, status list |
 | `…OrderDetail` | `{ order }` | `BAPI_PRODORD_GET_DETAIL` (header, item, operations, components) | the order |
 | `…Stock` | `{ plant?, material?, storageLocation? }` | `RFC_READ_TABLE` on `MARD` | stock per storage location |

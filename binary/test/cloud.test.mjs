@@ -13,6 +13,7 @@ import { ALLOWLIST, allow, facesFor, refusal, NEVER } from '../src/cloud-routes.
 import { LocalProvider, CloudflaredProvider } from '../src/cloud-tunnel.mjs';
 import { cloudManager, rateLimiter } from '../src/cloud.mjs';
 import { hubApi } from '../src/hub.mjs';
+import { PROXIED } from './fixtures/proxied.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -351,8 +352,8 @@ test('listener: other kinds of key scope: another simulator, read-only key writi
   assert.equal((await call(port, '/s/opcua-mes/api/api/tags/Setpoint/write', { method: 'POST', headers: h(rw), body: '{"value":1}' })).status, 401);
 });
 
-test('listener: 64 KB body limit, failed attempts and per-source rate limits, response timeout', async t => {
-  const { cloud } = await rig(t, { limits: { failsPerSourcePerMin: 3, perSourcePerMin: 12, timeoutMs: 300 } });
+test('listener: 64 KB body limit, failed attempts limited per source, never a good key', async t => {
+  const { cloud } = await rig(t, { limits: { failsPerSourcePerMin: 3, perKeyPerMin: 12, timeoutMs: 300 } });
   await cloud.expose('opcua-food-plant', true, { writes: ['Setpoint'] });
   const port = cloud.port();
   const key = cloud.issue({ label: 'A', sims: ['opcua-food-plant'], access: 'read-write' }).key;
@@ -368,10 +369,14 @@ test('listener: 64 KB body limit, failed attempts and per-source rate limits, re
   assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags', { headers: h })).status, 200);
   const locked = await call(port, '/s/opcua-food-plant/api/api/tags', { headers: { authorization: 'Bearer nope' } });
   assert.ok(Number(locked.headers['retry-after']) >= 1);
+  /* more bad requests than a key may make: the good key from the same address is not locked out */
+  for (let i = 0; i < 15; i++) { await call(port, '/s/opcua-food-plant/api/api/tags', i % 2 ? {} : { headers: { authorization: 'Bearer nope' } }); }
+  assert.equal((await call(port, '/s/opcua-food-plant/api/api/tags', { headers: h })).status, 200, 'after a flood without a key');
+  assert.equal((await call(port, '/x', { method: 'POST', headers: { 'content-length': String(64 * 1024 + 1) }, body: 'x'.repeat(64 * 1024 + 1) })).status, 429, 'nothing but the limit without a key');
 });
 
-test('listener: per-source limit and the response timeout', async t => {
-  const { cloud, up, list } = await rig(t, { limits: { perSourcePerMin: 3, timeoutMs: 300 } });
+test('listener: per-key limit and the response timeout', async t => {
+  const { cloud, up, list } = await rig(t, { limits: { perKeyPerMin: 3, timeoutMs: 300 } });
   /* a simulator whose tags never answer */
   const hang = http.createServer(() => {});
   await new Promise(r => hang.listen(0, '127.0.0.1', r));
@@ -386,7 +391,9 @@ test('listener: per-source limit and the response timeout', async t => {
   assert.equal(r.status, 504); assert.ok(Date.now() - t0 < 3000);
   await call(port, '/s/opcua-mes/api/api/tags', { headers: h });
   await call(port, '/s/opcua-mes/api/api/tags', { headers: h });
-  assert.equal((await call(port, '/s/opcua-mes/api/api/tags', { headers: h })).status, 429, 'per source');
+  assert.equal((await call(port, '/s/opcua-mes/api/api/tags', { headers: h })).status, 429, 'per key');
+  const other = cloud.issue({ label: 'B', sims: ['opcua-mes'] }).key;
+  assert.equal((await call(port, '/s/opcua-mes/api/api/none', { headers: { authorization: 'Bearer ' + other } })).status, 404, 'another key has its own limit');
   assert.ok(up);
 });
 
@@ -543,6 +550,11 @@ test('hub API /api/hub/cloud: status, issue (the key once), revoke, settings wit
   assert.equal(st.json.anyExposed, false);
   assert.equal((await hubCall(h, 'POST', '/api/hub/cloud/expose', { sim: 'opcua-food-plant' }, { origin: 'https://evil.example' })).status, 403, 'not from another page');
   assert.equal((await hubCall(h, 'POST', '/api/hub/cloud/expose', { sim: 'opcua-food-plant' }, { host: 'kojo.example:4880' })).status, 403);
+  /* passed on by a proxy, with this computer's name put in Host: not this computer */
+  for (const [name, headers] of Object.entries(PROXIED)) {
+    assert.equal((await hubCall(h, 'POST', '/api/hub/cloud/expose', { sim: 'opcua-food-plant' }, headers)).status, 403, name);
+    assert.equal((await hubCall(h, 'GET', '/api/hub/cloud', null, headers)).status, 403, name + ' GET');
+  }
   const ex = await hubCall(h, 'POST', '/api/hub/cloud/expose', { sim: 'opcua-food-plant' });
   assert.equal(ex.json.anyExposed, true);
   const k = await hubCall(h, 'POST', '/api/hub/cloud/keys', { label: 'MES', sims: ['opcua-food-plant'] });

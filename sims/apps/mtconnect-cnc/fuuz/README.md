@@ -14,7 +14,7 @@ CNC agent (/current XML) ──GET──▶ HTTP Client device ─┐
             HTTP Server device on the gateway (port 5741): one httpEndpoint device subscription per CNC
                                                       │   (topic mfgx.tenant.<t>.deviceSubscription.server.HTTPServer…)
                                                       ▼
-                     simsMtconnectListener (backend Integration flow): listens and logs each machine
+                     simsMtconnectListener (backend Integration flow, installed inactive): listens and logs each machine
                      — or any flow of yours: add a Device Subscription node on sims.simsMtcIngestServer.<machine>
 ```
 
@@ -117,7 +117,7 @@ restart it while the first listener is still bound.
 ## Verify
 
 - The gateway log `logs/HTTPClient/simsMtcIngestClient` shows `request - response` lines every 5 s.
-- The `simsMtconnectListener` deployment log shows lines like `cnc-haas-vf2: ACTIVE / AUTOMATIC / program O1001 / parts 42 / alarms 0`.
+- Once you activate it, the `simsMtconnectListener` deployment log shows lines like `cnc-haas-vf2: ACTIVE / AUTOMATIC / program O1001 / parts 42 / alarms 0`.
 - Test by hand from inside the gateway container:
   `curl -XPOST localhost:5741/mtconnect/cnc-fanuc-lathe -H 'Content-Type: application/json' -d '{"machine":"cnc-fanuc-lathe","execution":"TEST"}'`
 

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { main } from '../src/main.ts';
+import { keepAliveMs, bytesTaken } from '../../../core/test/sockets.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tmpl-'));
 let ctx, port, base;
@@ -123,9 +124,29 @@ test('power on while another program holds the port: logged, and the next power 
   const other = net.createServer().listen(port, '0.0.0.0');
   await new Promise(r => other.once('listening', r));
   await power(true);
-  assert.ok((await api('GET', '/api/log')).some(e => /not opened: .*EADDRINUSE/.test(e.summary)));
+  assert.ok((await api('GET', '/api/log')).some(e => /cannot listen: .*EADDRINUSE/.test(e.summary)));
   await new Promise(r => other.close(r));
   await power(false); await power(true);
+  const c = client();
+  assert.equal(await c.ready, true);
+  c.close();
+});
+
+test('accepted sockets have keep-alive; a flood of requests is not read ahead of the answers', async () => {
+  assert.equal(await keepAliveMs(port), 30000);
+  const f = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 500, jitterMs: 0 } });
+  try { const n = await bytesTaken(port, Buffer.from('LIST\n')); assert.ok(n < 1e6, `${n} of 4000000 bytes read`); } finally { ctx.sim.clearFault(f.id); }
+});
+
+test('a port taken while the power is off is tried again until it is free', async () => {
+  const f = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+  await new Promise(r => setTimeout(r, 300));
+  const taken = net.createServer();
+  await new Promise((r, j) => taken.once('error', j).listen(port, '0.0.0.0', r));
+  ctx.sim.clearFault(f.id);
+  await new Promise(r => setTimeout(r, 300));
+  await new Promise(r => taken.close(r));
+  await new Promise(r => setTimeout(r, 2500));
   const c = client();
   assert.equal(await c.ready, true);
   c.close();

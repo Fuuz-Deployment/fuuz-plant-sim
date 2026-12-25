@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/ecoat-line",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "E-coat paint line simulator: pretreatment and electrocoat dip tanks with a hoist schedule and a cure oven on OPC UA, ported from the original e-coat module.",

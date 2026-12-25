@@ -9,7 +9,8 @@
  *     --> <fleetTopic>-orders { needId, mission | null }
  *   Next: the earliest queueAt (when it was created, plus half an hour per priority level), so an urgent one goes first and
  *   nothing waits forever. A mission belongs to the robot it was sent to:
- *   if the message was lost, only that robot gets it again, when it asks again.
+ *   if the message was lost, only that robot gets it again, when it asks again. If the assignment was lost after the claim,
+ *   the mission is free again at the robot's next request, or for another robot after a minute.
  *
  * simsAmrMissionAck, an Integration flow. Every step of a mission starts it:
  *   <fleetTopic>-steps { missionId, fuuzId, seq, phase, ... } --> flow: record the step --> <fleetTopic>-acks { missionId, seq, ... }
@@ -41,7 +42,8 @@ const LOG = { executionStarted: false, executionSucceeded: false, executionFaile
 /* Fuuz keeps the time of every node of these flows; the Missions tab shows them */
 const timed = flow => ({ nodes: flow.nodes.map(n => ({ ...n, logging: { ...LOG, executionMetrics: true } })) });
 
-const UPDATE = 'mutation($p: [SimsAmrMissionUpdatePayloadInput!]!) { updateSimsAmrMission(payload: $p) { id status } }';
+/* needId and status say whether the change was made: the model's trigger refuses one that comes too late */
+const UPDATE = 'mutation($p: [SimsAmrMissionUpdatePayloadInput!]!) { updateSimsAmrMission(payload: $p) { id status needId } }';
 
 /* publish through the gateway: topic and body are JSONata. The request of mqttPublish is a list, so it is one expression
    (an object of expressions, one per field, is for functions that take fields). An error when the gateway or the broker does not take it. */
@@ -104,6 +106,9 @@ const SAMPLES = `(
 )`;
 const CREATE = 'mutation($p: [SimsAmrMissionCreatePayloadInput!]!) { createSimsAmrMission(payload: $p) { id number missionType priority requestedRobot fromStation toStation load } }';
 
+/* how many waiting missions are cancelled at a time */
+const PAGE = 1000;
+
 /* tell the robots that work is waiting; the mission waits in Fuuz whether or not they hear it */
 const NEWS = `( $m := $state.context.made[0]; $state.context.action = "request" ? { "type": $m.missionType, "robot": $m.requestedRobot } : { "robot": "ANY" } )`;
 const REPLY = `(
@@ -137,11 +142,13 @@ export function requestFlow() {
     { id: 'told', name: 'Robots Told', type: 'mergeContext', logging: LOG, data: { transform: '{ "told": true }', nextNodes: ['reply'] } },
     { id: 'noNews', name: 'Gateway Not Reached', type: 'mergeContext', logging: LOG, data: { transform: '{ "told": false }', nextNodes: ['reply'] } },
     { id: 'reply', name: 'What the Form Shows', type: 'transform', logging: LOG, data: { transform: REPLY, nextNodes: ['resp'] } },
-    { id: 'waiting', name: 'Waiting Missions', type: 'query', logging: LOG, data: { api: 'Application', query: 'query { simsAmrMission(where: { status: { _eq: "WAITING" } }, first: 1000) { edges { node { id } } } }', variablesTransform: '{}', nextNodes: ['some'] } },
+    { id: 'waiting', name: 'Waiting Missions', type: 'query', logging: LOG, data: { api: 'Application', query: `query { simsAmrMission(where: { status: { _eq: "WAITING" } }, first: ${PAGE}) { edges { node { id } } } }`, variablesTransform: '{}', nextNodes: ['some'] } },
     { id: 'some', name: 'Any?', type: 'ifElse', logging: LOG, data: { transform: '$count(simsAmrMission.edges) > 0', onTrueNextNodes: ['cancel'], onFalseNextNodes: ['none'] } },
     { id: 'cancel', name: 'Cancel Them', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '( $at := $now(); { "p": [simsAmrMission.edges.node.{ "where": { "id": id }, "update": { "status": "CANCELLED", "completedAt": $at, "result": "Cancelled while waiting" } }] } )', nextNodes: ['cancelled'] } },
-    { id: 'cancelled', name: 'How Many', type: 'transform', logging: LOG, data: { transform: '{ "ok": true, "note": $string($count(updateSimsAmrMission)) & " waiting missions cancelled" }', nextNodes: ['resp'] } },
-    { id: 'none', name: 'Nothing to Cancel', type: 'transform', logging: LOG, data: { transform: '{ "ok": true, "note": "No mission is waiting" }', nextNodes: ['resp'] } },
+    { id: 'cancelled', name: 'Count Them', type: 'mergeContext', logging: LOG, note: 'Not the ones a robot got in the meantime: those keep running.', data: {
+      transform: `( $n := $count([updateSimsAmrMission][status = "CANCELLED"]); { "cancelled": $sum([$state.context.cancelled, $n]), "more": $n > 0 and $count([updateSimsAmrMission]) = ${PAGE} } )`, nextNodes: ['more'] } },
+    { id: 'more', name: 'Another Page?', type: 'ifElse', logging: LOG, data: { transform: '$state.context.more', onTrueNextNodes: ['waiting'], onFalseNextNodes: ['none'] } },
+    { id: 'none', name: 'How Many', type: 'transform', logging: LOG, data: { transform: '( $n := $state.context.cancelled; { "ok": true, "note": $n > 0 ? $string($n) & " waiting missions cancelled" : "No mission is waiting" } )', nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ] };
 }
@@ -208,6 +215,15 @@ const CLAIM = `( $m := $state.context.mission; $at := $now();
   { "e": [{ "create": { "id": $m.id & "-sent-" & $string($m.attempt + 1), "simsAmrMissionId": $m.id, "phase": "SENT", "occurredAt": $at, "recordedAt": $at, "robot": $state.context.need.robot } }] } )`;
 const ASSIGN = `( $c := $state.context;
   { "p": [{ "where": { "id": $c.mission.id }, "update": { "status": "SENT", "robot": $c.need.robot, "needId": $c.need.needId, "runId": $c.need.runId, "neededAt": $c.need.at, "sentAt": $now(), "attempt": $c.mission.attempt + 1, "lastSeq": 0, "result": null } }] } )`;
+/* Whose claim it is, and whether it was used. A claim that led nowhere is given up by raising the number of attempts, which
+   makes the next claim another event: at once by the robot that made it, by another robot only when it is a minute old,
+   because until then the assignment may still be under way. */
+const CLAIMED_GQL = `query($event: String!, $id: String!) {
+  claim: simsAmrMissionEvent(where: { id: { _eq: $event } }, first: 1) { edges { node { id robot recordedAt } } }
+  simsAmrMission(where: { id: { _eq: $id } }, first: 1) { edges { node { id status } } }
+}`;
+const UNUSED = `( $e := claim.edges[0].node;
+  $exists($e) and simsAmrMission.edges[0].node.status = "WAITING" and ($e.robot = $state.context.need.robot or $toMillis($e.recordedAt) < $millis() - 60000) )`;
 const OFFER = `( $c := $state.context; $m := $c.mission;
   { "needId": $c.need.needId, "startedAt": $c.startedAt, "answeredAt": $now(), "reason": $c.reason,
     "mission": $m ? { "id": $m.number, "fuuzId": $m.id, "type": $m.missionType, "from": $m.fromStation, "to": $m.toStation, "priority": $m.priority, "load": $m.load } : null } )`;
@@ -225,10 +241,14 @@ export function needFlow() {
     { id: 'close', name: 'Close the Lost Ones', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE,
       variablesTransform: '( $at := $now(); { "p": [$state.context.lost.{ "where": { "id": $ }, "update": { "status": "FAILED", "completedAt": $at, "result": "The simulator restarted while it was running" } }] } )', nextNodes: [] } },
     { id: 'any', name: 'Is There One?', type: 'ifElse', logging: LOG, data: { transform: '$type($state.context.mission) = "object"', onTrueNextNodes: ['try'], onFalseNextNodes: ['offer'] } },
-    { id: 'try', name: 'Only for One Robot', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['claim'], catchNextNodes: ['taken'] } },
+    { id: 'try', name: 'Only for One Robot', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['claim'], catchNextNodes: ['claimed'] } },
     { id: 'claim', name: 'Claim It', type: 'mutate', logging: LOG, note: 'A second event with this id is refused, so two robots never get the same mission.', data: { api: 'Application', mutation: CLAIM_GQL, variablesTransform: CLAIM, nextNodes: ['assign'] } },
-    { id: 'assign', name: 'Assign It to the Robot', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: ASSIGN, nextNodes: ['offer'] } },
-    { id: 'taken', name: 'Not This Time', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '{ "p": [{ "where": { "id": $state.context.mission.id }, "update": { "attempt": $state.context.mission.attempt + 1 } }] }', nextNodes: ['nothing'] } },
+    { id: 'assign', name: 'Assign It to the Robot', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: ASSIGN, nextNodes: ['got'] } },
+    { id: 'got', name: 'Did It Get It?', type: 'ifElse', logging: LOG, data: { transform: '( $m := [updateSimsAmrMission][0]; $m.status = "SENT" and $m.needId = $state.context.need.needId )', onTrueNextNodes: ['offer'], onFalseNextNodes: ['nothing'] } },
+    { id: 'claimed', name: 'The Claim on It', type: 'query', logging: LOG, data: { api: 'Application', query: CLAIMED_GQL,
+      variablesTransform: '( $m := $state.context.mission; { "id": $m.id, "event": $m.id & "-sent-" & $string($m.attempt + 1) } )', nextNodes: ['unused'] } },
+    { id: 'unused', name: 'Was It Given Up?', type: 'ifElse', logging: LOG, data: { transform: UNUSED, onTrueNextNodes: ['taken'], onFalseNextNodes: ['nothing'] } },
+    { id: 'taken', name: 'Free It for the Next Request', type: 'mutate', logging: LOG, data: { api: 'Application', mutation: UPDATE, variablesTransform: '{ "p": [{ "where": { "id": $state.context.mission.id }, "update": { "attempt": $state.context.mission.attempt + 1 } }] }', nextNodes: ['nothing'] } },
     { id: 'nothing', name: 'No Mission for Now', type: 'mergeContext', logging: LOG, data: { transform: '{ "mission": null, "reason": "The mission went to another robot, or could not be sent" }', nextNodes: ['offer'] } },
     publish('offer', 'Send It to the Robot (MQTT)', '$state.context.replyTo', OFFER)
   ] });

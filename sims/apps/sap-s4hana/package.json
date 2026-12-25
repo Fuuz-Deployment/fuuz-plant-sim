@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/sap-s4hana",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "description": "SAP S/4HANA (on-premise style) simulator with embedded EWM: the released OData V2 APIs (API_PRODUCTION_ORDER_2_SRV, API_PROD_ORDER_CONFIRMATION_2_SRV, API_MATERIAL_DOCUMENT_SRV, API_WAREHOUSE_ORDER_TASK \u2026) with production, goods movement and warehouse logic behind them, on the sap-ecc simulator's plant 1000.",
   "type": "module",

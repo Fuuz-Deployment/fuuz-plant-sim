@@ -10,9 +10,11 @@ import { KEEP_ORDER, LISTS, MODELS } from '../../dashboards/amr-missions.mjs';
 import { missionAck, missionOffer } from '../../../apps/mqtt-amr-fleet/src/server/schemas.ts';
 
 const plain = x => (x === undefined ? undefined : JSON.parse(JSON.stringify(x)));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FIELDS = Object.fromEntries(MODELS.map(m => [m.definition.name, new Set(m.definition.fields.map(f => f.name))]));
 
-function fuuz({ fleet = () => false, times = null } = {}) {
+/* before(update, id): waits, or throws, before an update of a mission reaches the database */
+function fuuz({ fleet = () => false, times = null, before: hold = () => {} } = {}) {
   const db = { missions: [], events: [] }, calls = [];
   let n = 0;
   const known = (model, o) => { for (const k of Object.keys(o)) { assert.ok(FIELDS[model].has(k), `${model}.${k} is a field`); } return o; };
@@ -45,15 +47,17 @@ function fuuz({ fleet = () => false, times = null } = {}) {
       for (const e of v.e || []) { const x = db.events.find(y => y.id === e.where.id); if (x) { Object.assign(x, e.update); } else { db.events.push(known('SimsAmrMissionEvent', e.create)); } }
       const out = [];
       for (const p of v.p) {
+        await hold(p.update, p.where.id);
         const before = db.missions.find(m => m.id === p.where.id);
         assert.ok(before, 'the mission to update exists');
         Object.assign(before, plain(await jsonata(KEEP_ORDER).evaluate(known('SimsAmrMission', p.update), { before: plain(before) })));
-        out.push({ id: before.id, status: before.status });
+        out.push(plain(before));
       }
       return { updateSimsAmrMission: out };
     }
     const edges = l => ({ total: l.length, edges: l.map(node => ({ node })) }), W = db.missions.filter(m => m.status === 'WAITING');
     if (/\$need: String!/.test(statement)) { return { simsAmrMission: edges(db.missions.filter(m => m.id === v.id && m.needId === v.need && m.status === 'SENT')) }; }
+    if (/claim:/.test(statement)) { return { claim: edges(db.events.filter(e => e.id === v.event)), simsAmrMission: edges(db.missions.filter(m => m.id === v.id)) }; }
     if (/dataFlowExecutionMetric/.test(statement)) {
       if (!times) { throw new Error('not allowed'); }
       return { dataFlowExecutionMetric: edges(times) };
@@ -67,7 +71,7 @@ function fuuz({ fleet = () => false, times = null } = {}) {
         unanswered: edges(db.missions.filter(m => m.status === 'SENT' && m.robot === v.robot).slice(0, 1)),
         open: edges(db.missions.filter(m => m.robot === v.robot && ['RECEIVED', 'ACKNOWLEDGED', 'STARTED', 'IN_PROCESS'].includes(m.status))) };
     }
-    return { simsAmrMission: edges(W) };
+    return { simsAmrMission: edges(W.slice(0, +/first: (\d+)/.exec(statement)[1])) };
   }
   async function run(flow, input) {
     const byId = new Map(flow.nodes.map(x => [x.id, x]));
@@ -100,7 +104,8 @@ function fuuz({ fleet = () => false, times = null } = {}) {
   }
   const needs = (robot, type, more = {}) => run(needFlow(), { value: { topic: 'acme/columbus-dc/fleet-needs', parsedValue: { needId: 'n' + ++n, robot, type, runId: 'run1', sentAt: new Date().toISOString(), ...more } } });
   const step = (m, seq, phase, more = {}) => run(ackFlow(), { value: { topic: 'acme/columbus-dc/fleet-steps', parsedValue: { missionId: m.number, fuuzId: m.id, seq, phase, robot: 'PM-01', route: 'RCV-1 → RK-01', sentAt: new Date(1e12 + seq * 1000).toISOString(), ...more } } });
-  return { db, calls, needs, step, request: b => run(requestFlow(), b), history: b => run(historyFlow(), b) };
+  const update = (id, u) => api('mutation { updateSimsAmrMission(payload: $p) }', { p: [{ where: { id }, update: u }] });
+  return { db, calls, needs, step, update, request: b => run(requestFlow(), b), history: b => run(historyFlow(), b) };
 }
 const ACCEPT = r => {
   /* what the simulator would refuse to read fails here */
@@ -173,6 +178,61 @@ test('two robots that ask at once never get the same mission', async () => {
   const offers = f.calls.filter(c => c.topic === 'orders').map(c => c.data);
   assert.equal(offers.length, 2, 'both get an answer');
   assert.equal(offers.filter(o => o.mission).length, 1);
+});
+
+const offered = f => f.calls.filter(c => c.data?.mission);
+
+test('three robots that ask while the first one is still being assigned: one mission, one robot', async () => {
+  const f = fuuz({ fleet: ACCEPT, before: async u => { if (u.robot === 'PM-01') { await sleep(200); } } });
+  await f.request(MOVE);
+  const ask = async (robot, after) => { await sleep(after); await f.needs(robot, 'pallet'); };
+  await Promise.all([ask('PM-01', 0), ask('PM-02', 40), ask('PM-03', 90)]);
+  const m = f.db.missions[0];
+  assert.deepEqual([offered(f).length, m.status, m.robot, m.attempt], [1, 'SENT', 'PM-01', 1]);
+  assert.equal(f.calls.filter(c => c.topic === 'orders').length, 3, 'all three get an answer');
+});
+
+test('a claim whose assignment never came: another robot gets the mission after a minute, and a late assignment changes nothing', async () => {
+  let lose = true;
+  const f = fuuz({ fleet: ACCEPT, before: u => { if (lose && u.robot === 'PM-01') { lose = 'lost'; throw new Error('timeout'); } if (lose === 'lost' && 'attempt' in u) { throw new Error('timeout'); } } });
+  await f.request(MOVE);
+  const m = f.db.missions[0];
+  await f.needs('PM-01', 'pallet').catch(() => {});
+  lose = false;
+  await f.needs('PM-02', 'pallet');
+  assert.deepEqual([offered(f).length, m.status, m.attempt], [0, 'WAITING', 0], 'the claim is fresh: hands off');
+  f.db.events[0].recordedAt = new Date(Date.now() - 61e3).toISOString();
+  await f.needs('PM-02', 'pallet'); await f.needs('PM-02', 'pallet', { needId: 'second' });
+  assert.deepEqual([offered(f).length, m.status, m.robot, m.attempt], [1, 'SENT', 'PM-02', 2]);
+  const [late] = (await f.update(m.id, { status: 'SENT', robot: 'PM-01', needId: 'first', attempt: 1, lastSeq: 0 })).updateSimsAmrMission;
+  assert.deepEqual([late.robot, late.needId, late.attempt], ['PM-02', 'second', 2]);
+  await f.update(m.id, { attempt: 1 });
+  assert.equal(m.attempt, 2, 'the number of attempts never goes down');
+});
+
+test('an assignment the database refused is not offered', async () => {
+  const f = fuuz({ fleet: ACCEPT, before: async (u, id) => { if (u.status === 'SENT') { Object.assign(f.db.missions.find(m => m.id === id), { status: 'CANCELLED', completedAt: new Date().toISOString() }); } } });
+  await f.request(MOVE);
+  await f.needs('PM-01', 'pallet');
+  assert.deepEqual([offered(f).length, f.db.missions[0].status, f.db.missions[0].robot], [0, 'CANCELLED', undefined]);
+  assert.equal(f.calls.filter(c => c.topic === 'orders').length, 1, 'the robot is told there is none');
+});
+
+test('cancel waiting ones: one a robot got in the meantime keeps running, one the fleet manager cancels ends', async () => {
+  const f = fuuz({ fleet: ACCEPT, before: async (u, id) => { if (u.status === 'CANCELLED' && id === 'id1' && !('lastSeq' in u)) { Object.assign(f.db.missions[0], { status: 'SENT', robot: 'PM-01' }); } } });
+  for (let i = 0; i < 3; i++) { await f.request(MOVE); }
+  assert.equal((await f.request({ action: 'cancelWaiting' })).note, '2 waiting missions cancelled');
+  const m = f.db.missions[0];
+  assert.deepEqual([m.status, m.completedAt, m.result], ['SENT', undefined, undefined]);
+  await f.step(m, 1, 'CANCELLED');
+  assert.equal(m.status, 'CANCELLED');
+});
+
+test('cancel waiting ones: all of them, also when there are more than one page', async () => {
+  const f = fuuz();
+  for (let i = 0; i < 8; i++) { await f.request({ action: 'samples', count: 300 }); }
+  assert.equal((await f.request({ action: 'cancelWaiting' })).note, '2400 waiting missions cancelled');
+  assert.equal(f.db.missions.filter(m => m.status !== 'CANCELLED').length, 0);
 });
 
 test('refused: back to waiting for another robot, or rejected for good', async () => {

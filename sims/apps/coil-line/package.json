@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/coil-line",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "Coil processing line simulator (steel service center): slitting, cut-to-length and roofing lines on OPC UA, ported from the original plant-sim engine.",

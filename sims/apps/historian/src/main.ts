@@ -7,8 +7,8 @@
  *      data folder (the folder of STATE_FILE), checks its SHA-256 and starts it on HISTORIAN_DB_PORT. With
  *      HISTORIAN_URL set it starts nothing and uses that InfluxDB 3 instead.
  *   2. The 1-minute feeder (src/feeder.ts) and the 10 Hz feeder (src/hf-feeder.ts, status on HF_STATUS_PORT).
- *   3. The page on UI_PORT: GET / (what runs where, a few counts), GET /api/health (200 once InfluxDB answers and the
- *      history is filled), GET /api/status (the same as JSON), GET /api/catalog.
+ *   3. The page on UI_PORT: GET / (what runs where, a few counts), GET /api/health (200 while InfluxDB answers, the
+ *      history is filled and both feeders write, else 503 with the error), GET /api/status (the same as JSON), GET /api/catalog.
  * It stops InfluxDB when it ends.
  *
  * Environment (the feeders' own settings are in their files):
@@ -96,6 +96,12 @@ ${row('10 Hz edge data', `${esc(s.hf?.state)}${s.hf?.lastTs ? ` · last sample $
 </main></body></html>`;
 }
 
+/* ok only while the data really arrives: a feeder whose writes fail goes on trying, and says so here */
+export function healthOf(status: Pick<MainStatus, 'state' | 'ok' | 'error'>, feeder: { error: string | null } | null, hf: { error: string | null } | null): { ok: boolean; state: string; error?: string } {
+  const error = status.error || (feeder?.error && '1-minute history: ' + feeder.error) || (hf?.error && '10 Hz edge data: ' + hf.error);
+  return { ok: status.ok && !error, state: status.state, ...(error ? { error } : {}) };
+}
+
 export async function main(env: Env = process.env) {
   const { uiPort, dbPort, bind, uiHost, hfPort, stateFile, url: givenUrl, token } = decodeMainEnv(env);
   const dataDir = path.resolve(path.dirname(stateFile || path.join('.data', 'config.json')));
@@ -113,7 +119,7 @@ export async function main(env: Env = process.env) {
     let u;
     try { u = new URL(String(req.url), 'http://x'); } catch { res.writeHead(400, { 'content-type': 'text/plain' }); return res.end('bad request'); }
     const json = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body, null, 1)); };
-    if (u.pathname === '/api/health' || u.pathname === '/health') { return json(status.ok ? 200 : 503, { ok: status.ok, state: status.state }); }
+    if (u.pathname === '/api/health' || u.pathname === '/health') { const h = healthOf(status, feeder?.status ?? null, hf?.status ?? null); return json(h.ok ? 200 : 503, h); }
     if (u.pathname === '/api/status' || u.pathname === '/status') { return json(200, snapshot()); }
     if (u.pathname === '/api/catalog' || u.pathname === '/catalog') { return json(200, catalog); }
     if (u.pathname === '/') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(page(snapshot())); }
@@ -163,7 +169,8 @@ export async function main(env: Env = process.env) {
     log(`ready: ${JSON.stringify(status.counts)}`);
   } catch (e) {
     status.state = 'failed'; status.error = (e as Error).message;
-    log('failed:', (e as Error).message);
+    stop(); server.close();
+    throw e;   /* the process ends with code 1, so the app shows it as failed */
   }
   return { server, status, stop };
 }

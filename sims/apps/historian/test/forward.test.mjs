@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { forward, freeLoopbackPort } from '../src/influxdb-server.ts';
+import { keepAliveMs } from '../../../core/test/sockets.mjs';
 
 test('forward: requests on the outer port reach the inner server, keep-alive included; close ends it', async () => {
   const inner = http.createServer((req, res) => { let b = ''; req.on('data', d => { b += d; }); req.on('end', () => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ path: req.url, body: b })); }); });
@@ -39,4 +40,9 @@ test('forward: GET / is answered by /health, which the Fuuz gateway checks; ever
 test('forward: a port in use is an error, not a silent second listener', async () => {
   const a = await forward({ port: 0, bind: '127.0.0.1', to: 1 });
   try { await assert.rejects(() => forward({ port: a.port, bind: '127.0.0.1', to: 1 }), /EADDRINUSE/); } finally { a.close(); }
+});
+
+test('forward: accepted sockets have keep-alive', async () => {
+  const fwd = await forward({ port: 0, bind: '127.0.0.1', to: 1 });
+  try { assert.equal(await keepAliveMs(fwd.port), 30000); } finally { fwd.close(); }
 });

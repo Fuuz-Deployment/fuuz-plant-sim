@@ -520,10 +520,18 @@ const dashLink = f => !f?.dashboardRoute ? '<span class="sub2">none</span>' : f.
 
 function simTable(list) {
   return '<table class="act"><thead><tr><th>Simulator</th><th>Protocol</th><th>Status</th><th>Simulator UI</th><th>Tenant</th><th>Fuuz package</th><th></th></tr></thead><tbody>' + list.map(s =>
-    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t"><a href="' + esc(href('sim', null, s.id)) + '">' + esc(s.title) + '</a>' + fromBadge(s) + (relOf(s.id)?.update ? ' <span class="pill warn">Update' + (relOf(s.id).update === 'build' ? '' : ' ' + esc(relOf(s.id).version)) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
+    '<tr class="click" data-go="' + esc(href('sim', null, s.id)) + '"><td><div class="t"><a href="' + esc(href('sim', null, s.id)) + '">' + esc(s.title) + '</a>' + fromBadge(s) + (relOf(s.id)?.job?.active ? ' ' + relPill(relOf(s.id)) : relOf(s.id)?.update ? ' <span class="pill warn">Update' + (relOf(s.id).update === 'build' ? ': newer build' : ' ' + esc(relOf(s.id).version)) + '</span>' : '') + '</div><div class="sub2">' + esc(s.id) + '</div>' + simNotes(s) + jobLine(relOf(s.id)?.job) + '</td><td>' + esc(protocolOf(s)) + '</td><td>' + statePill(s) + '</td>' +
     '<td>' + (isUp(s) ? ext(s.uiUrl, addressOf(s)) : '<span class="sub2">' + esc(addressOf(s)) + '</span>') + '</td>' +
     '<td>' + (s.tenant ? tenantPill(tenantById(s.tenant.id) || s.tenant) + (s.tenantAssigned ? '' : '<div class="sub2">the active one</div>') : '<span class="sub2">none</span>') + '</td><td>' + pkgPill(s.fuuz) + '</td>' +
     '<td><div class="acts">' + simAction(s) + '</div></td></tr>').join('') + '</tbody></table>';
+}
+/* installed simulators the release has something newer for: a new Kōjō leaves them as they are */
+const updatable = () => (rel()?.sims || []).filter(e => e.update && e.installed?.managed && !e.job?.active);
+function updateBanner() {
+  const n = updatable().length, built = updatable().filter(e => e.update === 'build').length;
+  return !n ? '' : '<div class="banner">' + icon('box') + '<span><b>' + n + ' installed simulator' + (n === 1 ? ' has an update.' : 's have an update.') + '</b> Updating ' + esc(APP_SHORT) + ' does not update them.' +
+    (built ? ' ' + (built === n ? (n === 1 ? 'It is' : 'They are') : built + ' of them ' + (built === 1 ? 'is' : 'are')) + ' ' + (built === 1 ? 'a newer build' : 'newer builds') + ' with the same version number.' : '') + ' Running ones restart.</span><span class="sp"></span>' +
+    '<a class="btn" href="#/sims/install">Show</a><button type="button" class="primary" data-updateall>Update all (' + n + ')</button></div>';
 }
 /* the simulators list: all, or only those in the active tenant */
 let onlyActive = !!store.get('onlyActive');
@@ -550,7 +558,7 @@ function installTab() {
         '<td>' + esc([...(e.needs || []), ...Object.entries(e.env || {}).filter(([k, v]) => /BIND/.test(k) && /^198\.18\./.test(v)).map(([, v]) => 'loopback ' + v)].join(', ') || '—') + '</td>' +
         '<td>' + (e.fuuz?.package ? esc(e.fuuz.package) + ' <span class="sub2">' + esc(e.fuuz.packageVersion || '') + '</span>' : '<span class="sub2">none</span>') + '</td><td class="sub2">' + esc(fmtMB(e.size)) + '</td>' +
         '<td><div class="acts">' + relActions(e) + '</div></td></tr>';
-    }).join('') + '</tbody></table>' + (upd.length > 1 ? '<div class="acts" style="margin-top:10px"><button type="button" class="primary" data-updateall>Update all (' + upd.length + ')</button></div>' : '') +
+    }).join('') + '</tbody></table>' + (updatable().length > 1 ? '<div class="acts" style="margin-top:10px"><button type="button" class="primary" data-updateall>Update all (' + updatable().length + ')</button></div>' : '') +
     '<p class="sub2">Fuuz signs its release\'s list of simulators (<code>sims.json</code>); each archive is checked against the size and sha256 in the list before it is unpacked. An update stops the simulator, swaps in the new version and starts it again. Remove deletes the program; its settings and data (<code>sim-data</code>) stay unless you remove them too.</p>';
 }
 
@@ -641,7 +649,7 @@ const RENDER = {
     if (!list.length) { return cardFrame(r, head, '<p class="empty">No simulator uses ' + esc(at?.name || 'the active tenant') + '. Give one its tenant on its Fuuz package tab, or untick the filter.</p>'); }
     let body;
     if (r.tab === 'running') {
-      body = up.length ? simTable(up) : '<p class="empty">No simulator is running. Start one from <a href="#/sims">All simulators</a>.</p>';
+      body = updateBanner() + (up.length ? simTable(up) : '<p class="empty">No simulator is running. Start one from <a href="#/sims">All simulators</a>.</p>');
     } else if (r.tab === 'ports') {
       const ports = {};
       for (const s of list) { for (const p of s.ports) { (ports[p] ||= []).push(s); } }
@@ -653,7 +661,7 @@ const RENDER = {
         }).join('') + '</tbody></table>';
     } else {
       const cloudLine = PAGES.cloud ? '<p class="sub2" style="margin:-6px 0 14px">No gateway? A Fuuz cloud connector (an HTTP connection) can read a simulator through ' + esc(APP) + '\'s cloud tunnel: <a href="#/cloud/start">Cloud › Get started</a>.</p>' : '';
-      body = banner + cloudLine + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
+      body = updateBanner() + banner + cloudLine + '<div class="tiles"><a class="tile" href="#/sims/running"><div class="n">' + up.length + ' / ' + list.length + '</div><div class="l">Running</div></a>' +
         '<a class="tile" href="#/fuuz/packages"><div class="n">' + (at?.status?.connected ? pk.filter(s => s.fuuzActive.status?.state === 'installed').length + ' / ' + pk.length : '—') + '</div><div class="l">Packages installed in ' + esc(at?.name || 'Fuuz') + '</div></a>' +
         '<a class="tile" href="#/fuuz/packages/updates"><div class="n">' + (at?.status?.connected ? pk.filter(s => s.fuuzActive.status?.updateAvailable).length : '—') + '</div><div class="l">Package updates</div></a>' +
         '<a class="tile" href="#/sims/ports"><div class="n">' + list.filter(s => s.clashes?.length).length + '</div><div class="l">On a shared port</div></a></div>' + simTable(list);
@@ -826,7 +834,7 @@ const RENDER = {
     if (r.tab === 'sims') {
       const list = sims();
       return cardFrame(r, '<h1>Logs</h1>', !D.sims ? loading : list.length ? '<p class="lead">Each simulator started here writes to <code>&lt;data&gt;/sim-data/&lt;id&gt;/sim.log</code>.</p><table><thead><tr><th>Simulator</th><th>Status</th><th>Last exit</th></tr></thead><tbody>' +
-        list.map(s => '<tr class="click" data-go="' + esc(href('sim', 'logs', s.id)) + '"><td><a href="' + href('sim', 'logs', s.id) + '">' + esc(s.title) + '</a></td><td>' + statePill(s) + '</td><td class="sub2">' + esc(s.lastExit ? (s.lastExit.signal || 'code ' + s.lastExit.code) + ' at ' + (s.lastExit.at || '') : '') + '</td></tr>').join('') + '</tbody></table>' : noSims());
+        list.map(s => '<tr class="click" data-go="' + esc(href('sim', 'logs', s.id)) + '"><td><a href="' + href('sim', 'logs', s.id) + '">' + esc(s.title) + '</a></td><td>' + statePill(s) + '</td><td class="sub2">' + esc(s.lastExit ? (s.lastExit.error || s.lastExit.signal || 'code ' + s.lastExit.code) + ' at ' + (s.lastExit.at || '') : '') + '</td></tr>').join('') + '</tbody></table>' : noSims());
     }
     const lines = D.log;
     return cardFrame(r, '<h1>Logs</h1><span class="sp"></span><span class="sub2">the last 500 lines' + (D.info?.about?.log ? ' · all of it in ' + esc(D.info.about.log) : '') + '</span>', '<pre class="box" id="logbox">' + esc(lines ? lines.join('\n') || '(nothing yet)' : 'Loading…') + '</pre>');
@@ -1120,7 +1128,7 @@ document.addEventListener('click', async ev => {
   const ins = ev.target.closest('button[data-install],button[data-updateall]');
   if (ins) {
     ev.stopPropagation(); ins.disabled = true;
-    const ids = ins.dataset.install ? [ins.dataset.install] : (rel()?.sims || []).filter(e => e.update && e.installed?.managed).map(e => e.id);
+    const ids = ins.dataset.install ? [ins.dataset.install] : updatable().map(e => e.id);
     for (const id of ids) { try { await post('release/' + encodeURIComponent(id) + '/install'); } catch (e) { toast(id + ': ' + e.message); } }
     refresh(); return;
   }

@@ -21,6 +21,7 @@
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { StringDecoder } from 'node:string_decoder';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Sim, ValueChange } from '@fuuz-sims/sdk';
 import { ZplStream, hostStatus, hostIdent, hostErrors } from './zpl.ts';
 import type { ZplItem } from './zpl.ts';
@@ -102,11 +103,14 @@ export async function startServer(sim: Sim, printer: Printer, { port = decodeEnv
     const client = sim.clients.add({ protocol: 'ZPL raw TCP', remote, info: { formats: 0 }, kick: () => sock.destroy() });
     const s: Session = { client, stream: new ZplStream(), ip: ipOf(sock.remoteAddress), remote, formats: 0 };
     sessions.set(sock, s);
+    keepAlive(sock);
     const dec = new StringDecoder('utf8');
-    let chain: Promise<void> = Promise.resolve();
-    sock.on('data', (d: Buffer) => { const text = dec.write(d); chain = chain.then(() => handle(sock, s, text)).catch((e: unknown) => client.error((e as Error).message)); });
+    /* a job is printed to its end, also when its sender is gone */
+    const push = requestQueue(sock, e => client.error(e.message), { max: 8, afterClose: true });
+    sock.on('data', (d: Buffer) => { const text = dec.write(d); push(() => handle(sock, s, text)); });
     sock.on('end', () => {
-      chain = chain.then(() => handle(sock, s, dec.end())).catch(() => {}).then(() => {
+      push(() => handle(sock, s, dec.end()));
+      push(() => {
         if (s.stream.pending && sim.log.on) { sim.log.add({ dir: 'error', client: client.id, summary: 'connection closed inside a format (no ^XZ): discarded', detail: s.stream.buf.slice(0, 4000) }); }
         sock.end();
       });

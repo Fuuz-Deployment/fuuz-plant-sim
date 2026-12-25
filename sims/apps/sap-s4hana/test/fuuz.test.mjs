@@ -6,19 +6,21 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import jsonata from 'jsonata';
 import { start, httpClientDevice, imStock } from './driver.mjs';
-import { build, device, transformOf, WORK, FAIL_TRANSFORM } from '../fuuz/build.mjs';
+import { build, device, transformOf, failTransform, WORK } from '../fuuz/build.mjs';
 import { packageDefinition } from '../fuuz/package.mjs';
 
 let t;
 before(async () => { t = await start(); });
 after(() => t.stop());
 
-async function run(id, input, opts = {}) {
+/* lose(request): what the device answers, instead of SAP's reply, after SAP has handled the request */
+async function run(id, input, { lose = () => {}, ...opts } = {}) {
   const calls = [];
   const e = jsonata(transformOf(id));
-  e.registerFunction('executeDeviceFunction', httpClientDevice(t, device('Fuuz-Sim-1'), { calls, ...opts }));
+  const dev = httpClientDevice(t, device('Fuuz-Sim-1'), { calls, ...opts });
+  e.registerFunction('executeDeviceFunction', async x => { const r = await dev(x); return lose(x.request) || r; });
   try { return { out: await e.evaluate(input), calls }; } catch (err) {
-    return { out: await jsonata(FAIL_TRANSFORM).evaluate({}, { state: { lastError: { message: err.message } } }), calls, thrown: err.message };
+    return { out: await jsonata(failTransform(id)).evaluate(input, { state: { lastError: { message: err.message } } }), calls, thrown: err.message };
   }
 }
 
@@ -131,4 +133,55 @@ test('SAP not reachable or logon refused: the flow throws, the catch path answer
   const e = jsonata(transformOf('simsSapS4Stock'));
   e.registerFunction('executeDeviceFunction', httpClientDevice(t, device('wrong-password')));
   await assert.rejects(e.evaluate({}), err => /logon failed \(HTTP 401\)/.test(err.message));
+});
+
+test('a change whose answer is lost has an unknown outcome, not a failed one', async () => {
+  const lost = { timeout: { error: { message: 'timeout of 30000ms exceeded' } }, gateway: { error: { message: 'HTTP 504', jse_info: { response: { statusCode: 504, body: '' } } } }, nothing: {} };
+  const post = reply => r => (r.type === 'POST' ? reply : undefined);
+  const move = { movementType: '311', material: '300007', storageLocation: '0001', receivingStorageLocation: '0002', quantity: 1 };
+  const before = await imStock(t, '300007', '0001');
+  for (const [why, reply] of Object.entries(lost)) {
+    const { out, thrown } = await run('simsSapS4GoodsMovement', move, { lose: post(reply) });
+    assert.equal(thrown, undefined, why);
+    assert.deepEqual([out.ok, out.outcome, typeof out.error], [false, 'unknown', 'string'], why);
+    assert.match(out.error, /check SAP before you send it again/);
+  }
+  assert.equal(await imStock(t, '300007', '0001'), before - 3, 'SAP did post all three');
+  for (const [id, input] of Object.entries({ simsSapS4Confirm: { order: '1000003', operation: '10', yield: 1 }, simsSapS4PostGoodsIssue: { delivery: '80000001' }, simsSapS4WarehouseTaskConfirm: { task: '1' },
+    simsSapS4WarehouseTaskCreate: { product: '100001', quantity: 1, sourceBin: '0010-01-01-A', destinationBin: 'BULK-01' } })) {
+    assert.equal((await run(id, input, { lose: post(lost.timeout) })).out.outcome, 'unknown', id);
+  }
+  /* the task is there, only its confirmation is unknown */
+  const half = (await run('simsSapS4WarehouseTaskCreate', { product: '100001', quantity: 1, sourceBin: '0010-01-01-A', destinationBin: 'BULK-01', confirm: true },
+    { lose: r => (r.path.includes('/ConfirmWarehouseTask') ? lost.timeout : undefined) })).out;
+  assert.deepEqual([half.ok, half.outcome, half.confirmed], [false, 'unknown', false]);
+  assert.match(half.task, /^\d+$/);
+  /* a device call that throws instead of answering */
+  assert.equal((await run('simsSapS4GoodsMovement', move, { lose: r => { if (r.type === 'POST') { throw new Error('function timed out'); } } })).out.outcome, 'unknown');
+});
+
+test('a change that never reached SAP, a refusal and a read have a known outcome', async () => {
+  const token = r => (r.type === 'GET' ? { error: { message: 'timeout' } } : undefined);
+  const a = await run('simsSapS4Confirm', { order: '1000003', operation: '10', yield: 1 }, { lose: token });
+  assert.deepEqual([a.out.ok, 'outcome' in a.out, a.calls.length], [false, false, 1], 'the token could not be fetched: nothing was sent');
+  assert.equal('outcome' in (await run('simsSapS4Confirm', { order: '1000004', operation: '10', yield: 1 })).out, false);
+  assert.equal('outcome' in (await run('simsSapS4Stock', {}, { lose: token })).out, false);
+});
+
+test('a quote in a value stays inside the value', async () => {
+  const all = (await run('simsSapS4OrderList', {})).out;
+  assert.ok(all.count > 0);
+  const o = (await run('simsSapS4OrderList', { material: "x' or Material ne 'x" })).out;
+  assert.deepEqual([o.ok, o.count], [true, 0]);
+  const s = (await run('simsSapS4Stock', { material: '300007', storageLocation: "x' or StorageLocation ne 'x" })).out;
+  assert.deepEqual([s.ok, s.count], [true, 0]);
+  const paths = [], see = r => { paths.push(decodeURIComponent(r.path)); };
+  await run('simsSapS4OrderDetail', { order: "1'2" }, { lose: see });
+  await run('simsSapS4PostGoodsIssue', { delivery: "1'2" }, { lose: see });
+  await run('simsSapS4WarehouseTaskConfirm', { task: "1'2", quantity: "1&WarehouseTaskExceptionCode='DIFF'", destinationBin: "B'1" }, { lose: r => { paths.push(r.path); } });
+  assert.ok(paths.some(p => p.includes("A_ProductionOrder_2('1''2')")));
+  assert.ok(paths.some(p => p.includes("DeliveryDocument='1''2'")));
+  const c = paths.at(-1);
+  assert.match(c, /WarehouseTask='1''2'.*DestinationStorageBin='B''1'/);
+  assert.doesNotMatch(c, /&WarehouseTaskExceptionCode/);
 });

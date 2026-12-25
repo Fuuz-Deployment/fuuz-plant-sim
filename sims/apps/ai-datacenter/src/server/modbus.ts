@@ -15,10 +15,10 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Server, Socket } from 'node:net';
+import { followLink, keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Simulator, Tag } from '@fuuz-sims/sdk';
 import { BLOCKS, CONSOLIDATED_UNITS, HOLDING_BASE } from '../points.ts';
 import type { Block } from '../points.ts';
-import { followLink } from './link.ts';
 import { readQuantityError, writeMultipleError } from '../schemas.ts';
 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -174,8 +174,9 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
     if (conns.size >= max) { sim.log.add({ dir: 'info', summary: `connection limit ${max}: refused ${sock.remoteAddress}` }); sock.destroy(); return; }
     const client = sim.clients.add({ protocol: 'Modbus TCP', remote: `${sock.remoteAddress}:${sock.remotePort}`, info: {}, kick: () => sock.destroy() });
     conns.set(sock, client);
+    keepAlive(sock);
     let buf = Buffer.alloc(0);
-    let chain = Promise.resolve();
+    const push = requestQueue(sock, e => sim.log.add({ dir: 'error', client: client.id, summary: e.message }));
     sock.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 7) {
@@ -185,7 +186,7 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
         const unit = buf.readUInt8(6);
         const pdu = Buffer.from(buf.subarray(7, 6 + len));
         buf = buf.subarray(6 + len);
-        chain = chain.then(async () => {
+        push(async () => {
           client.request();
           client.update({ info: { unit } });
           const a = pdu.length >= 5 ? pdu.readUInt16BE(1) : 0, q = pdu.length >= 5 ? pdu.readUInt16BE(3) : 0;
@@ -197,7 +198,7 @@ export async function startServer(sim: Simulator, { port = +(process.env['PROTOC
           head.writeUInt16BE(tid, 0); head.writeUInt16BE(0, 2); head.writeUInt16BE(out.length + 1, 4); head[6] = unit;
           sock.write(Buffer.concat([head, out]));
           if (sim.log.on) { const isExc = out.readUInt8(0) & 0x80; sim.log.add({ dir: isExc ? 'error' : 'out', client: client.id, summary: isExc ? `exception ${String(out[1]).padStart(2, '0')} (${out.why || ''}) for ${summary}` : `OK ${summary}` }); }
-        }).catch((e: unknown) => sim.log.add({ dir: 'error', client: client.id, summary: (e as Error).message }));
+        });
       }
     });
     const done = () => { if (conns.delete(sock)) { client.close(); } };

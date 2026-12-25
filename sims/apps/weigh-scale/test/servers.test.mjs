@@ -9,6 +9,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { main } from '../src/main.ts';
 import { decodeFrame } from '../src/continuous.ts';
+import { bothEnds, bytesTaken, keepAliveMs } from '../../../core/test/sockets.mjs';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'scale-'));
 let ctx, ports, base;
@@ -214,4 +215,31 @@ test('a port taken while the power is off is tried again until it is free', asyn
   } finally { await new Promise(r => taken.close(r)); }
   await sleep(2500);
   assert.equal(await answers(), true);
+});
+
+test('every port: accepted sockets have keep-alive; a flood of commands is not read ahead of the answers', async () => {
+  for (const port of [ports.sics, ports.continuous, ports.sharedData]) { assert.equal(await keepAliveMs(port), 30000); }
+  const f = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 500, jitterMs: 0 } });
+  try { for (const port of [ports.sics, ports.sharedData]) { const n = await bytesTaken(port, Buffer.from('SI\r\n')); assert.ok(n < 1e6, `${n} of 4000000 bytes read`); } } finally { ctx.sim.clearFault(f.id); }
+});
+
+test('a client that does not read: frames and repeated weights are skipped, not kept in memory', async () => {
+  for (const [port, ask] of [[ports.continuous, null], [ports.sics, 'SIR\r\n']]) {
+    const { client, sock } = await bothEnds(port);
+    if (ask) { client.write(ask); }
+    const write = sock.write;
+    let sent = 0;
+    sock.write = function (...a) { sent++; return write.apply(this, a); };
+    await sleep(500);
+    assert.ok(sent > 0, 'the stream runs');
+    Object.defineProperty(sock, 'writableLength', { get: () => 1e6, configurable: true });
+    await sleep(100);
+    sent = 0;
+    await sleep(500);
+    assert.equal(sent, 0, 'nothing more is queued');
+    delete sock.writableLength;
+    await sleep(500);
+    assert.ok(sent > 0, 'the stream goes on once the client reads');
+    client.destroy();
+  }
 });

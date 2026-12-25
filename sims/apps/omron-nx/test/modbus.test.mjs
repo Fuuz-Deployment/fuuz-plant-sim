@@ -1,6 +1,7 @@
 /* The Modbus TCP server program, driven by modbus-serial (the library family the Fuuz modbusTCP driver uses) and raw frames. */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import net from 'node:net';
 import { start, sleep, until, portOpen, f32, f64, u32, toF32, raw } from './lib.mjs';
 
 let nx, cp;
@@ -195,4 +196,20 @@ test('a write over a program output is logged only when it would change it', asy
   assert.equal(notes(), n);
   await c.writeRegister(0, state + 1);
   assert.equal(notes(), n + 1);
+});
+
+test('a Modbus port taken while the power is off is tried again until it is free', async () => {
+  const x = await start();
+  try {
+    const port = x.modbus.port, taken = net.createServer();
+    const f = x.sim.injectFault({ target: 'device', type: 'powerOff' });
+    await sleep(500);
+    await new Promise((r, j) => taken.once('error', j).listen(port, '127.0.0.1', r));
+    x.sim.clearFault(f.id);
+    await sleep(500);
+    await new Promise(r => taken.close(r));
+    await sleep(2500);
+    assert.equal(x.modbus.running, true);
+    assert.equal(await portOpen(port), true);
+  } finally { await x.stop(); }
 });

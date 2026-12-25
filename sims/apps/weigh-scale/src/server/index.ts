@@ -14,6 +14,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import type { Scale, ScaleSettings } from '../scale.ts';
 import { sicsCommand } from '../sics.ts';
@@ -22,6 +23,8 @@ import { encodeFrame } from '../continuous.ts';
 import { createSession } from '../shared-data.ts';
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+/* a client that does not read misses frames, it does not fill the memory */
+const behind = (sock: Socket) => sock.writableLength > 65536;
 const ipOf = (a: unknown) => String(a || '').replace(/^::ffff:/, '');
 
 export interface Ports { sics: number; continuous: number; sharedData: number }
@@ -38,6 +41,7 @@ function listener(sim: Sim, name: string, port: number, host: string, onSocket: 
     if (!sim.link().accept) { sock.destroy(); return; }
     const client = sim.clients.add({ protocol: name, remote: `${ipOf(sock.remoteAddress)}:${sock.remotePort}`, kick: () => sock.destroy() });
     sock.setNoDelay(true);
+    keepAlive(sock);
     const stop = onSocket(sock, client);
     socks.set(sock, stop);
     const done = () => { const s = socks.get(sock); if (s) { socks.delete(sock); s(); client.close(); } };
@@ -67,17 +71,16 @@ function listener(sim: Sim, name: string, port: number, host: string, onSocket: 
 /* a line reader: calls fn with each line (CR LF or LF), in order, one at a time; lines still waiting when the client is gone are dropped */
 function lines(sock: Socket, fn: (line: string) => Promise<void> | void, maxBuffer = 4096) {
   let buf = '';
-  let chain: Promise<void> = Promise.resolve();
-  const queue = (line: string) => { chain = chain.then(() => (sock.destroyed ? undefined : fn(line))).catch(() => {}); };
+  const push = requestQueue(sock, () => {});
   sock.setEncoding('latin1');
   sock.on('data', (d: string) => {
     buf += d;
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
-      queue(line);
+      push(() => fn(line));
     }
-    if (buf.length > maxBuffer) { queue(buf); buf = ''; }
+    if (buf.length > maxBuffer) { const line = buf; buf = ''; push(() => fn(line)); }
   });
 }
 
@@ -107,6 +110,7 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
         const hz = Math.max(0.2, Math.min(50, Number(scale.settings().sirHz) || 10));
         repeat = setInterval(async () => {
           if (sock.destroyed || !sim.link().up) { stopRepeat(); return; }
+          if (behind(sock)) { return; }
           const rr = await sicsCommand({ scale, ident: o.ident, waitStable, apply: o.apply }, 'SI');
           send(rr.lines[0]!);
         }, 1000 / hz);
@@ -132,7 +136,7 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
       timer = null;
       if (sock.destroyed) { return; }
       const l = sim.link();
-      if (l.up && scale.powered) {
+      if (l.up && scale.powered && !behind(sock)) {
         sock.write(frame());
         frames++;
         if (frames % 50 === 1) { client.request(); client.update({ info: { frames } }); }
@@ -147,7 +151,7 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
   });
 
   /* shared data */
-  const sessions = new Set<ReturnType<typeof createSession>>();
+  const sessions = new Map<ReturnType<typeof createSession>, Socket>();
   const shared = listener(sim, 'Shared data', o.ports.sharedData, host, (sock, client) => {
     const session = createSession({
       scale, apply: o.apply,
@@ -155,7 +159,7 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
       close: () => { sock.end(); },
       log: (dir, summary) => { if (logOn()) { sim.log.add({ dir, client: client.id, summary: summary.slice(0, 160) }); } }
     });
-    sessions.add(session);
+    sessions.set(session, sock);
     lines(sock, async line => {
       if (!line.trim()) { return; }
       client.request();
@@ -167,7 +171,7 @@ export async function startServer(sim: Sim, scale: Scale, o: ServerOptions): Pro
     });
     return () => { sessions.delete(session); };
   });
-  const poll = setInterval(() => { if (sim.link().up) { for (const s of sessions) { s.poll(); } } }, 100);
+  const poll = setInterval(() => { if (sim.link().up) { for (const [s, sock] of sessions) { if (!behind(sock)) { s.poll(); } } } }, 100);
 
   const all = [sics, cont, shared];
   const listenAll = async () => { for (const x of all) { if (!x.open) { await x.listen(); } } };

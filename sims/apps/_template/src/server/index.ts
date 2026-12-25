@@ -15,11 +15,13 @@
  *   5. read values with sim.get(id), write with sim.write(id, v, 'client') (403 = read-only)
  *   6. react to 'structure' (tags added / removed) and 'device' (rename, identity) events
  *   7. log decoded requests and replies when sim.log.on
- *   8. bound what a client can make you buffer (MAX_LINE)
+ *   8. bound what a client can make you buffer (MAX_LINE, requestQueue)
+ *   9. keep-alive on every socket (keepAlive): a client that lost its power must not hold its connection for ever
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
-import type { ClientHandle, DeviceEvent, HttpError, Link, Sim, StructureEvent } from '@fuuz-sims/sdk';
+import { followLink, keepAlive, requestQueue } from '@fuuz-sims/sdk';
+import type { ClientHandle, DeviceEvent, HttpError, Sim, StructureEvent } from '@fuuz-sims/sdk';
 
 const MAX_LINE = 65536;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -61,15 +63,16 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
     if (!l.accept) { sock.destroy(); return; }          /* refuse: RST right after accept */
     const client = sim.clients.add({ protocol: 'template-tcp', remote: `${sock.remoteAddress}:${sock.remotePort}`, kick: () => sock.destroy() });
     sockets.set(sock, client);
+    keepAlive(sock);
     let buf = '';
-    let chain = Promise.resolve();
+    const push = requestQueue(sock, e => client.error(e.message));
     sock.setEncoding('utf8');
     sock.on('data', (d: string) => {
       buf += d;
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 1);
-        chain = chain.then(async () => {
+        push(async () => {
           const reply = await handle(sock, client, line);
           if (reply !== null && !sock.destroyed) {
             sock.write(reply + '\n');
@@ -86,7 +89,7 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
 
   const listen = () => new Promise<void>((res, rej) => {
     const s = server = net.createServer(onConnection);
-    s.once('error', e => { if (server === s) { server = null; } rej(e); });   /* not listening: the next power on tries again */
+    s.once('error', e => { if (server === s) { server = null; } rej(e); });
     s.listen(port, host, () => { port = (s.address() as AddressInfo).port; res(); });
   });
   const close = () => new Promise<void>(res => {
@@ -96,20 +99,17 @@ export async function startServer(sim: Sim, { port = +(process.env['PROTOCOL_POR
     s.close(() => res());
   });
 
-  /* power and link changes: close the port when powered off, drop sockets when the link is down */
-  const onLink = async (l: Link) => {
-    if (!l.powered) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); return; }
-    if (!server) {
-      try { await listen(); } catch (e) { sim.log.add({ dir: 'error', summary: `power on: port ${port} not opened: ${(e as Error).message}` }); return; }
-      sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port });
-    }
+  /* power and link changes: close the port when powered off, drop sockets when the link is down; a port that is taken is tried again */
+  const link = followLink(sim, 'port ' + port, async () => {
+    const l = sim.link();
+    if (!l.powered) { if (server) { await close(); sim.log.add({ dir: 'info', summary: 'power off: port closed' }); } return; }
+    if (!server) { await listen(); sim.log.add({ dir: 'info', summary: 'power on: listening on ' + port }); }
     if (!l.up) { for (const s of sockets.keys()) { s.destroy(); } }
-  };
-  sim.on('link', onLink);
+  });
   sim.on('structure', (e: StructureEvent) => { if (sim.log.on && e.op !== 'reload') { sim.log.add({ dir: 'info', summary: `tag ${e.op}: ${e.tag?.id}` }); } });
   sim.on('device', (e: DeviceEvent) => { if (e.changed.includes('name') && sim.log.on) { sim.log.add({ dir: 'info', summary: 'device renamed to ' + e.device.name }); } });
 
   if (sim.link().powered) { await listen(); }
   console.log(`[${sim.app.id}] template protocol on tcp://${host === '0.0.0.0' ? 'localhost' : host}:${port}`);
-  return { get port() { return port; }, close: async () => { sim.off('link', onLink); await close(); } };
+  return { get port() { return port; }, close: async () => { await link.stop(); await close(); } };
 }

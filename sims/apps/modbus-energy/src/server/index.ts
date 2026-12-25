@@ -19,6 +19,7 @@
  */
 import net from 'node:net';
 import type { AddressInfo, Socket } from 'node:net';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Simulator } from '@fuuz-sims/sdk';
 import { AddressSpace, ModbusError, settingsOf } from '../map.ts';
 import type { Table, Unit } from '../map.ts';
@@ -66,7 +67,8 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
     return ((reqBytes + respBytes + 4 + 7) * 11 / baud) * 1000 + (Number(settings().turnaroundMs) || 5);
   };
 
-  async function handle(client: ClientHandle, unitId: number, pdu: Buffer): Promise<Pdu | null> {
+  /* alive: is the client still there? */
+  async function handle(client: ClientHandle, unitId: number, pdu: Buffer, alive: () => boolean): Promise<Pdu | null> {
     const s = settings();
     const fc = pdu.readUInt8(0);
     const l = sim.link();
@@ -87,13 +89,13 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
       const policy = s.missingUnit || 'exception0B';
       if (policy === 'silent') { return null; }
       if (policy === 'exception0A') { return exc(client, fc, 0x0A, `no serial device configured at unit ${unitId}`); }
-      await onBus(Number(s.serialTimeoutMs) || 1000);
+      await onBus(Number(s.serialTimeoutMs) || 1000, alive);
       return exc(client, fc, 0x0B, `unit ${unitId} did not respond (${Number(s.serialTimeoutMs) || 1000} ms)`);
     }
     if (!unit) { return exc(client, fc, 0x0B, 'no unit configured'); }
     if (unit.cfg.present === false) {
       if (s.mode === 'device') { return null; }
-      await onBus(Number(s.serialTimeoutMs) || 1000);
+      await onBus(Number(s.serialTimeoutMs) || 1000, alive);
       return exc(client, fc, 0x0B, `unit ${unitId} (${unit.cfg.name || ''}) did not respond: offline`);
     }
     if (l.error) { return exc(client, fc, 4, 'injected device failure'); }
@@ -109,15 +111,14 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
       }
       else { const m = (e as Error).message; sim.log.add({ dir: 'error', client: client.id, summary: 'internal error: ' + m }); out = excPdu(client, fc, 4, m); }
     }
-    if (s.mode !== 'device') { await onBus(serialMs(pdu.length + 1, out.length + 1)); }
+    if (s.mode !== 'device') { await onBus(serialMs(pdu.length + 1, out.length + 1), alive); }
     return out;
   }
 
-  /* hold the bus for ms; requests from every connection queue behind each other */
-  function onBus(ms: number): Promise<void> {
-    const p = bus.then(() => sleep(ms));
-    bus = p.catch(() => {});
-    return p;
+  /* hold the bus for ms; requests from every connection queue behind each other. A request whose client left while it waited takes no bus time */
+  function onBus(ms: number, alive: () => boolean): Promise<void> {
+    bus = bus.then(() => (alive() ? sleep(ms) : undefined));
+    return bus;
   }
 
   function reply(unitId: number, unit: Unit, fc: number, pdu: Buffer): Pdu {
@@ -239,10 +240,11 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
     }
     const client = sim.clients.add({ protocol: 'Modbus TCP', remote: `${sock.remoteAddress}:${sock.remotePort}`, info: {}, kick: () => sock.destroy() });
     conns.set(sock, client);
+    keepAlive(sock);
     const idle = Number(settings().idleTimeoutS) || 0;
     if (idle > 0) { sock.setTimeout(idle * 1000, () => { log(client, 'info', 'idle timeout'); sock.destroy(); }); }
     let buf = Buffer.alloc(0);
-    let chain = Promise.resolve();
+    const push = requestQueue(sock, e => sim.log.add({ dir: 'error', client: client.id, summary: e.message }), { max: 16 });
     sock.on('data', (d: Buffer) => {
       buf = Buffer.concat([buf, d]);
       while (buf.length >= 7) {
@@ -252,11 +254,11 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
         const unit = buf.readUInt8(6);
         const pdu = Buffer.from(buf.subarray(7, 6 + len));
         buf = buf.subarray(6 + len);
-        chain = chain.then(async () => {
+        push(async () => {
           client.request();
           const summary = describe(pdu[0], pdu);
           log(client, 'in', `unit ${unit} tid ${tid} ${summary}`);
-          const out = await handle(client, unit, pdu);
+          const out = await handle(client, unit, pdu, () => !sock.destroyed);
           if (!out || sock.destroyed) { return; }
           const head = Buffer.alloc(7);
           head.writeUInt16BE(tid, 0); head.writeUInt16BE(0, 2); head.writeUInt16BE(out.length + 1, 4); head[6] = unit;
@@ -265,7 +267,7 @@ export async function startServer(sim: Simulator, { port = decodeEnv(process.env
             const isExc = (out[0] ?? 0) & 0x80;
             sim.log.add({ dir: isExc ? 'error' : 'out', client: client.id, summary: isExc ? `exception ${(out[1] ?? 0).toString(16).padStart(2, '0').toUpperCase()} (${out.why || ''}) for unit ${unit} ${summary}` : `OK unit ${unit} ${summary}`, detail: out.length <= 64 ? out.toString('hex') : out.subarray(0, 64).toString('hex') + '…' });
           }
-        }).catch((e: unknown) => sim.log.add({ dir: 'error', client: client.id, summary: (e as Error).message }));
+        });
       }
     });
     const done = () => { if (conns.delete(sock)) { client.close(); } };

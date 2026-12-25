@@ -26,11 +26,13 @@
 # Only POSIX sh, grep, tail, sed, date and stat: the gateway image has no curl, ps or node.
 
 MODE=${SIMS_WATCHDOG:-on}
-[ "$MODE" = off ] || [ "$MODE" = 0 ] && { echo "watchdog off"; exit 0; }
 DATA=${SIMS_WATCHDOG_DATA:-/root/.fuuzdevicegateway}
+: > "$DATA/.sims-gateway-beat"                             # the gateway runs: its console waits for this (server.mjs)
+[ "$MODE" = off ] || [ "$MODE" = 0 ] && { echo "watchdog off"; exit 0; }
 LOGS=${SIMS_WATCHDOG_LOGS:-$DATA/logs}
 HIST=${SIMS_WATCHDOG_HISTORY:-$DATA/sims-watchdog.log}
-STATE=${SIMS_WATCHDOG_STATE:-/tmp/sims-watchdog}           # /tmp: forgotten when the container restarts, as it should be
+STATE=${SIMS_WATCHDOG_STATE:-/run/sims-watchdog}           # a tmpfs (docker-compose.yml): empty again when the container restarts,
+                                                           # so a new gateway is not judged by the SIGTERM of the one before
 STALL=${SIMS_WATCHDOG_STALL_SEC:-300}
 GAP=${SIMS_WATCHDOG_GAP_SEC:-1800}
 KILL=${SIMS_WATCHDOG_KILL:-kill}                           # tests swap this for a stub

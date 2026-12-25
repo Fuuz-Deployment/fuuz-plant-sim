@@ -43,7 +43,9 @@ export const CALL_FN = 'remoteSystemCallCall';
 
 /*
  * Shared JSONata helpers, put at the top of every flow's transform:
- *   $rfc(fn, params)  one device call; the driver's result object, or an error thrown with the RFC message
+ *   $rfc(fn, params)  one device call; the driver's result object, or an error thrown with the RFC message (a commit or
+ *                     rollback without an answer: { lost: reason }, which $lost turns into outcome "unknown")
+ *   $lit(v)           an ABAP text literal for a WHERE line, its quotes doubled
  *   $bad(ret)         a BAPI RETURN row that failed (TYPE E or A)
  *   $pad(v, n)        ALPHA conversion: numeric keys get their leading zeros (material 18, order 12, operation 4)
  *   $num(s)           a packed number from RFC_READ_TABLE ('  12.500 ', '3.000-')
@@ -54,9 +56,12 @@ export const PRELUDE = `
   $rfc := function($fn, $p) { (
     $x := $executeDeviceFunction({ "deviceId": ${JSON.stringify(DEVICE)}, "functionId": ${JSON.stringify(CALL_FN)}, "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
       "request": { "functionName": $fn, "remoteFunctionModuleName": $fn, "parameters": $p, "options": {} } });
-    $x.error ? $error($fn & ": " & ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error)))) : $x.response
+    $why := $x.error ? ($type($x.error) = "string" ? $x.error : ($exists($x.error.message) ? $x.error.message : $string($x.error)));
+    $exists($why) ? ($contains($fn, /^BAPI_TRANSACTION_/) ? { "lost": $why } : $error($fn & ": " & $why)) : $x.response
   ) };
   $bad := function($r) { $r.TYPE = "E" or $r.TYPE = "A" };
+  $lit := function($v) { "'" & $replace($string($v), "'", "''") & "'" };
+  $lost := function($c) { $exists($c.lost) ? { "outcome": "unknown", "error": $c.lost & ". SAP may have saved this: check SAP before you send it again" } : {} };
   $pad := function($v, $n) { (
     $s := $uppercase($trim($string($v)));
     $contains($s, /^[0-9]+$/) and $length($s) < $n ? $substring("000000000000000000" & $s, $length($s) + 18 - $n) : $s
@@ -72,13 +77,17 @@ const PLANT = JSON.stringify(D.plant || '1000');
 /* each flow's work, with $ = the request payload; it returns the response data */
 export const WORK = {
   simsSapEccCall: {
-    text: 'Calls any RFC-enabled function module or BAPI on SAP ECC through the SAP RFC device and returns the driver result. Input { functionName, parameters, commit? }: commit true sends BAPI_TRANSACTION_COMMIT (WAIT) as a second call.',
+    text: 'Calls any RFC-enabled function module or BAPI on SAP ECC through the SAP RFC device and returns the driver result. Input { functionName, parameters, commit? }: commit true sends BAPI_TRANSACTION_COMMIT (WAIT) as a second call, or BAPI_TRANSACTION_ROLLBACK when the function reports an error (ok is then false).',
     body: `
   $fn := $uppercase($trim($string($.functionName)));
   $fn = "" ? $error("functionName is required") : (
     $res := $rfc($fn, $exists($.parameters) ? $.parameters : {});
-    $c := $.commit = true ? $rfc("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" }) : undefined;
-    { "ok": true, "functionName": $fn, "result": $res, "commit": $c.RETURN }
+    $ret := [$keys($res)[$contains($, /RETURN$/)].$lookup($res, $)[TYPE != ""]];
+    $failed := $count($ret[$bad($)]) > 0;
+    $c := $.commit = true ? ($failed ? $rfc("BAPI_TRANSACTION_ROLLBACK", {}) : $rfc("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" })) : undefined;
+    $ok := $not($failed) and $not($exists($c.lost) or $bad($c.RETURN));
+    $merge([{ "ok": $ok, "functionName": $fn, "result": $res, "commit": $failed ? undefined : $c.RETURN, "committed": $ok and $.commit = true, "messages": $msgs($ret) },
+      $failed ? {} : $lost($c)])
   )`
   },
   simsSapEccOrderList: {
@@ -130,9 +139,9 @@ export const WORK = {
     body: `
   $plant := $.plant ? $string($.plant) : ${PLANT};
   $where := $append($append(
-    ["WERKS = '" & $plant & "'"],
-    $.material ? ["AND MATNR = '" & $pad($.material, 18) & "'"] : []),
-    $.storageLocation ? ["AND LGORT = '" & $string($.storageLocation) & "'"] : []);
+    ["WERKS = " & $lit($plant)],
+    $.material ? ["AND MATNR = " & $lit($pad($.material, 18))] : []),
+    $.storageLocation ? ["AND LGORT = " & $lit($.storageLocation)] : []);
   $r := $rfc("RFC_READ_TABLE", {
     "QUERY_TABLE": "MARD", "DELIMITER": "|",
     "FIELDS": [{ "FIELDNAME": "MATNR" }, { "FIELDNAME": "LGORT" }, { "FIELDNAME": "LABST" }, { "FIELDNAME": "INSME" }, { "FIELDNAME": "SPEME" }],
@@ -158,14 +167,15 @@ export const WORK = {
   $failed := $bad($r.RETURN) or $count($det[TYPE = "E" or TYPE = "A"]) > 0;
   $end := $test ? undefined : ($failed ? $rfc("BAPI_TRANSACTION_ROLLBACK", {}) : $rfc("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" }));
   $saved := $det[NUMBER = "100" and ID = "RU"][0];
-  {
-    "ok": $not($failed) and $not($bad($end.RETURN)),
+  $ok := $not($failed) and $not($exists($end.lost) or $bad($end.RETURN));
+  $merge([{
+    "ok": $ok,
     "testRun": $test,
     "order": $tt.ORDERID, "operation": $tt.OPERATION,
     "confirmation": $saved.CONF_NO, "counter": $saved.CONF_CNT,
     "messages": $append($msgs($det), $msgs([$end.RETURN])),
-    "committed": $not($test) and $not($failed) and $not($bad($end.RETURN))
-  }`
+    "committed": $not($test) and $ok
+  }, $failed ? {} : $lost($end)])`
   },
   simsSapEccGoodsReceipt: {
     text: 'Posts a goods receipt for a production order in SAP ECC (reads the order, then BAPI_GOODSMVT_CREATE movement 101 with movement indicator F, then BAPI_TRANSACTION_COMMIT). Input { order, quantity, storageLocation?, final?, reference? }. The commit only takes effect if the device keeps its connection between calls.',
@@ -185,13 +195,14 @@ export const WORK = {
     });
     $failed := $count($r.RETURN[TYPE = "E" or TYPE = "A"]) > 0 or $r.MATERIALDOCUMENT = "";
     $end := $failed ? $rfc("BAPI_TRANSACTION_ROLLBACK", {}) : $rfc("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" });
-    {
-      "ok": $not($failed) and $not($bad($end.RETURN)),
+    $ok := $not($failed) and $not($exists($end.lost) or $bad($end.RETURN));
+    $merge([{
+      "ok": $ok,
       "order": $n, "material": $it.MATERIAL, "quantity": $number($.quantity), "unit": $it.BASE_UNIT,
       "materialDocument": $failed ? undefined : $r.MATERIALDOCUMENT, "year": $failed ? undefined : $r.MATDOCUMENTYEAR,
       "messages": $append($msgs([$r.RETURN]), $msgs([$end.RETURN])),
-      "committed": $not($failed) and $not($bad($end.RETURN))
-    }
+      "committed": $ok
+    }, $failed ? {} : $lost($end)])
   )`
   }
 };

@@ -25,10 +25,11 @@ poll rate, the ingest port) and run `node package.mjs`; bump `package.version` h
 | Subscription `sims.simsScaleIngestServer.scale` | httpEndpoint `/scale/snapshot`, created by the flow `simsScaleSubscriptions` (the installer can't create subscriptions of a type another package already uses) |
 | Flow `simsScalePoll` (Edge, bound to `sims-gateway`) | every 2 s: `GET /api/scale` → a flat snapshot (`values`: gross, net, tare, unit, stable, overload, underload, target, band, tolerance, fillPct, inTolerance, produce, fillCount, phase, feeding, ev1-ev5 ...; `quality`) → POST to `/scale/snapshot` |
 | Flow `simsScaleWrite` (System) | the write-back, below |
+| Flow `simsScaleRead` (System) | the read alone, whatever it is asked, for people who may not write |
 | Flow `simsScaleRestLive` (Screen) | the Native tab's live stream (`fuuz/native/generic.mjs`) |
 | Flows `simsIngestHealth`, `simsDeviceDashboard`, `simsNativeSeed` | shared by every simulator package |
 | Screen `plantSimWeighScaleDashboard`, route `/simsScale/plantSimWeighScaleDashboard` | **Native**: weight, stability, tare, the target band and net of target, the produce output, fill count, unit, fill phase, tolerance, zero, overload / underload / feed lamps, trends, the last five events, device health and every value. **Scale settings**: the write-back form. **Event Console**: every message of the subscription |
-| Role `plantSimulators` and its policy | the shared Plant Simulators role, with this screen, its menu entry (Weigh Scale) and `simsScaleWrite` added |
+| Roles `plantSimulators`, `plantSimulatorsOperator` and their policies | shared by every simulator package, with this screen and its menu entry (Weigh Scale): both roles run `simsScaleRead`, only the operator runs `simsScaleWrite` |
 
 ## Write-back: `simsScaleWrite`
 
@@ -54,7 +55,7 @@ through the gateway with `$executeDeviceFunction(simsScaleRest, HTTPRequest)` (`
 `confirmed` is true only when the read-back shows every value written (weights within half an increment of the
 display unit, the rest exactly), or for an action: tare on, gross at zero, tare cleared, the preset tare, the latch
 off. A value the scale refuses (`motionPeriod: 99`) or a scale it cannot reach gives `ok: false` and the reason in
-`text`. Weights are in the display unit, or in `unit` when the same write changes it.
+`text` (its own sentence, or its code: `Refused by the scale (code I)`), and so does an action the flow doesn't know. Weights are in the display unit, or in `unit` when the same write changes it.
 
 The Scale settings tab's buttons (Write settings, Read from scale, Tare, Zero, Clear tare, Set preset tare, Reset produce
 latch) run this flow through the screen's inline flow `inline_simsScaleWriteBack`, which reads the form when it runs, and show `text` (✔ confirmed, ✖

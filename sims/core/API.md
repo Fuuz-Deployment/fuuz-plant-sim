@@ -13,12 +13,12 @@ JSON in and out. Errors: `{ error, details? }` with 400
 | Host name | `/api/` and `/ws` answer only under a name that cannot be a public site pointed at this machine: `localhost`, an IP address, a single-label name, `*.local`, `*.lan`, `*.internal` (`host.docker.internal`), `*.home.arpa`, `*.ts.net`, and the hosts in `SIM_ALLOWED_ORIGINS`. Any other `Host` gets 403 `code: 'host'`, reads included. |
 | No `Origin` header | The Fuuz gateway, flows, `curl` and scripts send none, so they are unaffected unless `SIM_API_TOKEN` is set. |
 
-Device protocols (OPC UA, Modbus, the AMR fleet REST, SAP SOAP and so on) are not covered: they behave like the equipment they simulate.
+Device protocols (OPC UA, Modbus, the AMR fleet REST, SAP SOAP and so on) are not covered: they behave like the equipment they simulate. The AMR fleet REST and SAP's HTTP endpoint do refuse a write from another web site's page (403, same origin rule, `SIM_ALLOWED_ORIGINS`); their reads stay open.
 
 ## Device
 | | |
 |---|---|
-| `GET /api/health` | `{ ok, app, device, uptimeS }` |
+| `GET /api/health` | `{ ok, app, device, uptimeS }`; 503 with `ok: false` and `error` while every tick of the simulation fails |
 | `GET /api/meta` | app id/title/protocol, the app's `addressFields`, `identityFields`, `endpoints`, and the core's data types, generator types, fault types, limit types, step actions, presets |
 | `GET /api/snapshot` | everything the UI shows, in one call |
 | `GET /api/device` | config + live: `state`, `states`, `stateHeld`, `running`, `simTimeS`, `uptimeS`, `link` |

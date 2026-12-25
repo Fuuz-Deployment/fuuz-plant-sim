@@ -265,7 +265,11 @@ export function createApi(sim: Simulator, { meta = {}, presets = null, uiDir = D
     logging: sim.log.on
   });
 
-  route('GET', '/api/health', () => ({ ok: true, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 }));
+  /* 503 while the simulation fails at every tick: the API still answers, but the values stand still */
+  route('GET', '/api/health', () => {
+    const error = sim._tickError, view = { ok: !error, app: sim.app.id, device: sim.cfg.device.name, uptimeS: (Date.now() - sim.startedAt) / 1000 };
+    return error ? [503, { ...view, error: 'tick failed: ' + error }] : view;
+  });
   route('GET', '/api/meta', metaView);
   /* clients: connections that read this simulator. A simulator that publishes to a broker lists its own broker sessions
      as clients; those say nothing about Fuuz, which subscribes at the broker, so they are left out: publisher is true */

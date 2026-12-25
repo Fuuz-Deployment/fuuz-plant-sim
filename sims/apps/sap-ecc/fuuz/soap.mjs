@@ -9,6 +9,8 @@
  *          replies into one XML document: <calls><input>{json}</input><call><fn/><status/><soap-env:Envelope…/></call>…</calls>
  *          A BAPI that needs BAPI_TRANSACTION_COMMIT is followed by the commit in the same SAP session: the
  *          sap-contextid cookie of the first reply is sent with the second request.
+ *          A call whose answer is lost (a timeout, a gateway error) throws, except where SAP may have saved something:
+ *          the commit, and any function of the generic call flow. Those answer { ok: false, outcome: "unknown", error }.
  *   parse  turns that document into JSON (Fuuz's xmlToJson node, xml2js options as in apps/mtconnect-cnc) and its
  *          output transform shapes the flow's answer.
  */
@@ -36,27 +38,30 @@ export const CALL_PRELUDE = `
     "<?xml version=\\"1.0\\" encoding=\\"utf-8\\"?><soap-env:Envelope xmlns:soap-env=\\"http://schemas.xmlsoap.org/soap/envelope/\\"><soap-env:Body><urn:" & $fn
     & " xmlns:urn=\\"urn:sap-com:document:sap:rfc:functions\\">" & $f($p) & "</urn:" & $fn & "></soap-env:Body></soap-env:Envelope>"
   };
+  $any := false;
   $call := function($fn, $p, $cookie) { (
     $r := $executeDeviceFunction({ "deviceId": ${JSON.stringify(SOAP_DEVICE)}, "functionId": "HTTPRequest", "functionTimeoutSeconds": ${+cfg.timeoutSeconds || 30},
       "request": { "type": "POST", "path": ${JSON.stringify(PATH)}, "headers": $cookie ? { "Cookie": $cookie } : {}, "data": $env($fn, $p), "responseType": "text" } });
     /* the HTTP Client driver answers a non-2xx status (a SOAP fault is HTTP 500) as an HttpError with the response in
        error.jse_info.response: that is an answer from SAP, not a transport failure */
     $er := $type($r.error) = "object" and $exists($r.error.jse_info.response.statusCode) ? $r.error.jse_info.response : undefined;
-    $r.error and $not($exists($er)) ? $error($fn & ": " & ($type($r.error) = "string" ? $r.error : ($exists($r.error.message) ? $r.error.message : $string($r.error)))) : (
-      $res := $exists($er) ? $er : $r.response;
+    $res := $exists($er) ? $er : $r.response;
+    $why := $r.error and $not($exists($er)) ? ($type($r.error) = "string" ? $r.error : ($exists($r.error.message) ? $r.error.message : $string($r.error))) :
+      $not($exists($res)) ? "no answer" : $res.statusCode >= 502 ? "SAP system not reachable (HTTP " & $res.statusCode & ")";
+    $exists($why) ? ($contains($fn, /^BAPI_TRANSACTION_/) or $any ? { "fn": $fn, "status": 0, "body": "", "lost": $why, "cookie": $cookie } : $error($fn & ": " & $why)) : (
       $body := $type($res.body) = "string" ? $res.body : ($type($res.data) = "string" ? $res.data : $string($res.body));
-      $res.statusCode = 401 ? $error($fn & ": logon failed (HTTP 401): check the device's user, password and client") :
-      $res.statusCode >= 502 ? $error($fn & ": SAP system not reachable (HTTP " & $res.statusCode & ")") : (
+      $res.statusCode = 401 ? $error($fn & ": logon failed (HTTP 401): check the device's user, password and client") : (
         $sc := $res.headers.'set-cookie';
         $ck := $type($sc) = "array" ? $sc[0] : $sc;
         { "fn": $fn, "status": $res.statusCode, "body": $body, "cookie": $ck ? $trim($substringBefore($ck, ";")) : $cookie }
       )
     )
   ) };
-  $failed := function($c) { $c.status >= 500 or $contains($c.body, /<TYPE>[EA]<\\/TYPE>/) };
+  /* a fault, or an E or A message in one of the function's RETURN parameters */
+  $failed := function($c) { $c.status >= 500 or $count($match($c.body, /<([A-Z_]*RETURN)>[\\s\\S]*?<\\/\\1>/)[$contains(match, /<TYPE>[EA]<\\/TYPE>/)]) > 0 };
   $wrap := function($calls, $input) {
     "<calls><input>" & $esc($string($input)) & "</input>"
-    & $join([$calls.("<call><fn>" & fn & "</fn><status>" & status & "</status>" & $replace(body, /<\\?xml[^>]*\\?>/, "") & "</call>")])
+    & $join([$calls.("<call><fn>" & fn & "</fn><status>" & status & "</status>" & ($exists(lost) ? "<lost>" & $esc(lost) & "</lost>" : "") & $replace(body, /<\\?xml[^>]*\\?>/, "") & "</call>")])
     & "</calls>"
   };`;
 
@@ -73,8 +78,15 @@ export const PARSE_PRELUDE = `
   $msgs := function($rs) { [$rs[$exists(TYPE) and TYPE != ""].{ "type": TYPE, "id": ID, "number": NUMBER, "message": MESSAGE }] };
   $faultMsg := function($c) { ( $f := $fault($c); $f ? [{ "type": "E", "id": "SOAP", "number": "", "message": $f.faultstring & ($exists($f.detail) ? ": " & $string($f.detail) : "") }] : [] ) };
   $num := function($s) { ( $t := $trim($string($s)); $t = "" ? 0 : ($substring($t, -1) = "-" ? -$number($substring($t, 0, $length($t) - 1)) : $number($t)) ) };
-  $status := function($s) { [$split($string($s), " ")[$ != ""]] };`;
+  $status := function($s) { [$split($string($s), " ")[$ != ""]] };
+  /* every row of a function's RETURN parameters, whether structure or table */
+  $returns := function($r) { [$keys($r)[$contains($, /RETURN$/)].( $t := $lookup($r, $); $exists($t.TYPE) ? $t : $rows($t) )] };
+  /* the answer to a call that was lost; nothing for a lost rollback, which saves nothing */
+  $lost := function() { ( $w := $cs[fn != "BAPI_TRANSACTION_ROLLBACK"].lost; $exists($w) ? { "outcome": "unknown", "error": $w[0] & ". SAP may have saved this: check SAP before you send it again" } : {} ) };`;
 
+/* an ABAP text literal for a WHERE line: its quotes are doubled */
+const LIT = `
+  $lit := function($v) { "'" & $replace($string($v), "'", "''") & "'" };`;
 const PAD = `
   $pad := function($v, $n) { (
     $s := $uppercase($trim($string($v)));
@@ -84,17 +96,23 @@ const PAD = `
 /* per flow: call body ($ = request payload) and parse body */
 export const SOAP_WORK = {
   simsSapEccSoapCall: {
-    text: 'Calls any RFC-enabled function module or BAPI on SAP ECC over RFC-SOAP (/sap/bc/soap/rfc, HTTP Client device). Input { functionName, parameters, commit? }: commit true sends BAPI_TRANSACTION_COMMIT (WAIT) in the same SAP session.',
+    text: 'Calls any RFC-enabled function module or BAPI on SAP ECC over RFC-SOAP (/sap/bc/soap/rfc, HTTP Client device). Input { functionName, parameters, commit? }: commit true sends BAPI_TRANSACTION_COMMIT (WAIT) in the same SAP session, or BAPI_TRANSACTION_ROLLBACK when the function reports an error. ok is false on a fault or an E or A message; a lost answer comes back as outcome unknown.',
     call: `
+  $any := true;
   $fn := $uppercase($trim($string($.functionName)));
   $fn = "" ? $error("functionName is required") : (
     $a := $call($fn, $exists($.parameters) ? $.parameters : {}, undefined);
-    $b := $.commit = true ? $call("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" }, $a.cookie) : undefined;
+    $b := $.commit = true and $not($exists($a.lost)) ? ($failed($a)
+      ? $call("BAPI_TRANSACTION_ROLLBACK", {}, $a.cookie)
+      : $call("BAPI_TRANSACTION_COMMIT", { "WAIT": "X" }, $a.cookie)) : undefined;
     $wrap([$a, $b][$exists($)], $)
   )`,
     parse: `
-  $a := $cs[0]; $b := $get("BAPI_TRANSACTION_COMMIT");
-  { "ok": $not($exists($fault($a))), "functionName": $a.fn, "result": $out($a), "fault": $fault($a), "commit": $b ? $out($b).RETURN : undefined }`
+  $a := $cs[0]; $b := $cs[1]; $r := $out($a); $ret := $returns($r); $l := $lost();
+  $okA := $not($exists($a.lost) or $exists($fault($a))) and $count($ret[$bad($)]) = 0;
+  $ok := $okA and $not($exists($b) and ($exists($b.lost) or $exists($fault($b)) or $bad($out($b).RETURN)));
+  $merge([{ "ok": $ok, "functionName": $a.fn, "result": $r, "fault": $fault($a), "commit": $b.fn = "BAPI_TRANSACTION_COMMIT" ? $out($b).RETURN : undefined,
+    "committed": $ok and $b.fn = "BAPI_TRANSACTION_COMMIT", "messages": $msgs($ret) }, $l])`
   },
   simsSapEccSoapOrderList: {
     text: 'Production orders of a plant from SAP ECC over RFC-SOAP (BAPI_PRODORD_GET_LIST). Input { plant?, material?, status? }.',
@@ -140,11 +158,11 @@ export const SOAP_WORK = {
   },
   simsSapEccSoapStock: {
     text: 'Storage location stock from SAP ECC over RFC-SOAP (RFC_READ_TABLE on MARD). Input { plant?, material?, storageLocation? }.',
-    call: `${PAD}
+    call: `${PAD}${LIT}
   $plant := $.plant ? $string($.plant) : ${PLANT};
-  $where := $append($append(["WERKS = '" & $plant & "'"],
-    $.material ? ["AND MATNR = '" & $pad($.material, 18) & "'"] : []),
-    $.storageLocation ? ["AND LGORT = '" & $string($.storageLocation) & "'"] : []);
+  $where := $append($append(["WERKS = " & $lit($plant)],
+    $.material ? ["AND MATNR = " & $lit($pad($.material, 18))] : []),
+    $.storageLocation ? ["AND LGORT = " & $lit($.storageLocation)] : []);
   $wrap([$call("RFC_READ_TABLE", {
     "QUERY_TABLE": "MARD", "DELIMITER": "|",
     "FIELDS": [{ "FIELDNAME": "MATNR" }, { "FIELDNAME": "LGORT" }, { "FIELDNAME": "LABST" }, { "FIELDNAME": "INSME" }, { "FIELDNAME": "SPEME" }],
@@ -160,7 +178,7 @@ export const SOAP_WORK = {
   )`
   },
   simsSapEccSoapConfirm: {
-    text: 'Confirms an operation of a production order in SAP ECC over RFC-SOAP (BAPI_PRODORDCONF_CREATE_TT, then BAPI_TRANSACTION_COMMIT or ROLLBACK in the same SAP session). Input { order, operation, yield, scrap?, final?, text?, testRun? }.',
+    text: 'Confirms an operation of a production order in SAP ECC over RFC-SOAP (BAPI_PRODORDCONF_CREATE_TT, then BAPI_TRANSACTION_COMMIT or ROLLBACK in the same SAP session). Input { order, operation, yield, scrap?, final?, text?, testRun? }. A lost answer to the commit comes back as outcome unknown: check SAP before sending it again.',
     call: `${PAD}
   $test := $.testRun = true;
   $tt := {
@@ -178,16 +196,16 @@ export const SOAP_WORK = {
   $det := $rows($r.DETAIL_RETURN);
   $failedA := $exists($fault($a)) or $bad($r.RETURN) or $count($det[TYPE = "E" or TYPE = "A"]) > 0;
   $saved := $det[NUMBER = "100" and ID = "RU"][0];
-  $ok := $not($failedA) and $not($e and ($exists($fault($e)) or $bad($er.RETURN)));
-  {
+  $ok := $not($failedA) and $not($e and ($exists($e.lost) or $exists($fault($e)) or $bad($er.RETURN)));
+  $merge([{
     "ok": $ok, "testRun": $in.testRun = true, "order": $in.orderId, "operation": $in.operationId,
     "confirmation": $saved.CONF_NO, "counter": $saved.CONF_CNT,
     "messages": $append($append($faultMsg($a), $msgs($det)), $e ? $append($faultMsg($e), $msgs([$er.RETURN])) : []),
     "committed": $ok and $e.fn = "BAPI_TRANSACTION_COMMIT"
-  }`
+  }, $lost()])`
   },
   simsSapEccSoapGoodsReceipt: {
-    text: 'Posts a goods receipt for a production order in SAP ECC over RFC-SOAP (reads the order item, BAPI_GOODSMVT_CREATE movement 101 with indicator F, then BAPI_TRANSACTION_COMMIT or ROLLBACK in the same SAP session). Input { order, quantity, storageLocation?, final?, reference? }.',
+    text: 'Posts a goods receipt for a production order in SAP ECC over RFC-SOAP (reads the order item, BAPI_GOODSMVT_CREATE movement 101 with indicator F, then BAPI_TRANSACTION_COMMIT or ROLLBACK in the same SAP session). Input { order, quantity, storageLocation?, final?, reference? }. A lost answer to the commit comes back as outcome unknown: check SAP before sending it again.',
     call: `${PAD}
   $n := $pad($.order, 12);
   $d := $call("BAPI_PRODORD_GET_DETAIL", { "NUMBER": $n, "ORDER_OBJECTS": { "POSITIONS": "X" }, "POSITION": [] }, undefined);
@@ -216,18 +234,23 @@ export const SOAP_WORK = {
   $not($exists($a)) ? { "ok": false, "order": $in.orderId, "messages": $append($faultMsg($d), $msgs([$out($d).RETURN])) } : (
     $r := $out($a); $er := $out($e);
     $failedA := $exists($fault($a)) or $count($rows($r.RETURN)[TYPE = "E" or TYPE = "A"]) > 0 or $r.MATERIALDOCUMENT = "";
-    $ok := $not($failedA) and $not($exists($fault($e)) or $bad($er.RETURN));
-    {
+    $ok := $not($failedA) and $not($exists($e.lost) or $exists($fault($e)) or $bad($er.RETURN));
+    $merge([{
       "ok": $ok, "order": $in.orderId, "material": $it.MATERIAL, "quantity": $number($string($in.quantity)), "unit": $it.BASE_UNIT,
       "materialDocument": $failedA ? undefined : $r.MATERIALDOCUMENT, "year": $failedA ? undefined : $r.MATDOCUMENTYEAR,
       "messages": $append($append($faultMsg($a), $msgs($rows($r.RETURN))), $append($faultMsg($e), $msgs([$er.RETURN]))),
       "committed": $ok and $e.fn = "BAPI_TRANSACTION_COMMIT"
-    }
+    }, $lost()])
   )`
   }
 };
 
 export const soapCallTransform = id => `(${CALL_PRELUDE}\n${SOAP_WORK[id].call}\n)`;
+/* the catch path of a writing flow: what stopped before the commit saved nothing, anything else may have */
+const BEFORE_COMMIT = '/^(BAPI_PRODORD|BAPI_GOODSMVT|functionName is required)|: logon failed/';
+export const soapFailTransform = id => (SOAP_WORK[id].call.includes('BAPI_TRANSACTION_COMMIT')
+  ? `( $why := ${reason('SAP did not answer')}; $merge([{ "ok": false, "error": $why }, $contains($why, ${BEFORE_COMMIT}) ? {} : { "outcome": "unknown" }]) )`
+  : `{ "ok": false, "error": ${reason('SAP did not answer')} }`);
 export const soapParseTransform = id => `(${PARSE_PRELUDE}\n${SOAP_WORK[id].parse}\n)`;
 /* the xmlToJson node's options: the same xml2js settings apps/mtconnect-cnc/fuuz uses, no attributes in SOAP bodies */
 export const XML_OPTIONS = '{ "emptyTag": \'\', "explicitCharkey": false, "trim": false, "normalizeTags": false, "normalize": false, "explicitRoot": true, "explicitArray": false, "ignoreAttrs": true, "mergeAttrs": false, "xmlns": false, "explicitChildren": false, "strict": true }';
@@ -240,7 +263,7 @@ export function soapFlow(id, moduleId) {
     { id: 'parse', name: 'Parse SOAP replies', type: 'xmlToJson', logging: LOG, data: {
       inputTransform: '$', attributeKeyTransform: '"@"', charKeyTransform: '"_"', outputTransform: soapParseTransform(id),
       enableAdvancedConfiguration: true, advancedConfigurationTransform: XML_OPTIONS, nextNodes: ['resp'] } },
-    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: `{ "ok": false, "error": ${reason('SAP did not answer')} }`, nextNodes: ['resp'] } },
+    { id: 'fail', name: 'SAP call failed', type: 'transform', logging: LOG, data: { transform: soapFailTransform(id), nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ];
   return { id, header: { name: id, dataFlowTypeId: 'System', moduleId, active: true, logLevelId: 'Info', description: SOAP_WORK[id].text }, nodes, bindToGateway: false };

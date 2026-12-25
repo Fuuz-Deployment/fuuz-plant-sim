@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { Readable } from 'node:stream';
@@ -611,4 +612,132 @@ test('the suite checkout: sims/apps/<id> wins over the installed release; the fi
     assert.equal((await m2.list())[0].state, 'failed');
     assert.match(m2.tail('opcua-mes'), /needs Node.js and npm/);
   } finally { for (const d of [home, root, repo]) { fs.rmSync(d, { recursive: true, force: true }); } }
+});
+
+/* ── starting and stopping when things go wrong ── */
+const POSIX = process.platform !== 'win32';
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 10000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v || Date.now() > end) { return v; } await wait(50); } };
+const gone = pid => { try { process.kill(pid, 0); return false; } catch { return true; } };
+const SERVE = "import http from 'node:http'; http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '127.0.0.1');\n";
+async function oneSim(t, main, { ports = [], ...opts } = {}) {
+  const root = tmp(), home = tmp(), ui = await freePort();
+  makeSim(path.join(root, 'demo'), { id: 'demo', title: 'Demo', ui, ports: [ui, ...ports] }, { main });
+  const m = new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] }, ...opts });
+  t.after(async () => { await m.stopAll().catch(() => {}); for (const d of [root, home]) { fs.rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } });
+  return { m, home, ui, state: async () => (await m.list())[0] };
+}
+
+test('SimManager: a simulator that a signal ended (out of memory, a crash) stopped with an error; one stopped here did not', { skip: !POSIX && 'Windows has no signals: it ends with an exit code' }, async t => {
+  const { m, state } = await oneSim(t, 'process.abort();');
+  await m.start('demo');
+  assert.ok(await until(() => m.procs.get('demo').exit));
+  assert.deepEqual([(await state()).state, (await state()).lastExit.signal], ['failed', 'SIGABRT']);
+  /* one taken back from an earlier Kōjō: how it ended is not known */
+  m.procs.set('demo', { exit: { code: null, signal: 'ended' }, leftover: true });
+  assert.equal((await state()).state, 'stopped');
+});
+
+test('SimManager: what a simulator started ends with it, so its ports are free for the next start', async t => {
+  const port = await freePort();
+  const { m, home, state } = await oneSim(t, `import { spawn } from 'node:child_process'; import fs from 'node:fs'; import net from 'node:net';
+const c = spawn(process.execPath, ['-e', 'require("net").createServer().listen(${port}, "127.0.0.1"); setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
+fs.writeFileSync(process.env.STATE_FILE, String(c.pid));
+setInterval(() => net.connect(${port}, '127.0.0.1').on('connect', () => process.exit(3)).on('error', () => {}), 50);`, { ports: [port] });
+  await m.start('demo');
+  assert.ok(await until(() => m.procs.get('demo').exit));
+  const child = Number(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8'));
+  t.after(() => { try { process.kill(child, 'SIGKILL'); } catch { /* gone, as it should */ } });
+  assert.equal((await state()).state, 'failed');
+  await m.stop('demo');
+  assert.ok(gone(child), 'stop waits for it');
+  assert.equal((await m.start('demo')).started, true);
+});
+
+test('SimManager: stop answers when the process is gone, also one that ignores SIGTERM: it can start again at once', { skip: !POSIX && 'Windows ends it at once' }, async t => {
+  const { m, state } = await oneSim(t, SERVE + "process.on('SIGTERM', () => {});", { stopMs: 300 });
+  const { pid } = await m.start('demo');
+  assert.ok(await until(async () => (await state()).state === 'running'));
+  assert.deepEqual(await m.stop('demo'), { stopped: true });
+  assert.ok(gone(pid));
+  assert.equal((await m.start('demo')).started, true);
+});
+
+test('SimManager: a simulator that does not stop is an error, and quitting still stops the others', async t => {
+  const { m, state } = await oneSim(t, SERVE, { stopMs: 300 });
+  const { pid } = await m.start('demo');
+  assert.ok(await until(async () => (await state()).state === 'running'));
+  const dead = spawn(process.execPath, ['-e', '0']); await new Promise(r => dead.on('exit', r));
+  m.procs.set('stuck', { child: { pid: dead.pid, exitCode: null, signalCode: null }, exit: null });
+  await assert.rejects(m.stop('stuck'), e => e.status === 500 && /stuck did not stop/.test(e.message));
+  const logs = []; m.log = l => logs.push(l);
+  await m.stopAll();
+  assert.ok(gone(pid));
+  assert.ok(logs.some(l => /stuck did not stop/.test(l)));
+  m.procs.delete('stuck');
+});
+
+test('SimManager: a program that cannot be started is an error, with the reason in the simulator\'s log', async t => {
+  const { m, state } = await oneSim(t, SERVE, { runtime: { command: path.join(os.tmpdir(), 'no-such-fuuz-sim'), args: [] }, remember: true });
+  await assert.rejects(m.start('demo'), e => e.status === 500 && /Demo could not be started: .*ENOENT/.test(e.message));
+  const s = await state();
+  assert.equal(s.state, 'failed');
+  assert.match(s.lastExit.error, /ENOENT/);
+  assert.match(m.tail('demo'), /ENOENT/);
+  assert.deepEqual(m.remembered(), []);
+});
+
+test('tenantStatus: with no package to ask about, the key is still tried', async t => {
+  const home = tmp(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  keyStore(home, 'a').set('wrong');
+  const tenantA = { id: 'a', host: 'a.fuuz.app' };
+  const refused = await tenantStatus({ home, fetch: async () => new Response('', { status: 401 }) }).get(tenantA, []);
+  assert.deepEqual([refused.connected, refused.error], [false, 'the tenant refused the API key (HTTP 401)']);
+  let names;
+  const ok = await tenantStatus({ home, fetch: async (u, init) => { names = JSON.parse(init.body).variables.names; return new Response('{"data":{"installedPackage":{"edges":[]}}}'); } }).get(tenantA, []);
+  assert.deepEqual([ok.connected, ok.packages], [true, {}]);
+  assert.equal(names.length, 1, 'the same request as always, for a name no package has');
+});
+
+test('hubApi: a tenant with a wrong key or address is not saved at all; a key never follows an address that could not be read', async t => {
+  const home = tmp(); t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const settings = hubSettings(home);
+  const api = hubApi({ manager: new SimManager({ home, roots: [], runtime: {} }), settings, tenant: tenantStatus({ home }), engine: () => ({}), quit: () => {}, version: 't', appName: 'Fuuz Kōjō' });
+  const save = body => new Promise(resolve => {
+    const req = Object.assign(Readable.from([JSON.stringify(body)]), { method: 'POST', url: '/api/hub/tenants', headers: { host: 'localhost:4880' } });
+    api(req, { writeHead(s) { this.status = s; }, end(b) { resolve({ status: this.status, body: JSON.parse(b) }); } }, '/api/hub/tenants');
+  });
+  for (const wrong of [{ apiKey: 'two words' }, { host: 'acme.fuuz.app:99999' }, { apiUrl: 'https://api.acme.fuuz.app:99999' }]) {
+    assert.equal((await save({ name: 'Acme', host: 'acme.fuuz.app', apiKey: 'k1', ...wrong })).status, 400, JSON.stringify(wrong));
+    assert.deepEqual(settings.tenants(), [], JSON.stringify(wrong));
+  }
+  assert.equal((await save({ name: 'Acme', host: 'acme.fuuz.app', apiKey: 'k1' })).body.saved, 'acme');
+  for (const wrong of [{ host: 'other.example:99999' }, { host: 'other.example', apiKey: 'two words' }]) {
+    assert.equal((await save({ id: 'acme', name: 'Acme', ...wrong })).status, 400);
+    assert.deepEqual([settings.tenant('acme').host, keyStore(home, 'acme').get()], ['acme.fuuz.app', 'k1'], 'nothing changed');
+  }
+  /* saved by an earlier version */
+  fs.writeFileSync(path.join(home, 'hub.json'), JSON.stringify({ tenants: [{ id: 'acme', name: 'Acme', host: 'other.example:99999' }] }));
+  const r = await save({ id: 'acme', name: 'Acme', host: 'other.example' });
+  assert.deepEqual([r.status, r.body.keyRemoved, keyStore(home, 'acme').has()], [200, true, false]);
+  /* a key file left when hub.json was lost: a new tenant that gets the same id does not get the key */
+  keyStore(home, 'acme').set('k1');
+  fs.rmSync(path.join(home, 'hub.json'));
+  await save({ name: 'Acme', host: 'third.example' });
+  assert.equal(keyStore(home, 'acme').has(), false);
+});
+
+test('the simulators page says when installed simulators have an update, a rebuilt one with the same version too', () => {
+  const html = fs.readFileSync(new URL('../src/hub.html', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const code = /const updatable = [^\n]+\nfunction updateBanner\(\) \{\n[\s\S]*?\n\}\n/.exec(html)?.[0];
+  assert.ok(code, 'updateBanner in hub.html');
+  const banner = list => new Function('rel', 'icon', 'esc', 'APP_SHORT', code + 'return updateBanner();')(() => ({ sims: list }), () => '', String, 'Kōjō');
+  const e = (update, more = {}) => ({ id: 'x', update, installed: { managed: true }, job: null, ...more });
+  assert.equal(banner([e(null), e('version', { job: { active: true } }), e('version', { installed: { managed: false } })]), '');
+  const two = banner([e('version'), e('build'), e(null)]);
+  assert.match(two, /2 installed simulators have an update/);
+  assert.match(two, /1 of them is a newer build with the same version number/);
+  assert.match(two, /data-updateall>Update all \(2\)/);
+  assert.match(html, /r\.tab === 'running'\) \{\n\s+body = updateBanner\(\)/);
+  assert.match(html, /body = updateBanner\(\) \+ banner/);
 });

@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/zpl-printer",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "ZPL label printer simulator: raw TCP 9100, renders and keeps every label, answers ~HS, can go paper out / ribbon out / head open / paused / offline.",

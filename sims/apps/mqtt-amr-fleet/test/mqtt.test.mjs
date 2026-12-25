@@ -339,3 +339,19 @@ test('comm loss: every robot Will fires (CONNECTIONBROKEN), fleet status offline
   for (const r of ROBOTS) { await waitFor(on(base(r.serial) + '/connection', x => x.connectionState === 'ONLINE'), 20000, from); }
   await waitFor(on(FLEET + '/status', x => x.value === 'online'), 20000, off.i);
 });
+
+test('REST: a page on another site may not change the fleet; scripts, the gateway and this machine\'s own pages may', async () => {
+  const mission = { type: 'park', robot: 'TUG-01' };
+  const post = (headers, body = JSON.stringify(mission)) => fetch(rest + '/api/v1/mission-requests', { method: 'POST', headers, body });
+  /* text/plain: what a page can send without asking first */
+  const foreign = await post({ 'content-type': 'text/plain', origin: 'https://example.com' });
+  assert.equal(foreign.status, 403);
+  assert.match((await foreign.json()).error, /example\.com/);
+  assert.equal((await fetch(rest + '/api/v1/missions/M-1', { method: 'DELETE', headers: { origin: 'https://example.com' } })).status, 403);
+  const ask = origin => fetch(rest + '/api/v1/missions', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'POST' } });
+  assert.equal((await ask('https://example.com')).headers.get('access-control-allow-methods'), 'GET');
+  assert.match((await ask('http://127.0.0.1:8099')).headers.get('access-control-allow-methods'), /POST/);
+  assert.equal((await post({ 'content-type': 'application/json' })).status, 200, 'no Origin');
+  assert.equal((await post({ 'content-type': 'application/json', origin: 'http://127.0.0.1:8099' })).status, 200, 'this machine');
+  assert.equal((await fetch(rest + '/api/v1/kpi', { headers: { origin: 'https://example.com' } })).status, 200, 'reads stay open');
+});

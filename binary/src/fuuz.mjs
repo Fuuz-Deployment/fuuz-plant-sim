@@ -20,12 +20,14 @@ export const DEFAULT_PACKAGE_BASE = 'https://raw.githubusercontent.com/{owner}/{
 export function tenantHost(s) {
   const h = String(s || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
   if (!h) { return null; }
-  if (!/^[a-z0-9.-]+(:\d+)?$/.test(h)) { throw Object.assign(new Error('the tenant host is a name like acme.fuuz.app'), { status: 400 }); }
+  if (!/^[a-z0-9.-]+(:\d+)?$/.test(h) || !URL.canParse('https://' + h)) { throw Object.assign(new Error('the tenant host is a name like acme.fuuz.app'), { status: 400 }); }
   return h;
 }
 
 /* a tenant { host, apiUrl? }: its GraphQL API */
 export const apiUrl = t => { const host = t?.host; return (t?.apiUrl || (host ? 'https://api.' + host : null))?.replace(/\/+$/, '') || null; };
+/* is it the same API server? Not when either address cannot be read */
+export function sameServer(a, b) { try { return new URL(apiUrl(a)).origin === new URL(apiUrl(b)).origin; } catch { return false; } }
 export const dashboardUrl = (host, route) => (host && route ? 'https://' + host + (route.startsWith('/') ? route : '/' + route) : null);
 export const packageManagementUrl = host => (host ? 'https://' + host + '/system/configuration/installedPackages?component=ManualInstallation' : null);
 
@@ -121,6 +123,13 @@ export function packageState(node, expected) {
   return { ...base, state: 'installed' };
 }
 
+/* an API key as the user pasted it, checked ('' for none) */
+export function cleanKey(key) {
+  const k = String(key || '').trim().replace(/^Bearer\s+/i, '');
+  if (/\s/.test(k) || k.length > 4096) { throw Object.assign(new Error('that does not look like an API key'), { status: 400 }); }
+  return k;
+}
+
 /* a tenant's API key file, this user only: <home>/fuuz-api-keys/<id> */
 export const safeId = id => String(id).replace(/[^A-Za-z0-9_-]/g, '_');
 export function keyStore(home, id) {
@@ -129,9 +138,8 @@ export function keyStore(home, id) {
     has: () => { try { return fs.statSync(f).size > 0; } catch { return false; } },
     get: () => { try { return fs.readFileSync(f, 'utf8').trim() || null; } catch { return null; } },
     set(key) {
-      const k = String(key || '').trim().replace(/^Bearer\s+/i, '');
+      const k = cleanKey(key);
       if (!k) { fs.rmSync(f, { force: true }); return; }
-      if (/\s/.test(k) || k.length > 4096) { throw Object.assign(new Error('that does not look like an API key'), { status: 400 }); }
       fs.mkdirSync(path.dirname(f), { recursive: true, mode: 0o700 });
       fs.writeFileSync(f, k, { mode: 0o600 });
       fs.chmodSync(f, 0o600);
@@ -139,11 +147,14 @@ export function keyStore(home, id) {
   };
 }
 
+/* a name no package has: with no package to ask about, the same request still tries the key */
+const NO_PACKAGE = 'kojo:none';
+
 /* the tenant's installed packages by name; throws a message that never contains the key */
 export async function fetchPackages({ api, key, names, fetch = globalThis.fetch, timeoutMs = 15000 }) {
   let r;
   try {
-    r = await fetch(api + '/application', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ query: PACKAGES_QUERY, variables: { names } }), signal: AbortSignal.timeout(timeoutMs) });
+    r = await fetch(api + '/application', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ query: PACKAGES_QUERY, variables: { names: names.length ? names : [NO_PACKAGE] } }), signal: AbortSignal.timeout(timeoutMs) });
   } catch (e) { throw new Error('could not reach ' + api + ': ' + (e.cause?.code || e.name || e.message)); }
   const text = await r.text();
   if (r.status === 401 || r.status === 403) { throw new Error('the tenant refused the API key (HTTP ' + r.status + ')'); }
@@ -174,7 +185,7 @@ export function tenantStatus({ home, fetch = globalThis.fetch, ttlMs = 60000, wa
       if (!refresh && c && c.sig === sig && Date.now() - c.at < ttlMs) { return c.value; }
       if (!inflight.has(t.id)) {
         const read = (async () => {
-          try { return { connected: true, api, at: new Date().toISOString(), packages: names.length ? await fetchPackages({ api, key, names, fetch }) : {} }; }
+          try { return { connected: true, api, at: new Date().toISOString(), packages: await fetchPackages({ api, key, names, fetch }) }; }
           catch (e) { return { connected: false, reason: 'error', error: e.message, api, packages: {} }; }
         })().then(value => {
           /* the key or address changed meanwhile (invalidate): not this answer */

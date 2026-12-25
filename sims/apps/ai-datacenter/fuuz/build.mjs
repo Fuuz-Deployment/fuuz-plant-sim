@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
-import { reason } from '../../../tools/fuuz-reason.mjs';
+import { reason, postTry } from '../../../tools/fuuz-reason.mjs';
 import { BLOCKS, SETPOINTS, HOLDING_BASE, blockLength } from '../src/points.ts';
 import { RACKS, TRAYS, GPUS_PER_TRAY, hostName } from '../src/model.ts';
 
@@ -80,8 +80,9 @@ export function build() {
     { id: 'get', name: 'GET /api/v1/query (GPUs + Slurm)', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(PROM), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '4',
       requestTransform: { type: q('GET'), path: q('/api/v1/query?query=' + encodeURIComponent(PROMQL)), responseType: q('json') }, nextNodes: ['shape'] } },
-    { id: 'shape', name: 'Shape GPU snapshot', type: 'transform', logging: LOG, data: { transform: shape, nextNodes: ['post'] } },
-    { id: 'down', name: 'Prometheus unreachable', type: 'transform', logging: LOG, data: { transform: `{ "pod": "aipod1", "status": "unreachable", "polledAt": $now(), "error": ${reason('Prometheus did not answer')} }`, nextNodes: ['post'] } },
+    { id: 'shape', name: 'Shape GPU snapshot', type: 'transform', logging: LOG, data: { transform: shape, nextNodes: ['tryPost'] } },
+    { id: 'down', name: 'Prometheus unreachable', type: 'transform', logging: LOG, data: { transform: `{ "pod": "aipod1", "status": "unreachable", "polledAt": $now(), "error": ${reason('Prometheus did not answer')} }`, nextNodes: ['tryPost'] } },
+    ...postTry(LOG),
     { id: 'post', name: 'POST to the ingest subscription', type: 'executeDeviceFunction V2', logging: LOG, data: {
       deviceIdTransform: q(INGEST_CLIENT), functionIdTransform: q('HTTPRequest'), functionTimeoutSecondsTransform: '5',
       requestTransform: { type: q('POST'), path: q(cfg.ingest.path), data: '$', responseType: q('text') }, nextNodes: [] } }

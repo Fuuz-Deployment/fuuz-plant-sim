@@ -18,7 +18,7 @@ import { build } from './build.mjs';
 import { DEVICES } from '../../../fuuz/dashboards/devices.mjs';
 import { FLOW_ID } from '../../../fuuz/dashboards/build.mjs';
 import { SEED_FLOW, names } from '../../../fuuz/native/generic.mjs';
-import { ROLE, GROUP, POLICY, routeId } from '../../../fuuz/dashboards/access.mjs';
+import { accessPicks, routeId } from '../../../fuuz/dashboards/access.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PKG = JSON.parse(fs.readFileSync(path.join(HERE, 'machines.json'), 'utf8')).package;
@@ -41,7 +41,7 @@ export function packageDefinition() {
   const edge = p.flows.filter(x => x.bindToGateway);
   /* the live dashboards (fuuz/dashboards) and the shared Plant Simulators access records */
   const dash = DEVICES.filter(d => d.package === PKG.id);
-  const ids = xs => xs.map(id => ({ id }));
+  const access = Object.fromEntries(accessPicks());
   const FLOW_FIELDS = ['id', 'name', 'description', 'active', 'substitutesDataFlowId', 'dataFlowTypeId', 'logLevelId',
     'mcpToolConfiguration.enabled', 'mcpToolConfiguration.inputSchema', 'mcpToolConfiguration.outputSchema', 'mcpToolConfiguration.readOnly',
     'mcpToolConfiguration.destructive', 'mcpToolConfiguration.idempotent', 'moduleId'];
@@ -56,11 +56,11 @@ export function packageDefinition() {
     ['Screen', dash.map(d => ({ id: d.screenId, name: d.screen })), ['id', 'name', 'description', 'active', 'edgeScreen', 'forceFullscreen', 'moduleId', 'substitutesScreenId', 'isWidget'], r => r.name],
     ['Route', dash.map(d => ({ id: routeId(d), name: d.route })), ['id', 'title', 'path', 'moduleId', 'screenId', 'isMenuAccessible', 'submenu', 'isFullscreen', 'navigateOnQuerystring', 'ignoreQuerystringKeys'], r => r.name],
     ['DeviceGatewayDataFlow', edge.map(x => ({ id: `${p.gateway}.${x.id}` })), ['id', 'deviceGatewayId', 'dataFlowId'], r => r.id],
-    ['AccessControlPolicy', ids([POLICY]), ['id', 'name', 'policy', 'description'], r => r.id],
-    ['AccessControlPolicyGroup', ids([GROUP]), ['id', 'name', 'description'], r => r.id],
-    ['AccessControlPolicyGroupAccessControlPolicy', ids([`${GROUP}.${POLICY}`]), ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId'], r => r.id],
-    ['Role', [{ id: ROLE, name: 'Plant Simulators' }], ['id', 'name', 'description', 'menu', 'homeScreenId'], r => r.name],
-    ['RoleAccessControlPolicyGroup', ids([`${ROLE}.${GROUP}`]), ['id', 'accessControlPolicyGroupId', 'roleId'], r => r.id]
+    ['AccessControlPolicy', access.AccessControlPolicy, ['id', 'name', 'policy', 'description'], r => r.id],
+    ['AccessControlPolicyGroup', access.AccessControlPolicyGroup, ['id', 'name', 'description'], r => r.id],
+    ['AccessControlPolicyGroupAccessControlPolicy', access.AccessControlPolicyGroupAccessControlPolicy, ['id', 'accessControlPolicyGroupId', 'accessControlPolicyId'], r => r.id],
+    ['Role', access.Role, ['id', 'name', 'description', 'menu', 'homeScreenId'], r => r.name],
+    ['RoleAccessControlPolicyGroup', access.RoleAccessControlPolicyGroup, ['id', 'accessControlPolicyGroupId', 'roleId'], r => r.id]
   ];
   const selections = order.map(([m, rows, fields, label], i) => sel(m, rows, fields, label, order[i + 1] ? [order[i + 1][0]] : null));
   return {

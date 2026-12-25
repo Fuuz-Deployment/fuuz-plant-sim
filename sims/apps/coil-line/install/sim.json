@@ -25,7 +25,7 @@
   },
   "fuuz": {
     "package": "Plant Sim Coil Line",
-    "packageVersion": "1.0.8",
+    "packageVersion": "1.1.0",
     "dashboardRoute": "/simsCoilLine/plantSimCoilLineDashboard",
     "devices": [
       "simsCoilLine"

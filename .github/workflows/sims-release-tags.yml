@@ -1,0 +1,60 @@
+# Moves the images' :latest and :x.y tags to a published release. The release workflow pushes only :<version>: an image
+# that is ahead of the published release refuses to install simulators, so nobody may get it by a moving tag. The release
+# run's summary has the command, to run after publishing the draft:
+#
+#   gh workflow run sims-release-tags.yml --repo Fuuz-Deployment/fuuz-plant-sim -f version=1.0.0
+#
+# It stops when the release is not published. A pre-release moves nothing; a fix for an older line moves that line's :x.y only.
+name: sims release tags (after publishing)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The published version, e.g. 0.2.0'
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: sims-release-tags
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SIMS_RELEASE_REPO: ${{ vars.SIMS_RELEASE_REPO || 'Fuuz-Deployment/factory-simulation-suite' }}
+  IMAGE_OWNER: ${{ vars.SIMS_IMAGE_OWNER || 'fuuz-deployment' }}
+  REGISTRY_USER: ${{ vars.SIMS_REGISTRY_USER || 'csFuuz' }}
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22.24.0
+      - name: The release is published; which tags are its own
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node sims/install/release-state.mjs tags "$VERSION" | tee "$RUNNER_TEMP/tags"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          # as in the release workflow
+          username: ${{ github.repository_owner == env.IMAGE_OWNER && github.actor || env.REGISTRY_USER }}
+          password: ${{ github.repository_owner == env.IMAGE_OWNER && secrets.GITHUB_TOKEN || secrets.SIMS_RELEASE_TOKEN }}
+      - name: Move them
+        run: |
+          for name in $(node sims/install/build.mjs --images | jq -r '.[].name'); do
+            img="ghcr.io/${IMAGE_OWNER,,}/plant-sim-$name"
+            for t in $(cat "$RUNNER_TEMP/tags"); do docker buildx imagetools create -t "$img:$t" "$img:$VERSION"; echo "$img:$t is $VERSION"; done
+          done

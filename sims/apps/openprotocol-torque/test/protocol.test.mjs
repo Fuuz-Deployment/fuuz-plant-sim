@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { main } from '../src/main.ts';
+import { keepAliveMs, bytesTaken } from '../../../core/test/sockets.mjs';
 import { frame, split, parseHeader, parse0061, result0061, MID0061_FIELDS } from '../src/server/openprotocol.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'op-'));
@@ -165,4 +166,31 @@ test('power on while another program holds the port: logged and tried again, the
     await new Promise(r => squatter.close(r));
     await until(async () => { const c = client(); const ok = await c.ready; c.close(); return ok; });
   } finally { squatter.close(); }
+});
+
+test('accepted sockets have keep-alive; a flood of messages is not read ahead of the answers', async () => {
+  assert.equal(await keepAliveMs(port), 30000);
+  const f = ctx.sim.injectFault({ target: 'device', type: 'latency', params: { ms: 500, jitterMs: 0 } });
+  try {
+    const n = await bytesTaken(port, Buffer.from(frame(9999), 'latin1'));
+    assert.ok(n < 1e6, `${n} of 4000000 bytes read`);
+  } finally { ctx.sim.clearFault(f.id); }
+});
+
+test('after the computer slept the tool goes on from now: no burst of the results it did not make', async () => {
+  let ahead = 0;
+  const x = await main({ env: { STATE_FILE: path.join(tmp, 'slept.json'), UI_PORT: '0', UI_HOST: '127.0.0.1' }, handleSignals: false, protocolPort: 0, clock: () => Date.now() + ahead });
+  try {
+    x.sim.setState('Running', true);
+    const made = () => Number(x.sim.get('TighteningId').value);
+    await new Promise(r => setTimeout(r, 600));
+    const before = made();
+    ahead = 10 * 3600e3;
+    await new Promise(r => setTimeout(r, 1000));
+    assert.ok(made() - before <= 2, `${made() - before} tightenings at once`);
+    x.sim.setDevice({ timeFactor: 200 });
+    const t = made();
+    await new Promise(r => setTimeout(r, 2000));
+    assert.ok(made() - t > 20, `time acceleration still makes several per tick: ${made() - t}`);
+  } finally { await x.server.close(); await x.shutdown(); }
 });

@@ -1,6 +1,6 @@
 /*
- * The MQTT Native tabs' last values (native/last-values.mjs): the store flow, its merge step, the seed flow's stored
- * branch and the tab's starting values, run the way Fuuz runs them (ES5 script bodies without Date, JSONata steps).
+ * The MQTT Native tabs' last values (native/last-values.mjs): the store flow and its merge step (not shipped),
+ * run the way Fuuz runs them (ES5 script bodies without Date, JSONata steps).
  *   node --test sims/fuuz/native/test/last-values.test.mjs
  */
 import { test } from 'node:test';
@@ -96,18 +96,15 @@ test('the store flow end to end: decode a batch, stamp it, merge it with the sto
   assert.deepEqual(JSON.parse(JSON.stringify(await jsonata(STORED_READ).evaluate({ [MODEL_ID]: { edges: [] } }))), { rows: [], hist: [] });
 });
 
-test('simsNativeSeed answers {dash, stored: true} from the record, and the MQTT tabs start from it', () => {
-  const f = seedFlow(DEVICES), by = refsResolve(f);
-  assert.deepEqual(by.smode.data.onTrueNextNodes, ['stry']);
-  assert.deepEqual(by.smode.data.onFalseNextNodes, ['try'], 'every other dashboard reads through the gateway as before');
+/* no package carries the model, and no policy lets a user read it */
+test('nothing that ships asks for the stored values', () => {
+  const asks = x => /"stored"|PlantSimNativeValue|simsNativeStore|"hist": \[\] \}/i.test(JSON.stringify(x));
+  assert.ok(!asks(seedFlow(DEVICES).nodes.filter(n => n.type !== 'javascriptTransform')));
+  refsResolve(seedFlow(DEVICES));
   for (const d of DEVICES) {
-    const des = nativeTab(d).props.design, n = names(d);
-    const rows = des[n.table].props.query.dataTransform, hist = des[n.hist].props.query.dataTransform;
-    if (stored(d)) {
-      assert.match(rows.transform, /"stored": true/); assert.match(rows.transform, /\.data\.rows/);
-      assert.match(hist.transform, /\.data\.hist/); assert.equal(hist.remote, true);
-    } else {
-      assert.doesNotMatch(rows.transform, /"stored"/, d.device); assert.equal(hist.remote, false, d.device);
-    }
+    const des = nativeTab(d).props.design, n = names(d), query = id => des[id].props.query.dataTransform;
+    assert.ok(!asks(des), d.device);
+    assert.equal(query(n.hist).remote, false, d.device);
+    if (stored(d)) { assert.doesNotMatch(query(n.table).transform, /executeFlow/, d.device); }
   }
 });

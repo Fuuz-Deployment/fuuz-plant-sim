@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/sdk",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "The simulators' shared engine (tags, generators, faults, alarms, scenarios, state model, control API, WebSocket, persistence), from Fuuz-Deployment/factory-sim-sdk v1.1.1 (sdk/core), now strict TypeScript in this repo. It serves the built config UI from ../ui/dist.",

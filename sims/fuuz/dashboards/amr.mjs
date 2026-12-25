@@ -31,8 +31,6 @@ export const AMR = {
   title: 'ACME Columbus DC · AMR Fleet', subtitle: 'VDA 5050 2.0 over MQTT · 10 autonomous mobile robots (pallet movers, cart robots, tuggers) and their fleet manager',
   chips: ['MQTT', 'mqttClient', 'VDA 5050 2.0', '10 AMRs', 'Fleet manager KPIs'],
   amr: { site, robots, fleetPrefix: 'acme/columbus-dc/fleet', requestFlow: REQUEST_FLOW },
-  /* flows the dashboard runs besides the shared render flow (access.mjs allows them, package.mjs ships them) */
-  flows: [REQUEST_FLOW],
   subs: {
     state: { label: 'VDA 5050 state', note: 'uagv/v2/<manufacturer>/+/state: order, position, battery, loads, actions, errors' },
     visualization: { label: 'VDA 5050 visualization', note: 'uagv/v2/<manufacturer>/+/visualization: position and velocity, 1 Hz' },

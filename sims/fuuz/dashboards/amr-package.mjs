@@ -1,13 +1,11 @@
 /*
  * amr-package.mjs: the AMR package's own records from their sources, for refresh-packages.mjs: the mission data models with
- * their number sequence and policy (amr-missions.mjs), the mission flows (amr-flow.mjs), the screen (build.mjs), and the
- * subscriptions those flows start from. A flow or screen that changes gets a new version, with an id made from its content.
+ * their number sequence and policies (amr-missions.mjs), the mission flows (amr-flow.mjs), and the
+ * subscriptions those flows start from. A flow that changes gets a new version, with an id made from its content.
  */
 import { createHash } from 'node:crypto';
-import { DEVICES } from './devices.mjs';
-import { screen } from './build.mjs';
 import { AMR_FLOWS, ACK_SUBSCRIPTION, NEED_SUBSCRIPTION } from './amr-flow.mjs';
-import { MODELS, SEQUENCE, MISSION_POLICY } from './amr-missions.mjs';
+import { MODELS, SEQUENCE, MISSION_ACCESS } from './amr-missions.mjs';
 
 export const AMR_PACKAGE = 'simsAmr';
 const plain = x => JSON.parse(JSON.stringify(x));
@@ -38,8 +36,6 @@ export function amrData(data) {
       version: { id, number, description: f.description, dataFlowId: f.id, flow: { id, name: f.id, version: number, type: f.typeId, nodes }, diagram: null } };
     data.dataFlows.splice(old ? i : data.dataFlows.length, old ? 1 : 0, next);
   }
-  const amr = DEVICES.find(d => d.package === AMR_PACKAGE), s = data.screens.find(x => x.header.id === amr.screenId), design = plain(screen(amr));
-  if (!same(s.version.design, design)) { s.version = { ...s.version, design, number: minor(s.version.number) }; s.version.id = 'c' + hash([s.version.number, design]).slice(0, 24); }
 
   const put = (modelName, row, before, metadata = {}) => {
     let e = data.data.find(x => x.modelName === modelName);
@@ -48,8 +44,7 @@ export function amrData(data) {
     if (i < 0) { e.payload.push(row); } else { e.payload[i] = row; }
   };
   put('Sequence', SEQUENCE, 'Route', { insertEarly: true });
-  put('AccessControlPolicy', MISSION_POLICY.policy);
-  put('AccessControlPolicyGroupAccessControlPolicy', MISSION_POLICY.join);
+  for (const [model, rows] of Object.entries(MISSION_ACCESS)) { for (const row of rows) { put(model, row); } }
 }
 
 /* the subscriptions the package lists, with the one the robots' requests arrive on */
@@ -76,5 +71,4 @@ export function amrSelections(definition, data) {
   pick('DataModel', data.dataModels.map(m => ({ id: m.header.id, label: m.header.name })));
   pick('Sequence', [{ id: SEQUENCE.id, label: SEQUENCE.name }]);
   pick('DataFlow', data.dataFlows.map(f => ({ id: f.header.id, label: f.header.name })));
-  for (const model of ['AccessControlPolicy', 'AccessControlPolicyGroupAccessControlPolicy']) { pick(model, data.data.find(e => e.modelName === model).payload.map(p => ({ id: p.id, label: p.id }))); }
 }

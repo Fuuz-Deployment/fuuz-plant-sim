@@ -20,7 +20,7 @@
   },
   "fuuz": {
     "package": "Plant Sim FANUC Robot (Modbus TCP)",
-    "packageVersion": "1.3.7",
+    "packageVersion": "1.4.0",
     "dashboardRoute": "/simsRobot/plantSimFanucRobotDashboard",
     "devices": [
       "simsRobotModbus"

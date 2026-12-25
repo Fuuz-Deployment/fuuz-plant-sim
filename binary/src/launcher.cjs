@@ -99,14 +99,19 @@ function runtimeDir(home, id, pack) {
     unpack(pack(), tmp);
     fs.writeFileSync(path.join(tmp, '.complete'), new Date().toISOString());
     /* the same version may have been started twice at once: whichever folder is there first is in use,
-       so it is replaced only when it is incomplete */
-    try { fs.renameSync(tmp, dir); } catch {
-      if (!complete()) {
-        fs.rmSync(dir, { recursive: true, force: true });
-        try { fs.renameSync(tmp, dir); } catch (e) { if (!complete()) { throw e; } }
+       so it is replaced only when it is incomplete. Windows keeps a new folder busy for a moment
+       (antivirus, the indexer): a few tries, about 5 s */
+    for (let i = 0; !complete(); i++) {
+      try {
+        if (i) { fs.rmSync(dir, { recursive: true, force: true }); }
+        fs.renameSync(tmp, dir);
+      } catch (e) {
+        if (complete()) { break; }
+        if (i >= 20 || !['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY', 'EEXIST'].includes(e.code)) { throw e; }
+        if (i) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); }
       }
     }
-    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     console.error('[fuuz-sim] unpacked runtime ' + id + ' in ' + (Date.now() - t0) + ' ms');
   }
   removeUnused(home, id);

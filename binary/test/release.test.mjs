@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
+import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { releaseSource, defaultReleaseSource, checkListing, archiveLocation, releaseInstaller, updateKind, mustBeSigned, signedBy, missingLoopback, loopbackCommands, isWorkFolder } from '../src/release.mjs';
@@ -42,12 +43,12 @@ function tarGz(files) {
 /* a release folder: sims.json and one archive per { id, version } */
 function makeRelease(dir, sims) {
   fs.mkdirSync(dir, { recursive: true });
-  const list = sims.map(({ id, version, ui = 7900, env = {}, needs = [], extra = {} }) => {
+  const list = sims.map(({ id, version, ui = 7900, env = {}, needs = [], main = 'console.log("' + version + '")', extra = {} }) => {
     const buf = tarGz({
       [id + '/install/sim.json']: JSON.stringify({ id, title: id.toUpperCase(), ui, ports: [ui], env, needs }),
       [id + '/install/release.json']: JSON.stringify({ id, version, suite: '0.9.0' }),
       [id + '/package.json']: JSON.stringify({ name: '@fuuz-sims/' + id, version, repository: { type: 'git', url: 'https://github.com/Fuuz-Deployment/fuuz-plant-sim', directory: 'sims/apps/' + id }, scripts: { start: 'node dist/main.js' } }),
-      [id + '/dist/main.js']: 'console.log("' + version + '")',
+      [id + '/dist/main.js']: main,
       [id + '/node_modules/.keep']: ''
     });
     const archive = 'sim-' + id + '-' + version + '.tar.gz';
@@ -327,4 +328,38 @@ test('install URL of a released simulator: the commit its release was built from
     const got = Object.fromEntries(findSims([root]).map(s => [s.id, installUrl(null, s.source, s.fuuz)]));
     assert.deepEqual(got, { pinned: url(commit, 'pinned'), 'no-commit': url('main', 'no-commit'), 'odd-commit': url('main', 'odd-commit') });
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('update: a running simulator is stopped, swapped and running again; one that crashed before does not show the old crash', async t => {
+  const home = tmp(), relDir = path.join(home, 'rel'), sims = path.join(home, 'sims');
+  const ui = await new Promise(r => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
+  const manager = new SimManager({ home, roots: [sims], runtime: { command: process.execPath, args: [] }, stopMs: 500 });
+  t.after(async () => { await manager.stopAll(); fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); });
+  const ins = releaseInstaller({ home, manager, source: () => relDir });
+  const until = async fn => { for (let i = 0; i < 200 && !(await fn()); i++) { await new Promise(r => setTimeout(r, 50)); } assert.ok(await fn(), 'timed out'); };
+  const get = async version => { makeRelease(relDir, [{ id: 'coil-line', version, ui, main: MAIN(version) }]); ins.invalidate(); await ins.install('coil-line').done; assert.equal(ins.jobs()['coil-line'].error, null); };
+  /* it ignores SIGTERM, the slowest one there is to stop; 3.0.0 crashes */
+  const MAIN = v => (v === '3.0.0' ? 'process.exit(3)' : "process.on('SIGTERM', () => {}); require('http').createServer((q, r) => r.end('" + v + "')).listen(process.env.UI_PORT, '127.0.0.1')");
+  const says = () => fetch('http://127.0.0.1:' + ui).then(r => r.text(), () => null);
+  await get('1.0.0');
+  const { pid } = await manager.start('coil-line');
+  await until(async () => (await says()) === '1.0.0');
+  await get('2.0.0');
+  assert.notEqual(manager.procs.get('coil-line').child.pid, pid);
+  await until(async () => (await says()) === '2.0.0');
+  await manager.stop('coil-line');
+  await get('3.0.0');
+  await manager.start('coil-line');
+  await until(async () => (await manager.list())[0].state === 'failed');
+  await get('4.0.0');
+  let [s] = await manager.list();
+  assert.deepEqual([s.version, s.state, s.lastExit], ['4.0.0', 'stopped', null]);
+  /* removed and installed again: the same */
+  await get('3.0.0');
+  await manager.start('coil-line');
+  await until(async () => (await manager.list())[0].state === 'failed');
+  await ins.remove('coil-line');
+  await get('4.0.0');
+  [s] = await manager.list();
+  assert.deepEqual([s.state, s.lastExit], ['stopped', null]);
 });

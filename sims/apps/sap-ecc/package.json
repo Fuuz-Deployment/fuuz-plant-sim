@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/sap-ecc",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "SAP ECC 6.0 simulator: persistent PP / MM / SD data behind real BAPI and RFC function module interfaces, called the way the Fuuz gateway's sapRfc driver calls them.",

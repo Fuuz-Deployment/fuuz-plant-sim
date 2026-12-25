@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/enip-cheese",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "private": true,
   "type": "module",
   "description": "ACME Creamery cheese plant (milk reception, HTST, cheese vats, cheddaring, brine, ripening, packaging) on a ControlLogix 1756-L85E over EtherNet/IP; the CIP server comes from @fuuz-sims/enip-logix.",

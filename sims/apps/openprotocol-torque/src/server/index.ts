@@ -24,6 +24,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
 import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import { frame, split, parseHeader, ERR, SUPPORTED_REVISIONS, error0004, accept0005, start0002, result0061, opTime } from './openprotocol.ts';
 import type { Result0061 } from './openprotocol.ts';
@@ -154,13 +155,15 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
   };
 
   /* the tool: tighten every CycleTimeS of simulated time while Running, enabled and powered */
-  let nextAt: number | null = null;
+  let nextAt: number | null = null, last = 0;
   const tick = setInterval(() => {
-    const d = sim.deviceView();
+    const d = sim.deviceView(), passed = d.simTimeS - last;
+    last = d.simTimeS;
     const can = d.running && d.state === 'Running' && d.link?.powered !== false && val('ToolEnabled', true) !== false;
     if (!can) { nextAt = null; return; }
     const cycle = Math.max(0.5, num('CycleTimeS', 8));
-    if (nextAt === null) { nextAt = d.simTimeS + cycle * (0.8 + Math.random() * 0.4); return; }
+    /* more than 5 s of real time in one tick: the computer slept, and the tool made nothing meanwhile */
+    if (nextAt === null || passed > 5 * Math.max(1, sim.cfg.device.timeFactor)) { nextAt = d.simTimeS + cycle * (0.8 + Math.random() * 0.4); return; }
     /* under time acceleration several rundowns fall into one tick */
     while (d.simTimeS >= nextAt) { nextAt += cycle * (0.8 + Math.random() * 0.4); tighten(); }
   }, 200);
@@ -176,14 +179,15 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
     const client = sim.clients.add({ protocol: 'Open Protocol', remote: `${sock.remoteAddress}:${sock.remotePort}`, info: { started: false, lastTightening: '—' }, kick: () => sock.destroy() });
     const s: Session = { client, started: false, subscribed: false, lastRx: Date.now(), unacked: 0 };
     sessions.set(sock, s);
+    keepAlive(sock);
     let buf = '';
-    let chain: Promise<void> = Promise.resolve();
+    const push = requestQueue(sock, e => client.error(e.message));
     sock.setEncoding('latin1');
     sock.on('data', (d: string) => {
       buf += d;
       const { messages, rest } = split(buf);
       buf = rest.length > 65536 ? '' : rest;
-      for (const msg of messages) { chain = chain.then(() => handle(sock, s, msg)).catch((e: unknown) => client.error(e instanceof Error ? e.message : e)); }
+      for (const msg of messages) { push(() => handle(sock, s, msg)); }
     });
     const done = () => { if (sessions.delete(sock)) { client.close(); } };
     sock.on('close', done);

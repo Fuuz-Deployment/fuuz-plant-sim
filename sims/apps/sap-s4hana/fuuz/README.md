@@ -22,7 +22,8 @@ Like the sap-ecc package, the password lives in the device's headers and nowhere
 
 Every flow is `request -> try { call } catch { fail } -> response` and answers `{ data: … }`. An SAP error is
 `{ ok: false, status, error: { code, message, details } }` (the code is SAP's message class and number); SAP not
-reachable or a failed logon go down the catch path as `{ ok: false, error }`.
+reachable or a failed logon go down the catch path as `{ ok: false, error }`. A posting whose answer never came is
+`{ ok: false, outcome: "unknown", error }`: SAP may have posted it, so check SAP before you send it again.
 
 | Flow | Calls | Input |
 |---|---|---|

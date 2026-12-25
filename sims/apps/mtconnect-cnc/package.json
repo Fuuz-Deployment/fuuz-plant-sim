@@ -1,6 +1,6 @@
 {
   "name": "@fuuz-sims/mtconnect-cnc",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "private": true,
   "type": "module",
   "description": "MTConnect CNC simulator: FANUC, Haas and Mori Seiki machines as MTConnect agents (cppagent 2.8 or a Haas-style Node agent), several machines in one process.",
