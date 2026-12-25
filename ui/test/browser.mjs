@@ -2,16 +2,14 @@
  * Headless Chromium for the render test and the screenshots.
  *
  * Playwright is not a dependency of the console (it is ~150 MB with a browser). It is found at
- * PLAYWRIGHT_DIR, then at the container's shared install (/home/claude/work/deps/node_modules),
- * then as a normal package. When /home/claude/work/pw-env.sh exists its exports (LD_LIBRARY_PATH,
- * FONTCONFIG_FILE for the extracted system libs) are passed to the browser process, so the tests
- * work without sourcing it first.
+ * PLAYWRIGHT_DIR, then in /opt/ui-tools, then as a normal package. The exports of the file PW_ENV_SH
+ * (LD_LIBRARY_PATH, FONTCONFIG_FILE for extracted system libs) are passed to the browser process.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const CANDIDATES = [process.env.PLAYWRIGHT_DIR, '/home/claude/work/deps/node_modules', '/opt/ui-tools/node_modules'].filter(Boolean);
+const CANDIDATES = [process.env.PLAYWRIGHT_DIR, '/opt/ui-tools/node_modules'].filter(Boolean);
 
 export async function loadPlaywright() {
   for (const dir of CANDIDATES) {
@@ -25,8 +23,8 @@ export async function loadPlaywright() {
 
 export function browserEnv() {
   const env = { ...process.env };
-  const f = process.env.PW_ENV_SH || '/home/claude/work/pw-env.sh';
-  if (!fs.existsSync(f)) { return env; }
+  const f = process.env.PW_ENV_SH;
+  if (!f || !fs.existsSync(f)) { return env; }
   for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
     const m = line.match(/^export\s+([A-Z_]+)=(.*)$/);
     if (!m) { continue; }
