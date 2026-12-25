@@ -23,7 +23,7 @@ async function runSample(id, payload = {}, opts = {}) {
   const call = jsonata(node(flow, 'call').data.transform);
   call.registerFunction('executeDeviceFunction', httpClientDevice(t, device('Fuuz-Sim-1'), { calls, ...opts }));
   let out;
-  try { out = await call.evaluate(payload); } catch (e) { out = await jsonata(node(flow, 'fail').data.transform).evaluate({ message: e.message }); }
+  try { out = await call.evaluate(payload); } catch (e) { out = await jsonata(node(flow, 'fail').data.transform).evaluate(payload, { state: { lastError: { message: e.message } } }); }
   return { response: await jsonata(node(flow, 'resp').data.responseTransform).evaluate(out), calls };
 }
 

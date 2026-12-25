@@ -14,6 +14,7 @@
  * a goods receipt); everything else only reads or rolls back.
  */
 import { soapCallTransform, soapParseTransform, XML_OPTIONS } from './soap.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const LOG = { executionStarted: false, executionSucceeded: false, executionFailed: true, enableTraceLogging: false, executionMetrics: false };
 export const WRITES = ['simsSapEccSampleP06Confirm', 'simsSapEccSampleP07GoodsReceipt'];
@@ -76,7 +77,7 @@ export const sampleParseTransform = id => {
   { ${head(s)}, "pass": (${s.check}) = true, "result": $r } )`;
 };
 /* the catch path: SAP not reachable, logon failed, or a transform error */
-export const sampleFailTransform = id => `{ ${head(byId[id])}, "pass": false, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)) }`;
+export const sampleFailTransform = id => `{ ${head(byId[id])}, "pass": false, "error": ${reason('SAP did not answer')} }`;
 
 export function sampleFlow(id, moduleId) {
   const s = byId[id];

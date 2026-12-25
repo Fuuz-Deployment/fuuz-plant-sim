@@ -32,6 +32,7 @@ import zlib from 'node:zlib';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { ingestHealthEndpoints, INGEST_HEALTH_FLOW } from '../../../tools/fuuz-ingest-health.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 import { liveFlow, names, SEED_FLOW } from '../../../fuuz/native/generic.mjs';
 import { screen as dashboardScreen, FLOW_ID } from '../../../fuuz/dashboards/build.mjs';
 import { records, routePath } from '../../../fuuz/dashboards/access.mjs';
@@ -182,8 +183,6 @@ export const CALL = `(
     )
   )
 )`;
-/* a catch branch gets the last data; what went wrong is in $state.lastError */
-export const reason = otherwise => `($type($state.lastError.message) = "string" ? $state.lastError.message : ${q(otherwise)})`;
 export function writeFlow() {
   return { nodes: [
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },

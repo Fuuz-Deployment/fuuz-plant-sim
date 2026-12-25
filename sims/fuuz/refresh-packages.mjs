@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * refresh-packages.mjs: write a change to the packages' shared records, or to the historian's flows, into the .fuuz
- * files, offline.
+ * refresh-packages.mjs: write a change to the packages' shared records, or to the flows an app builds itself, into the
+ * .fuuz files, offline.
  *
  *   node fuuz/refresh-packages.mjs [--dry-run] [--bump patch|minor|<x.y.z>] [--note <text>] [<app id> ...]      (no app id: every app)
  *
@@ -11,7 +11,8 @@
  *   - the shared dashboard flow (simsDeviceDashboard) from dashboards/build.mjs, and the machine's subtitle on the Native
  *     tab from dashboards/devices.mjs;
  *   - the AMR package's own data models, mission flows and screen from dashboards/ (amr-package.mjs);
- *   - the historian flows' "call" transform from apps/historian/fuuz/flows.mjs (a changed flow gets a new version).
+ *   - the transform nodes of the flows the historian, SAP, MTConnect, i3X and AI data center apps build (BUILT below);
+ *     a changed flow gets a new version.
  * A package that changes gets a new version (patch by default) everywhere it is written: file name, definition,
  * manifest, install/sim.json, packages.json, and the config an app builds its own package from. --note goes in front of
  * the version notes. A package that is up to date is left alone, so a second run does nothing.
@@ -28,7 +29,12 @@ import { DEVICES } from './dashboards/devices.mjs';
 import { flow as dashboardFlow, FLOW_ID } from './dashboards/build.mjs';
 import { untar, tar, subscriptionFlow, bumpVersion } from './subscriptions-via-flow.mjs';
 import { AMR_PACKAGE, amrData, amrSelections, amrSubscriptions } from './dashboards/amr-package.mjs';
-import { WORK, transformOf } from '../apps/historian/fuuz/flows.mjs';
+import * as aidc from '../apps/ai-datacenter/fuuz/build.mjs';
+import * as i3x from '../apps/i3x-packaging/fuuz/build.mjs';
+import * as mtconnect from '../apps/mtconnect-cnc/fuuz/build.mjs';
+import * as ecc from '../apps/sap-ecc/fuuz/build.mjs';
+import * as s4 from '../apps/sap-s4hana/fuuz/build.mjs';
+import * as historian from './historian/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* where an app that builds its own package keeps the package's version and notes */
@@ -36,6 +42,9 @@ const OWN = { historian: 'historian/config.json', 'zpl-printer': 'labels/config.
 export const configsOf = (id, dir) => [path.join(dir, 'fuuz', 'config.json'), path.join(dir, 'fuuz', 'machines.json'), ...(OWN[id] ? [path.join(HERE, OWN[id])] : [])].filter(f => fs.existsSync(f));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const DASHBOARD = JSON.parse(JSON.stringify(dashboardFlow().nodes));
+/* flow id -> { transform node id: its transform } */
+const BUILT = new Map([aidc, i3x, mtconnect, ecc, s4, historian].flatMap(m => m.build().flows)
+  .map(f => [f.id, Object.fromEntries(f.nodes.filter(n => n.type === 'transform').map(n => [n.id, n.data.transform]))]));
 
 /* the Native tab's line under the title starts with the device's subtitle; packages differ in what follows it */
 function refreshSubtitle({ header, version: v }) {
@@ -80,13 +89,14 @@ export function refresh(data, definition) {
     page.id = page.flow.id = `${FLOW_ID}_v${page.number.replace(/\./g, '_')}`;
   }
   out.screens.forEach(refreshSubtitle);
-  for (const { header, version: v } of out.dataFlows.filter(f => WORK[f.header.id])) {
-    const call = v.flow.nodes.find(n => n.id === 'call').data;
-    if (call.transform === transformOf(header.id)) { continue; }
-    call.transform = transformOf(header.id);
-    v.description = v.description.replace(v.number, bumpVersion(v.number, 'patch'));
-    v.number = v.flow.version = bumpVersion(v.number, 'patch');
-    v.id = v.flow.id = `${header.id}_v${v.number.replace(/\./g, '_')}`;
+  for (const { header, version: v } of out.dataFlows.filter(f => BUILT.has(f.header.id))) {
+    const built = BUILT.get(header.id), stale = v.flow.nodes.filter(n => n.id in built && n.data.transform !== built[n.id]);
+    if (!stale.length) { continue; }
+    for (const n of stale) { n.data.transform = built[n.id]; }
+    const number = bumpVersion(v.number, 'patch');
+    v.description = v.description.replace(v.number, number);
+    v.number = v.flow.version = number;
+    v.id = v.flow.id = `${header.id}_v${number.replace(/\./g, '_')}`;
   }
   return out;
 }

@@ -37,7 +37,7 @@
   },
   "fuuz": {
     "package": "Plant Sim MTConnect CNCs",
-    "packageVersion": "1.2.8",
+    "packageVersion": "1.2.9",
     "dashboardRoute": "/simsMtconnect/plantSimFanucLatheDashboard"
   }
 }

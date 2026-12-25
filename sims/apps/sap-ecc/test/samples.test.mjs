@@ -44,7 +44,7 @@ async function runSample(id, payload = {}, { unreachable = false } = {}) {
     const doc = await call.evaluate(payload);
     out = await jsonata(node(flow, 'parse').data.outputTransform).evaluate(xml2js.parse(doc));
   } catch (e) {
-    out = await jsonata(node(flow, 'fail').data.transform).evaluate({ message: e.message });
+    out = await jsonata(node(flow, 'fail').data.transform).evaluate(payload, { state: { lastError: { message: e.message } } });
   }
   return { response: await jsonata(node(flow, 'resp').data.responseTransform).evaluate(out), calls };
 }

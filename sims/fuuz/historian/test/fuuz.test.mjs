@@ -46,5 +46,5 @@ test('a flow without a device answer fails into the catch path with a message', 
   const e = jsonata(transformOf('simsHistorianTags'));
   e.registerFunction('executeDeviceFunction', async () => ({ error: { message: 'gateway offline' } }));
   await assert.rejects(e.evaluate({}), { message: /GET \/api\/v3\/query_sql: gateway offline/ });
-  assert.deepEqual(JSON.parse(JSON.stringify(await jsonata(FAIL_TRANSFORM).evaluate({ message: "x" }))), { ok: false, error: "x" });
+  assert.deepEqual(JSON.parse(JSON.stringify(await jsonata(FAIL_TRANSFORM).evaluate({ tag: "x" }, { state: { lastError: { message: "x" } } }))), { ok: false, error: "x" });
 });

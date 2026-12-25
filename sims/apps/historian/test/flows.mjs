@@ -21,7 +21,7 @@ export function flowSuite(label, startBackend, { skip = false } = {}) {
     const e = jsonata(transformOf(id));
     e.registerFunction('executeDeviceFunction', httpClientDevice(b.url, device, { calls, ...opts }));
     try { return { out: await e.evaluate(input), calls }; } catch (err) {
-      return { out: await jsonata(FAIL_TRANSFORM).evaluate({ message: err.message }), calls, thrown: err.message };
+      return { out: await jsonata(FAIL_TRANSFORM).evaluate({}, { state: { lastError: { message: err.message } } }), calls, thrown: err.message };
     }
   }
   const t = (name, fn) => test(`${label}: ${name}`, { skip }, fn);

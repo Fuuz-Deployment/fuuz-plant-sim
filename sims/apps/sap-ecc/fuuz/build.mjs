@@ -30,6 +30,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { soapDevice, soapFlow, SOAP_WORK } from './soap.mjs';
 import { SAMPLES, sampleFlow, suiteFlow } from './samples.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'config.json'), 'utf8'));
@@ -202,7 +203,7 @@ function flow(id) {
     { id: 'req', name: 'Request', type: 'request', logging: LOG, data: { nextNodes: ['try'] } },
     { id: 'try', name: 'Try SAP', type: 'tryCatch', logging: LOG, data: { tryNextNodes: ['call'], catchNextNodes: ['fail'] } },
     { id: 'call', name: 'Call SAP ECC (SAP RFC device)', type: 'transform', logging: LOG, data: { transform: transformOf(id), nextNodes: ['resp'] } },
-    { id: 'fail', name: 'RFC failed', type: 'transform', logging: LOG, data: { transform: '{ "ok": false, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)) }', nextNodes: ['resp'] } },
+    { id: 'fail', name: 'RFC failed', type: 'transform', logging: LOG, data: { transform: `{ "ok": false, "error": ${reason('SAP did not answer')} }`, nextNodes: ['resp'] } },
     { id: 'resp', name: 'Response', type: 'response', logging: LOG, data: { responseTransform: '{ "data": $ }', nextNodes: [] } }
   ];
   return { id, header: { name: id, dataFlowTypeId: 'System', moduleId: cfg.module, active: true, logLevelId: 'Info', description: WORK[id].text }, nodes, bindToGateway: false };

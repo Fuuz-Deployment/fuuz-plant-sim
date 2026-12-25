@@ -36,6 +36,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from '../../../fuuz/gateway.mjs';
 import { ingestHealthFlow, ingestHealthEndpoints } from '../../../tools/fuuz-ingest-health.mjs';
+import { reason } from '../../../tools/fuuz-reason.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const cfg = readConfig(path.join(HERE, 'config.json'));
@@ -108,7 +109,7 @@ export const SHAPE_TRANSFORM = String.raw`(
 ))`;
 
 /* the catch path: what failed goes to the cloud as a batch without rows */
-export const EDGE_FAIL_TRANSFORM = `{ "gateway": ${Q(GW)}, "table": ${Q(H.table)}, "error": $type($) = "string" ? $ : ($exists($.message) ? $.message : $string($)), "aggregatedAt": $now(), "aggregates": [] }`;
+export const EDGE_FAIL_TRANSFORM = `{ "gateway": ${Q(GW)}, "table": ${Q(H.table)}, "error": ${reason('the historian did not answer')}, "aggregatedAt": $now(), "aggregates": [] }`;
 
 /* ------------------------------------------------------------------------------------------------ cloud flow transforms */
 

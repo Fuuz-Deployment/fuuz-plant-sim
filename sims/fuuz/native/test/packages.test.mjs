@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import jsonata from 'jsonata';
 import { appPackages } from '../../../install/fuuz-packages.mjs';
 import { untar } from '../../subscriptions-via-flow.mjs';
 import { refresh, setVersion, configsOf, diff, subscriptionsOf } from '../../refresh-packages.mjs';
@@ -36,9 +37,27 @@ test('a package has one version: file name and sim.json, definition, manifest, p
   assert.deepEqual([...listed.keys()], [], 'packages.json lists only packages that ship');
 });
 
-test('refresh-packages.mjs has nothing to do: shared access records, subscription flows and historian flows are current', () => {
+test('refresh-packages.mjs has nothing to do: shared access records, subscription flows and the apps\' own flows are current', () => {
   assert.deepEqual(Object.keys(historian.WORK).map(historian.transformOf), Object.keys(historianApp.WORK).map(historianApp.transformOf), 'the two copies of the historian flows');
   for (const p of PKGS) { assert.deepEqual(diff(p.data, refresh(p.data, p.definition)), [], `${p.id}: run node fuuz/refresh-packages.mjs ${p.id}`); }
+});
+
+/* A catch branch gets the data the flow stopped at, not the error: that is in $state.lastError. */
+test('a failure branch that answers with an error gives the reason', async () => {
+  let seen = 0;
+  for (const p of PKGS) {
+    for (const { header, version } of p.data.dataFlows) {
+      const nodes = version.flow.nodes, caught = new Set(nodes.flatMap(n => n.data.catchNextNodes || []));
+      for (const n of nodes.filter(x => caught.has(x.id) && x.type === 'transform')) {
+        assert.doesNotMatch(n.data.transform, /\$string\(\$\)|\$\.message/, `${p.id}: ${header.id}/${n.id}`);
+        if (!/"error": *\(?\$/.test(n.data.transform)) { continue; }
+        const out = await jsonata(n.data.transform).evaluate({ stopped: 'at' }, { state: { lastError: { message: 'connect ECONNREFUSED' } } });
+        assert.equal(out.error, 'connect ECONNREFUSED', `${p.id}: ${header.id}/${n.id}`);
+        seen++;
+      }
+    }
+  }
+  assert.ok(seen >= 40, `${seen} branches checked`);
 });
 
 /* The gateway's MQTT driver gives a message to the first subscription it matches, so an overlapping one gets nothing. */

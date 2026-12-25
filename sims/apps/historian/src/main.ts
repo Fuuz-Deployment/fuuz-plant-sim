@@ -91,7 +91,7 @@ ${row('SQL', `<code>POST /api/v3/query_sql {"db":"${DB}","q":"SELECT …","forma
 ${row('Line protocol', `<code>POST /api/v3/write_lp?db=${DB}&amp;precision=nanosecond</code>`)}</table>
 <h2>Rows</h2><table>${counts}</table>
 <h2>Feeders</h2><table>${row('1-minute history', `${esc(s.feeder?.state)}${s.feeder?.lastMinute ? ` · last minute ${esc(s.feeder.lastMinute)}` : ''}${s.feeder?.error ? ` · ${esc(s.feeder.error)}` : ''}`)}
-${row('10 Hz edge data', `${esc(s.hf?.state)}${s.hf?.lastTs ? ` · last sample ${esc(s.hf.lastTs)}` : ''}${s.hf?.error ? ` · ${esc(s.hf.error)}` : ''}${s.hfPort ? ` · <a href="http://localhost:${esc(s.hfPort)}/status">status</a>` : ''}`)}</table>
+${row('10 Hz edge data', `${esc(s.hf?.state)}${s.hf?.lastTs ? ` · last sample ${esc(s.hf.lastTs)}` : ''}${s.hf?.error ? ` · ${esc(s.hf.error)}` : ''}${s.hf ? ' · <a href="/api/status">status</a>' : ''}`)}</table>
 <p class="sub" style="margin-top:1.5rem"><a href="/api/status">/api/status</a> · <a href="/api/catalog">/api/catalog</a> · For development, demos and training, not for production use.</p>
 </main></body></html>`;
 }

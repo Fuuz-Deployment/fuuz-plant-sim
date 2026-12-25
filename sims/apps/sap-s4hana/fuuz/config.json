@@ -25,7 +25,7 @@
   "package": {
     "id": "simsSapS4",
     "name": "Plant Sim SAP S-4HANA",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "tags": [
       "sap",
       "s4hana",
@@ -35,6 +35,6 @@
       "simulator"
     ],
     "description": "SAP S/4HANA (on-premise) from Fuuz over the released OData V2 APIs through an HTTP Client device: production orders (API_PRODUCTION_ORDER_2_SRV), confirmations (API_PROD_ORDER_CONFIRMATION_2_SRV), stock (API_MATERIAL_STOCK_SRV), goods movements (API_MATERIAL_DOCUMENT_SRV), EWM warehouse tasks (API_WAREHOUSE_ORDER_TASK) and outbound deliveries (API_OUTBOUND_DELIVERY_SRV). Writes fetch the CSRF token first and send it with the session cookie.\nCompanion to the fuuz-plant-sim sap-s4hana simulator; the same flows work against a real S/4HANA by changing the device's address and logon.",
-    "versionNotes": "0.1.1: the device simsSapS4 reaches the simulator on the computer it runs on (http://host.docker.internal:8123), where the fuuz-sim app runs it, instead of its old plant-floor address (172.30.0.123:8000). 0.1.0: device simsSapS4 (HTTP Client), 9 System flows (simsSapS4Get, OrderList, OrderDetail, Stock, Confirm, GoodsMovement, WarehouseTaskCreate, WarehouseTaskConfirm, PostGoodsIssue), 14 sample flows (simsSapS4SampleP01-P07 positive, N01-N07 negative) and simsSapS4SampleSuite."
+    "versionNotes": "0.1.2: a flow that cannot reach its server answers with the reason, not with the data it stopped at. 0.1.1: the device simsSapS4 reaches the simulator on the computer it runs on (http://host.docker.internal:8123), where the fuuz-sim app runs it, instead of its old plant-floor address (172.30.0.123:8000). 0.1.0: device simsSapS4 (HTTP Client), 9 System flows (simsSapS4Get, OrderList, OrderDetail, Stock, Confirm, GoodsMovement, WarehouseTaskCreate, WarehouseTaskConfirm, PostGoodsIssue), 14 sample flows (simsSapS4SampleP01-P07 positive, N01-N07 negative) and simsSapS4SampleSuite."
   }
 }

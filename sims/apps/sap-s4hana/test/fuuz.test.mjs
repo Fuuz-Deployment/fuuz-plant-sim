@@ -18,7 +18,7 @@ async function run(id, input, opts = {}) {
   const e = jsonata(transformOf(id));
   e.registerFunction('executeDeviceFunction', httpClientDevice(t, device('Fuuz-Sim-1'), { calls, ...opts }));
   try { return { out: await e.evaluate(input), calls }; } catch (err) {
-    return { out: await jsonata(FAIL_TRANSFORM).evaluate({ message: err.message }), calls, thrown: err.message };
+    return { out: await jsonata(FAIL_TRANSFORM).evaluate({}, { state: { lastError: { message: err.message } } }), calls, thrown: err.message };
   }
 }
 
