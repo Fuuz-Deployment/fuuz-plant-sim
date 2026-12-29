@@ -500,6 +500,7 @@ RFC calls, OData `$batch`).
 npm install                                   # esbuild, postject (build machine only)
 node build.mjs                                # pack + exe for this machine -> dist/
 node test/smoke.mjs                           # starts the exe twice and checks it
+node test/e2e.mjs --release <folder>          # every simulator (sims/install/build-sims.mjs --out <folder>) and scenario, on spare ports
 ```
 
 The app reports `0.0.0-dev` unless the pack is given a version: `node build.mjs pack --version 1.0.0-rc.2`. The
