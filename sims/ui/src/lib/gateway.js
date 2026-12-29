@@ -1,6 +1,8 @@
 /*
  * The Fuuz gateway's heartbeat, seen from the simulator: the core reverse-resolves every protocol client's
- * address and flags the ones whose name says "gateway" (clients.mjs). A gateway that keeps polling is alive
+ * address and flags the ones whose name says "gateway" (clients.ts). Only Docker's plant-floor network gives such a
+ * name. To a simulator that runs on the computer itself, a gateway in Docker Desktop is this computer and one on
+ * another machine is an address, so without a named gateway every client but a named container counts. A gateway that keeps polling is alive
  * and reaching this device; one that has gone quiet, or never connected, is the first thing to check when
  * Fuuz shows no data.
  *   ok       a gateway is connected and asked for something in the last 5 s
@@ -19,8 +21,9 @@ export function gatewayLink(clients = [], meta = null, now = Date.now()) {
     return { tone: t, publisher: true, label: t === 'ok' ? `publishing ${r.toFixed(1)}/s` : `broker quiet ${Math.round(qS)} s`, short: t === 'ok' ? `Broker ${r.toFixed(r < 10 ? 1 : 0)}/s` : `Broker quiet ${Math.round(qS)} s`,
       detail: `${clients.length} session${clients.length === 1 ? '' : 's'} publishing to ${broker}, ${r.toFixed(1)} messages/s. The Fuuz gateway subscribes at the broker, so it does not connect here.`, gateways: [], quietS: qS, rate: r };
   }
-  const gws = clients.filter(c => c.gateway);
-  const name = c => (c.host || c.remote || '').replace(/\.plant-floor$/, '');
+  const flagged = clients.filter(c => c.gateway), named = flagged.length > 0;
+  const gws = named ? flagged : clients.filter(c => !/\.plant-floor$/.test(c.host || ''));
+  const name = c => (c.host || c.ip || c.remote || '').replace(/\.plant-floor$/, '');
   if (!gws.length) {
     const expected = meta?.fuuz?.gatewayName;
     return expected
@@ -39,9 +42,9 @@ export function gatewayLink(clients = [], meta = null, now = Date.now()) {
   const tone = quietS < 5 ? 'ok' : quietS < 30 ? 'warning' : 'error';
   const label = tone === 'ok' ? `polling ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `quiet ${Math.round(quietS)} s`;
   const names = list => [...new Set(list.map(name))].join(', ');
-  const who = ours.length ? expected : names(main);
+  const who = ours.length ? expected : named ? names(main) : `client at ${names(main)}`;
   const also = others.length ? `. Another gateway also polls this simulator: ${names(others)}` : '';
-  return { tone, label, short: tone === 'ok' ? `Gateway ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `Gateway quiet ${Math.round(quietS)} s`, detail: `${who}: last request ${quietS < 1 ? 'just now' : Math.round(quietS) + ' s ago'}, ${rate.toFixed(1)} requests/s${also}`, gateways: gws, others, quietS, rate };
+  return { tone, label, short: tone === 'ok' ? `Gateway ${rate.toFixed(rate < 10 ? 1 : 0)}/s` : `Gateway quiet ${Math.round(quietS)} s`, detail: `${who}: last request ${quietS < 1 ? 'just now' : Math.round(quietS) + ' s ago'}, ${rate.toFixed(1)} requests/s${also}${named ? '' : '. Its address does not show whether it is the gateway'}`, gateways: gws, others, quietS, rate };
 }
 
 /* clients grouped by host and protocol (one gateway often holds several sessions): [{ key, first, sessions, rate, lastRequestAt, gateway }] */

@@ -118,7 +118,7 @@ export default function Troubleshooting({ state }) {
   const checks = [
     { label: 'Simulator', tone: state.connected ? 'ok' : 'error', detail: state.connected ? `${state.device?.name || 'The simulator'} is running and this page is connected to it.` : 'This page cannot reach the simulator. Check that it is running in Fuuz Kōjō.' },
     endpoint && { label: 'Protocol endpoint', tone: state.connected ? 'ok' : 'warning', detail: <>{endpoint.label}: <C>{endpoint.url}</C> from this PC.</> },
-    f && { label: 'Gateway', tone: !gw ? 'warning' : gw.up ? 'ok' : 'error', detail: !gw ? 'Checking…' : gw.up ? `${f.gatewayName} answers.` : `${f.gatewayName} does not answer${gw.error ? ` (${gw.error})` : ''}. It takes up to a minute to start; if it stays like this, check it in Docker.` },
+    f && { label: 'Gateway', tone: !gw ? 'warning' : gw.up ? 'ok' : link.gateways.length ? 'warning' : 'error', detail: !gw ? 'Checking…' : gw.up ? `${f.gatewayName} answers.` : link.gateways.length ? 'No gateway answers on this computer, but a client reads this simulator: a gateway on another computer looks like this.' : `${f.gatewayName} does not answer${gw.error ? ` (${gw.error})` : ''}. It takes up to a minute to start; if it stays like this, check it in Docker.` },
     link.publisher ? { label: 'MQTT broker', tone: link.tone, detail: link.detail } : { label: 'Clients reading this simulator', tone: clients.length ? 'ok' : 'warning', detail: clients.length ? `${clients.length} connection${clients.length > 1 ? 's' : ''} (see Clients).` : 'No gateway or client is reading this simulator yet. That starts once the gateway is paired and its devices exist.' }
   ].filter(Boolean);
 

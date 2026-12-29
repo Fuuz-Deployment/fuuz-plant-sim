@@ -43,7 +43,15 @@ test('gateway heartbeat states', () => {
   assert.equal(gatewayLink(gw(10), null, now).tone, 'warning');
   assert.equal(gatewayLink(gw(60), null, now).tone, 'error');
   assert.match(gatewayLink(gw(1), null, now).detail, /^fuuz-sim-enip-logix-gateway-1: /);
-  assert.equal(gatewayLink([{ gateway: false, lastRequestAt: now }], null, now).tone, 'offline');
+  /* a simulator on the computer itself: the gateway is this computer (Docker Desktop) or another machine's address */
+  const meta = { fuuz: { gatewayName: 'sims-gateway' } };
+  for (const c of [{ host: 'localhost', ip: '127.0.0.1' }, { host: null, ip: '192.168.1.20' }]) {
+    const at = ago => gatewayLink([{ ...c, gateway: false, lastRequestAt: now - ago * 1000, ratePerS: 2 }], meta, now);
+    assert.deepEqual([1, 10, 60].map(s => at(s).tone), ['ok', 'warning', 'error']);
+    assert.match(at(1).detail, new RegExp('^client at ' + (c.host || c.ip) + ': .*does not show whether it is the gateway$'));
+  }
+  /* a container with another name is not the gateway */
+  assert.equal(gatewayLink([{ gateway: false, host: 'opcua-client.plant-floor', lastRequestAt: now }], meta, now).tone, 'error');
   /* the installer's gateway is the heartbeat; another gateway polling the same device is named apart */
   const two = [{ gateway: true, host: 'fuuz-sims-gateway-gateway-1.plant-floor', lastRequestAt: now - 60000, ratePerS: 0 },
     { gateway: true, host: 'sandbox-gw-gateway-1.plant-floor', lastRequestAt: now, ratePerS: 2 }];
