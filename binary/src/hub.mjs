@@ -329,7 +329,11 @@ export class SimManager {
     }));
   }
   privilegedFix(port, simId) { return privilegedFix({ port, exe: this.runtime?.command, platform: this.platform, sim: simId }); }
-  async uiUp(s) { return !!s.ui && canConnect('127.0.0.1', s.ui); }
+  /* a second try for one that Kōjō runs: this computer can be out of ports for a moment, and a running one would count as off */
+  async uiUp(s) {
+    if (!s.ui) { return false; }
+    return await canConnect('127.0.0.1', s.ui) || (isAlive(this.procs.get(s.id)) && (await sleep(250), canConnect('127.0.0.1', s.ui)));
+  }
 
   /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
   async prepareSuite(root, logFile) {
