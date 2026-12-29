@@ -87,9 +87,9 @@ test('re-applying a smaller plant: removed nodes report Bad, a node present in b
   await sleep(3000);
   const rfLater = after_(rf, t);
   assert.ok(rfLater.length >= 2 && rfLater.every(x => x.code === StatusCodes.Good.value), 'RF01 keeps streaming Good: ' + JSON.stringify(rfLater.map(x => x.name)));
-  const blLater = after_(bl, t);
-  assert.ok(blLater.length >= 1, 'BL01 got a notification');
-  assert.ok(blLater.every(x => (x.code & 0x80000000) !== 0), 'BL01 reports Bad: ' + JSON.stringify(blLater.map(x => x.name)));
+  /* a value sampled before the POST can still arrive after it: Good may come first, never after the first Bad */
+  const blLater = after_(bl, t), isBad = x => (x.code & 0x80000000) !== 0, bad = blLater.findIndex(isBad);
+  assert.ok(bad >= 0 && blLater.slice(bad).every(isBad), 'BL01 reports Bad: ' + JSON.stringify(blLater.map(x => x.name)));
   const st = await get('/opcua');
   assert.ok(st.lastBuild.removed > 0, 'BL01 and the utility nodes removed');
   const blRead = await session.read({ nodeId: await (async () => 'ns=1;s=' + (await get('/plant-types/steel-processing/tags?size=M&workunit=BL01'))[0].path)(), attributeId: AttributeIds.Value });
