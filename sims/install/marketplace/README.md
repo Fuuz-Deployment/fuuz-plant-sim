@@ -165,7 +165,7 @@ on Windows Git Bash). It should say `Signature Verified Successfully`, then `OK`
 
 ```bash
 # is the list from Fuuz? then, are the files the ones in it?
-echo 'MCowBQYDK2VwAyEAUhMmifUyvfBVGG3Ef5/hZ4ZlMQbNnRd3edqbJzTkm1c=' | openssl base64 -d -A -out fuuz.key
+echo 'MCowBQYDK2VwAyEAgJVlqwSWNBfEGKn3vnH/+2lWOb1rTq7uv5WMikT5YZI=' | openssl base64 -d -A -out fuuz.key
 head -n 1 SHA256SUMS.sig | openssl base64 -d -A -out fuuz.sig
 openssl pkeyutl -verify -pubin -keyform DER -inkey fuuz.key -rawin -in SHA256SUMS -sigfile fuuz.sig
 shasum -a 256 --ignore-missing -c SHA256SUMS
