@@ -212,8 +212,10 @@ itself.
    first start asks; for WSL and networks Windows calls public, allow public networks too.
 3. The MQTT simulators need the broker next to the gateway. On another computer, start it there with `SIMS_BIND=0.0.0.0` and
    put `mqtt://<that computer>:1883` in the simulators' settings (**Broker URL**).
-4. The ControlLogix and cheese plant simulators answer only on the computer they run on (and to Docker there), because their
-   addresses, 198.18.0.x, exist only there.
+4. The ControlLogix and cheese plant simulators need nothing more, and their devices in Fuuz stay as they are. Their addresses,
+   198.18.0.x, exist only on the computer they run on, so the gateway's console sends what goes there to `SIMS_HOST`, on TCP
+   ports 44831, 44832 and 44892. Both the gateway's files and these two simulators must be of a version that has those ports
+   (a simulator lists its ports on its page in Kōjō). A Fuuz gateway installed without Docker, on another computer, cannot read these two.
 
 A simulator's **Clients** page shows the gateway's heartbeat. From another computer it is listed by that computer's address.
 

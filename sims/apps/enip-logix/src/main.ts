@@ -4,6 +4,7 @@
  *
  * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT  EtherNet/IP port, TCP and UDP (default 44818)     BIND_HOST  the address it listens on (default all)
+ *   NETWORK_PORT   a second TCP port, on every address, for a gateway on another computer (default none)
  *   LISTIDENTITY_PORT / ADVERTISE_IP  what ListIdentity reports      ADVERTISE_HOST / ADVERTISE_PORT  the Device page endpoint
  * main(overrides) takes overrides.env instead of process.env; src/launch.ts runs several controllers in one process.
  * The env, settings and tag addresses are decoded by Effect Schemas (src/schemas.ts).
@@ -131,7 +132,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   let server: LogixServer;
   try {
     server = await startServer(ctx.sim, {
-      port, host, udp: overrides.udp ?? true,
+      port, host, networkPort: env.networkPort, udp: overrides.udp ?? true,
       advertisePort: env.listIdentityPort, advertiseIp: env.advertiseIp
     });
   } catch (e) {

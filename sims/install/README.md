@@ -129,6 +129,11 @@ From a container, a packet to 198.18.0.x leaves through the container's default 
 address. Checked on Windows 11 with Docker Engine inside WSL (where `host.docker.internal` does not reach Windows): a
 container on `plant-floor` reached 198.18.0.31, .32 and .92 on 44818 with the addresses on `Loopback Pseudo-Interface 1`.
 
+**A gateway on another computer** (`SIMS_HOST`) cannot reach 198.18.0.x, so each PLC also listens on a TCP port of its own on
+every address (`NETWORK_PORT` in its `install/sim.json`: 44831, 44832, 44892). With `SIMS_HOST` set, the console, which shares
+the gateway's network namespace, rewrites 198.18.0.x:44818 to that port of `SIMS_HOST`
+([rules.mjs](../gateway/console/src/rules.mjs), `planPlcs`). The Fuuz devices keep their addresses.
+
 The shared MQTT broker (`broker.compose.yml`, project `fuuz-sims-broker`, `mqtt-broker` at 172.30.0.51, ports 1883 and
 9001) is for the simulators that publish MQTT (the MQTT factory, the AMR fleet and the auto assembly plant): they connect to
 `mqtt://localhost:1883`, and the packages' MQTT devices reach the same broker from the gateway by its container name,

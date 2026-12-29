@@ -1,7 +1,7 @@
 /*
  * schemas.ts — Effect Schemas for what comes into a Logix controller from outside the process:
  *
- *   env              PROTOCOL_PORT, BIND_HOST, LISTIDENTITY_PORT, ADVERTISE_IP, ADVERTISE_HOST, ADVERTISE_PORT
+ *   env              PROTOCOL_PORT, NETWORK_PORT, BIND_HOST, LISTIDENTITY_PORT, ADVERTISE_IP, ADVERTISE_HOST, ADVERTISE_PORT
  *                    (decoded once per controller at start: src/launch.ts runs several in one process)
  *   settings         the shape of the protocol settings (validateSettings in main.ts): slot, chassis, limits,
  *                    keyswitch, modes, advertiseIp, programs, and that udts / tags are objects
@@ -48,6 +48,7 @@ const host = (k: string) => Schema.optionalKey(Schema.String.check(Schema.makeFi
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const Env = Schema.Struct({
   PROTOCOL_PORT: port('PROTOCOL_PORT'),
+  NETWORK_PORT: port('NETWORK_PORT'),
   BIND_HOST: host('BIND_HOST'),
   LISTIDENTITY_PORT: port('LISTIDENTITY_PORT'),
   ADVERTISE_IP: Schema.optionalKey(Schema.String.check(Schema.makeFilter(s => s === '' || IPV4.test(s), msg('ADVERTISE_IP must be an IPv4 address')))),
@@ -55,11 +56,13 @@ const Env = Schema.Struct({
   ADVERTISE_PORT: port('ADVERTISE_PORT')
 });
 const decodeEnvResult = Schema.decodeUnknownResult(Env, ALL);
-const ENV_KEYS = ['PROTOCOL_PORT', 'BIND_HOST', 'LISTIDENTITY_PORT', 'ADVERTISE_IP', 'ADVERTISE_HOST', 'ADVERTISE_PORT'] as const;
+const ENV_KEYS = ['PROTOCOL_PORT', 'NETWORK_PORT', 'BIND_HOST', 'LISTIDENTITY_PORT', 'ADVERTISE_IP', 'ADVERTISE_HOST', 'ADVERTISE_PORT'] as const;
 
 export interface LogixEnv {
   /* the EtherNet/IP port to listen on, TCP and UDP (default 44818) */
   protocolPort: number;
+  /* a second TCP port, on every address, for a gateway on another computer (NETWORK_PORT; undefined = none) */
+  networkPort: number | undefined;
   /* the address to listen on (BIND_HOST; undefined = every address) */
   bindHost: string | undefined;
   /* the port ListIdentity reports (default 44818) */
@@ -81,6 +84,7 @@ export function decodeEnv(env: EnvInput): LogixEnv {
   const e = r.success;
   return {
     protocolPort: +(e.PROTOCOL_PORT || 44818),
+    networkPort: +(e.NETWORK_PORT || 0) || undefined,
     bindHost: e.BIND_HOST || undefined,
     listIdentityPort: +(e.LISTIDENTITY_PORT || 44818),
     advertiseIp: e.ADVERTISE_IP,

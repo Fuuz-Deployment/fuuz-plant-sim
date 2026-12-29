@@ -5,7 +5,7 @@
  * evaluator for OUTPUT. Lets the tests prove idempotency, "no residue" and the allow/deny semantics
  * without root or iptables.
  */
-const BUILTIN = ['INPUT', 'FORWARD', 'OUTPUT'];
+const BUILTIN = ['INPUT', 'FORWARD', 'OUTPUT', 'nat:OUTPUT'];
 
 export function createModel() {
   const fam = { 4: { chains: new Map(BUILTIN.map(c => [c, []])) }, 6: { chains: new Map(BUILTIN.map(c => [c, []])) } };
@@ -18,8 +18,11 @@ export function createModel() {
     calls.push([bin, ...argsIn]);
     if (fam[f].disabled) { return Promise.resolve(fail("ip6tables v1.8: can't initialize ip6tables table `filter': Table does not exist")); }
     const t = fam[f].chains;
-    const args = argsIn.filter(a => a !== '-w');
-    const [op, chain, ...rest] = args;
+    let args = argsIn.filter(a => a !== '-w');
+    const nat = args[0] === '-t' && args[1] === 'nat';
+    if (nat) { args = args.slice(2); }
+    const [op, name, ...rest] = args;
+    const chain = nat ? 'nat:' + name : name;                 /* the nat table's chains, apart from filter's */
     const has = c => t.has(c);
     const ruleText = r => r.join(' ');
     let res;
@@ -36,14 +39,14 @@ export function createModel() {
       case '-A': {
         if (!has(chain)) { res = fail('iptables: No chain/target/match by that name.'); break; }
         const j = rest[rest.indexOf('-j') + 1];
-        if (!['RETURN', 'DROP', 'REJECT', 'ACCEPT'].includes(j) && !has(j)) { res = fail("Couldn't load target `" + j + "'"); break; }
+        if (!['RETURN', 'DROP', 'REJECT', 'ACCEPT', ...(nat ? ['DNAT'] : [])].includes(j) && !has(nat ? 'nat:' + j : j)) { res = fail("Couldn't load target `" + j + "'"); break; }
         t.get(chain).push(ruleText(rest)); res = ok(); break;
       }
       case '-I': {
         const [pos, ...r] = rest;
         const j = r[r.indexOf('-j') + 1];
         if (!has(chain)) { res = fail('no chain'); break; }
-        if (!['RETURN', 'DROP', 'REJECT', 'ACCEPT'].includes(j) && !has(j)) { res = fail("Couldn't load target `" + j + "'"); break; }
+        if (!['RETURN', 'DROP', 'REJECT', 'ACCEPT', ...(nat ? ['DNAT'] : [])].includes(j) && !has(nat ? 'nat:' + j : j)) { res = fail("Couldn't load target `" + j + "'"); break; }
         t.get(chain).splice(Number(pos) - 1, 0, ruleText(r)); res = ok(); break;
       }
       case '-C': res = has(chain) && t.get(chain).includes(ruleText(rest)) ? ok() : fail('iptables: Bad rule (does a matching rule exist in that chain?).'); break;

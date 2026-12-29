@@ -9,6 +9,7 @@
  * Environment (plus the core's: PRESET, STATE_FILE, UI_PORT, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT    EtherNet/IP port (default 44818)
  *   BIND_HOST        the address EtherNet/IP listens on (default every address)
+ *   NETWORK_PORT     a second TCP port, on every address, for a gateway on another computer (default none)
  *   ADVERTISE_HOST / ADVERTISE_PORT   what the Device page shows clients to use
  * (decoded by src/schemas.ts: a bad value stops the start with a message)
  */
@@ -20,7 +21,7 @@ import { startServer } from '@fuuz-sims/enip-logix/src/server/index.ts';
 import type { LogixServer } from '@fuuz-sims/enip-logix/src/server/index.ts';
 import { meta as logixMeta, validateAddress as logixValidateAddress, validateSettings as logixValidateSettings } from '@fuuz-sims/enip-logix/src/main.ts';
 import { CheesePlant } from './plant.ts';
-import { addressErrors, cheeseErrors, decodeBindHost, decodeEnv } from './schemas.ts';
+import { addressErrors, cheeseErrors, decodeEnv, decodeListen } from './schemas.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const { protocolPort: PROTOCOL_PORT, advertiseHost: ADVERTISE, advertisePort: ADVERTISE_PORT } = decodeEnv(process.env);
@@ -59,7 +60,8 @@ export type MainContext = SimContext & { server: LogixServer; plant: CheesePlant
 export async function main(overrides: MainOverrides = {}): Promise<MainContext> {
   /* BIND_HOST: the address EtherNet/IP listens on (default all). The fuuz-sim app gives the controller its own fixed
      host IP on 44818, because the Fuuz ethernetIpPlc driver dials <ip>:44818 and takes no port. */
-  const host = overrides.protocolHost ?? decodeBindHost(overrides.env || process.env);
+  const listen = decodeListen(overrides.env || process.env);
+  const host = overrides.protocolHost ?? listen.host;
   const ctx = await startSim({
     app: { id: 'enip-cheese', title: 'Cheese plant (ControlLogix) simulator', protocol: 'EtherNet/IP', version: pkg.version },
     appDir: new URL('..', import.meta.url),
@@ -73,7 +75,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   const port = overrides.protocolPort ?? PROTOCOL_PORT;
   let server: LogixServer;
   try {
-    server = await startServer(ctx.sim, { port, host, udp: overrides.udp ?? true });
+    server = await startServer(ctx.sim, { port, host, networkPort: listen.networkPort, udp: overrides.udp ?? true });
   } catch (e) {
     plant.stop(); await ctx.shutdown();
     if ((e as { code?: unknown } | null)?.code === 'EADDRNOTAVAIL') { throw new Error(`EtherNet/IP: ${host} is not an address of this computer, so ${host}:${port} cannot listen. Add it first (README.md, "The controller's IP address").`); }

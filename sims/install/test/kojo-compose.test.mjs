@@ -57,6 +57,14 @@ test('compose files: SIMS_BIND opens the simulators and the broker; the gateway 
   assert.deepEqual(ips(compose(FILES.kojo(), { GATEWAY_BIND: '0.0.0.0' }), 'kojo'), ['127.0.0.1']);
 });
 
+test('compose files: SIMS_HOST reaches the gateway and its console; not in kojo.compose.yml, where the PLCs are on its own network', { skip: !hasCompose && 'docker compose is not installed' }, () => {
+  const s = compose(FILES.gateway(), { SIMS_HOST: '192.168.1.50' }).services;
+  assert.match(JSON.stringify(s.gateway.extra_hosts), /host\.docker\.internal[=:]192\.168\.1\.50/);
+  assert.equal(s.console.environment.SIMS_HOST, '192.168.1.50');
+  assert.equal(compose(FILES.gateway()).services.console.environment.SIMS_HOST, '');
+  assert.doesNotMatch(FILES.kojo(), /SIMS_HOST/);
+});
+
 test('compose files: the gateway has a memory limit that can be changed', { skip: !hasCompose && 'docker compose is not installed' }, () => {
   for (const f of ['kojo', 'gateway']) {
     const limit = env => { const g = compose(FILES[f](), env).services.gateway; return [g.mem_limit, g.memswap_limit].map(Number); };

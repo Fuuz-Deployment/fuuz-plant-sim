@@ -16,6 +16,8 @@
  * gateway (its UI on :5700, netctl's own :4860) are allowed by `--ctdir REPLY`, whatever their
  * source address, so the UI stays reachable from the host browser during a cut.
  */
+import net from 'node:net';
+
 export const CHAIN = 'PSIM_WAN';
 
 export const ALLOW_V4 = [
@@ -105,6 +107,26 @@ export function planUp() {
     { whileOk: ['-w', '-C', ...JUMP], run: ['-w', '-D', ...JUMP], max: 32 },
     { run: ['-w', '-F', CHAIN], tolerate: true },
     { run: ['-w', '-X', CHAIN], tolerate: true }
+  ];
+}
+
+/*
+ * The EtherNet/IP PLC simulators. Fuuz's driver dials <ip>:44818 only, so each PLC has an address of its own, which exists
+ * only on the computer the simulators run on. For a gateway elsewhere each PLC also listens on a network port
+ * (NETWORK_PORT in its install/sim.json): with SIMS_HOST set, what the gateway sends to a PLC's address goes to that
+ * port of SIMS_HOST. The gateway's namespace is new whenever SIMS_HOST changes, so the rules never need removing.
+ */
+export const PLC_CHAIN = 'PSIM_PLC';
+export const PLC_PORTS = { '198.18.0.31': 44831, '198.18.0.32': 44832, '198.18.0.92': 44892 };
+export function planPlcs(simsHost) {
+  if (!simsHost || simsHost === 'host-gateway') { return []; }
+  if (net.isIP(simsHost) !== 4) { throw new Error('SIMS_HOST must be an IPv4 address, got ' + simsHost); }
+  const nat = ['-w', '-t', 'nat'];
+  return [
+    { run: [...nat, '-N', PLC_CHAIN], tolerate: true },
+    { run: [...nat, '-F', PLC_CHAIN] },
+    ...Object.entries(PLC_PORTS).map(([ip, port]) => ({ run: [...nat, '-A', PLC_CHAIN, '-d', ip + '/32', '-p', 'tcp', '--dport', '44818', '-j', 'DNAT', '--to-destination', simsHost + ':' + port] })),
+    { unless: [...nat, '-C', 'OUTPUT', '-j', PLC_CHAIN], run: [...nat, '-I', 'OUTPUT', '1', '-j', PLC_CHAIN] }
   ];
 }
 

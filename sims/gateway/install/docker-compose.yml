@@ -270,6 +270,8 @@ services:
       GATEWAY_DATA_DIR: /gateway-data
       PROXY_CONFIG_DIR: /proxy-config
       PROXY_IP: 172.30.0.241
+      # simulators on another computer: the console sends the PLCs' addresses (198.18.0.x) there
+      SIMS_HOST: ${SIMS_HOST:-}
       # always cut, whatever the proxy settings: the standard Fuuz clouds
       CLOUD_HOSTS: ${FUUZ_CLOUD_HOSTS:-}
       CONSOLE_BIND: ${GATEWAY_BIND:-127.0.0.1}      # where the console is published: beyond this computer, changes need the token

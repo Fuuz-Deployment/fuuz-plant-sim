@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { chainRules, planDown, planUp, parseChain, parseRequest, renderPlan, CHAIN, ALLOW_V4, ALLOW_V6 } from '../src/rules.mjs';
+import fs from 'node:fs';
+import { chainRules, planDown, planUp, parseChain, parseRequest, renderPlan, PLC_PORTS, CHAIN, ALLOW_V4, ALLOW_V6 } from '../src/rules.mjs';
 import { createNetctl } from '../src/server.mjs';
 import { createModel, inCidr } from './iptables-model.mjs';
 
@@ -337,4 +338,28 @@ test('HTTP: published to the network without a token, it changes nothing; the pa
   assert.equal((await ask({ CONSOLE_BIND: '0.0.0.0', CONSOLE_TOKEN: 'tok' })).post, 401);
   assert.equal((await ask({ CONSOLE_BIND: '0.0.0.0', CONSOLE_TOKEN: 'tok' }, { 'x-console-token': 'tok' })).post, 200);
   assert.equal((await ask({ CONSOLE_BIND: '127.0.0.1' })).post, 200, 'on this computer only: as before');
+});
+
+test('SIMS_HOST: the PLCs\' addresses go to their network ports there, once, and a WAN cut leaves that alone', async () => {
+  const m = createModel(), errors = [];
+  const n = createNetctl({ exec: m.exec, bins, log: { ...quiet, error: e => errors.push(e) } });
+  for (const none of [undefined, '', 'host-gateway']) { await n.forwardPlcs(none); }
+  assert.deepEqual(m.calls, [], 'simulators on this computer: nothing to forward');
+  await n.forwardPlcs('192.168.1.50');
+  const once = m.dump();
+  await n.forwardPlcs('192.168.1.50');
+  assert.equal(m.dump(), once, 'a console restart changes nothing');
+  assert.deepEqual(m.fam[4].chains.get('nat:OUTPUT'), ['-j PSIM_PLC']);
+  assert.equal(m.fam[4].chains.get('nat:PSIM_PLC')[0], '-d 198.18.0.31/32 -p tcp --dport 44818 -j DNAT --to-destination 192.168.1.50:44831');
+  await n.apply({ state: 'down', mode: 'drop' });
+  await n.apply({ state: 'up' });
+  assert.equal(m.dump(), once);
+  await n.forwardPlcs('plant-pc');
+  assert.match(errors.join(), /SIMS_HOST must be an IPv4 address, got plant-pc/);
+});
+
+test('PLC_PORTS are the addresses and network ports the PLC simulators use', () => {
+  const env = id => JSON.parse(fs.readFileSync(new URL(`../../../apps/${id}/install/sim.json`, import.meta.url), 'utf8')).env;
+  const l = env('enip-logix'), c = env('enip-cheese');
+  assert.deepEqual(PLC_PORTS, { [l.L83E_BIND_HOST]: +l.L83E_NETWORK_PORT, [l.L330ER_BIND_HOST]: +l.L330ER_NETWORK_PORT, [c.BIND_HOST]: +c.NETWORK_PORT });
 });

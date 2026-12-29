@@ -71,6 +71,8 @@ ${ports.map(p => `      - "${OWN.includes(p) ? '127.0.0.1' : '\${SIMS_BIND:-127.
   /* the comment above it is about simulators on the computer itself */
   out = once(out, block(out, '    # the plant-sim engine (the fuuz-sim executable', '    volumes:\n      - gateway-data:/root'), `    # the name every simulator's Fuuz package uses: here, the Kōjō container\n    extra_hosts: ["host.docker.internal:${KOJO_IP}"]\n`);
   out = once(out, '      plant-floor: { ipv4_address: 172.30.0.240, aliases: [sims-gateway] }\n', '      plant-floor: { ipv4_address: 172.30.0.240, aliases: [sims-gateway] }\n      plcs: { ipv4_address: 198.18.0.240 }\n');
+  /* here the gateway reaches the PLCs on the plcs network, whatever SIMS_HOST says */
+  out = once(out, block(out, '      # simulators on another computer:', '      # always cut'), '');
   out = once(out, '\nvolumes:\n  gateway-data:', '\nvolumes:\n  kojo-data:\n  broker-data:\n  gateway-data:');
   out = once(out, '  plant-floor: { external: true }', '  plant-floor: { ipam: { config: [{ subnet: 172.30.0.0/24 }] } }\n  plcs: { ipam: { config: [{ subnet: 198.18.0.0/24 }] } }');
   /* GATEWAY_PORT changes the published port only: Kōjō finds the gateway on 5990, and the port can change after the first start */
