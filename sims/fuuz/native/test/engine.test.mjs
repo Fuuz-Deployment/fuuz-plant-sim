@@ -17,7 +17,7 @@ test('the plant types are the shipped ones, and the gateway reaches the engine o
   assert.deepEqual(ENGINE_PLANTS.map(p => p.plantType).sort(), shipped.sort());
   assert.equal(new URL(ENGINE_ENDPOINT).hostname, 'host.docker.internal');
   const compose = fs.readFileSync(path.join(SIMS, 'gateway', 'install', 'docker-compose.yml'), 'utf8');
-  assert.match(compose, /host\.docker\.internal:host-gateway/, 'the shared gateway reaches the host on Linux too');
+  assert.match(compose, /host\.docker\.internal:\$\{SIMS_HOST:-host-gateway\}/, 'the shared gateway reaches the host on Linux too');
 });
 
 test('the real engine serves every representative node Good, plant by plant', { timeout: 240000 }, async () => {

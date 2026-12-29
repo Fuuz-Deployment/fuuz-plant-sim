@@ -220,7 +220,7 @@ test('historian: times, intervals and the read-only guard', () => {
   assert.equal(readOnlySql('-- the newest\nSELECT 1 -- no limit', 5), 'SELECT 1\nLIMIT 5');
   assert.equal(readOnlySql('SELECT 1; -- done', 5), 'SELECT 1\nLIMIT 5');
   assert.match(readOnlySql("SELECT a FROM t WHERE a = 'x--y' LIMIT 3", 5), /'x--y' LIMIT 3\n\) AS q LIMIT 5$/);
-  for (const q of ['DELETE FROM events', 'DROP TABLE events', ' insert into t values (1)', 'COPY (SELECT 1) TO x', 'select 1; drop table x', 'explain analyze insert into t select 1']) { assert.throws(() => readOnlySql(q, 5), /read-only/); }
+  for (const q of ['DELETE FROM events', 'DROP TABLE events', ' insert into t values (1)', 'COPY (SELECT 1) TO x', 'select 1; drop table x', 'explain analyze insert into t select 1', 'WITH a AS (SELECT 1) INSERT INTO t SELECT * FROM a']) { assert.throws(() => readOnlySql(q, 5), /read-only/); }
 });
 
 test('historian_history: one tag with statistics, quotes escaped; the raw table when history has none; clear errors', async () => {

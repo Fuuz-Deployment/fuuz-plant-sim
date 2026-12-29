@@ -551,7 +551,8 @@ release stays a draft until then.
 
 ## The gateway
 The Fuuz Gateway runs in Docker (`sims-gateway`, the setup wizard's step 2). A gateway installed as a Windows
-application or service, or one on another computer, can read this computer's OPC UA endpoint instead.
+application or service, or one on another computer, can read the simulators too: `SIMS_HOST` in the gateway's compose file
+is the address of the computer with the simulators.
 
 ### Windows Firewall
 On Windows, run the gateway in Docker Desktop. Its connections reach Kōjō from 127.0.0.1, so no firewall rule is needed
@@ -560,7 +561,7 @@ On Windows, run the gateway in Docker Desktop. Its connections reach Kōjō from
 A Docker Engine installed inside WSL does not work out of the box. Its connections come from the WSL address, which
 Windows treats as another computer on a Public network, so it drops them silently. Use Docker Desktop there, everything
 in Docker (`kojo.compose.yml`), or the Linux build of fuuz-sim inside WSL. A rule alone is not enough: the gateway's
-`host.docker.internal` must also point at Windows' own WSL address (`ip route show default` in WSL shows it), and the rule
+`host.docker.internal` must also point at Windows' own WSL address (`SIMS_HOST`; `ip route show default` in WSL shows it), and the rule
 needs `-Profile Any`, the exe's real path (not one through a mounted folder) and the WSL range as remote address.
 
 On macOS, if the firewall is on, allow incoming connections for `fuuz-sim` when asked.

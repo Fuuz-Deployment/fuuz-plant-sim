@@ -51,7 +51,8 @@ export function readOnlySql(sql, n) {
   /* without its comments, but with -- and /* inside quotes left alone */
   const bare = sql.replace(/'[^']*'|"[^"]*"|--.*|\/\*[\s\S]*?\*\//g, m => (/^['"]/.test(m) ? m : ' '));
   const q = bare.trim().replace(/[;\s]+$/, '');
-  if (!/^(explain\s+((analyze|verbose)\s+)*)?(select|with|show|describe)\b/i.test(q) || q.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) { throw fail('USAGE', 'only one read-only statement: SELECT, WITH, SHOW, EXPLAIN or DESCRIBE'); }
+  const words = q.replace(/'[^']*'|"[^"]*"/g, '');
+  if (!/^(explain\s+((analyze|verbose)\s+)*)?(select|with|show|describe)\b/i.test(q) || /;|\b(insert\s+into|delete\s+from|update\s+\S+\s+set)\b/i.test(words)) { throw fail('USAGE', 'only one read-only statement: SELECT, WITH, SHOW, EXPLAIN or DESCRIBE'); }
   if (!/^(select|with)\b/i.test(q)) { return q; }
   return /\blimit\b[^)']*$/i.test(q) ? 'SELECT * FROM (' + q + '\n) AS q LIMIT ' + n : q + '\nLIMIT ' + n;
 }

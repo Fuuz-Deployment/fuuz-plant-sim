@@ -102,8 +102,8 @@ the gateway and its console (`GATEWAY_BIND`, below), and the simulators keep the
 
 The gateway reaches the simulators on this computer's own ports at `host.docker.internal` (`extra_hosts:
 host-gateway`, so it also works with Docker Engine on Linux), so each Fuuz package's devices name the simulator's host
-port, e.g. `host.docker.internal:5593` for the distillery's Modbus TCP. With Docker Engine inside WSL instead of Docker
-Desktop, `host.docker.internal` is the WSL VM, not Windows: run fuuz-sim inside WSL there.
+port, e.g. `host.docker.internal:5593` for the distillery's Modbus TCP. `SIMS_HOST` replaces
+`host-gateway` for simulators on another computer, or on Windows when the Docker Engine is inside WSL.
 
 **The EtherNet/IP PLCs have fixed IP addresses of their own.** Fuuz's `ethernetIpPlc` driver takes only an `ip` and a
 `slot`, with no host name and no port: it always dials `<ip>:44818`. So each PLC simulator listens on 44818 of its own
