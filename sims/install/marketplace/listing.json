@@ -14,7 +14,7 @@
     "description": [
       "The Factory Simulation Suite puts realistic plant equipment and business systems on your own computer, so you can build, test, demo and teach Fuuz integrations without a real plant. The simulators run in the fuuz-sim app, Fuuz Kōjō (Windows, macOS, Linux), with a setup wizard and a dashboard.",
       "Each simulator is one machine or system on its native protocol (OPC UA, EtherNet/IP, Modbus TCP, S7, MQTT and Sparkplug B, MTConnect, Open Protocol, CESMII i3X, SAP, ZPL), with a web page to watch it and inject faults. Its Fuuz package adds devices, flows and, for most, a live dashboard to your tenant. The app shows each package's install URL.",
-      "The shared Fuuz device gateway (sims-gateway) and the plant-floor MQTT broker run in Docker next to the app; you set them up once. The gateway reaches each simulator on your computer's own ports (host.docker.internal), and the MQTT simulators publish to the broker at localhost:1883.",
+      "The app is all you need to run the simulators. To send their data to Fuuz, add the Fuuz device gateway (sims-gateway), which runs in Docker; you pair it once. The three MQTT simulators need an MQTT broker at localhost:1883: your own, or the suite's, in Docker.",
       "Everything comes with this one listing. The suite's GitHub page lists every simulator, what it is for and its Fuuz package."
     ],
     "highlights": [
@@ -24,7 +24,7 @@
       },
       {
         "title": "Simulators in the fuuz-sim app",
-        "body": "Pick simulators or a bundle such as Bootcamp 301 in the setup wizard and turn them on and off in the dashboard."
+        "body": "Install the simulators you want, or the set for a course such as Bootcamp 301, and turn them on and off in the dashboard."
       },
       {
         "title": "Simulator plus Fuuz package",
@@ -61,7 +61,7 @@
     "phone": ""
   },
   "security": {
-    "residency": "The simulators run on your computer in the fuuz-sim app; the gateway and broker run in Docker on the same computer. Their data goes only to your own Fuuz environment, through your device gateway.",
+    "residency": "The simulators run on your computer in the fuuz-sim app. If you add the gateway and broker, they run in Docker on the same computer, and the data goes only to your own Fuuz environment, through your device gateway.",
     "external": false,
     "externalDetail": "",
     "certs": "",
@@ -71,24 +71,24 @@
     "prerequisites": [
       "A 64-bit Windows 10 or 11, macOS or Linux computer with 8 GB of memory (16 GB to run many simulators at once) and 10 GB of free disk",
       "The fuuz-sim app for your computer, from the suite's release",
-      "Docker for the gateway and broker: Docker Desktop (Windows, macOS) or Docker Engine (Linux)",
-      "A Fuuz tenant you can sign in to, with a role that allows Gateway Access and installing packages"
+      "Optional: Docker, for the Fuuz gateway that sends the data to Fuuz and for the suite's MQTT broker: Docker Desktop (Windows, macOS) or Docker Engine (Linux)",
+      "To send the data to Fuuz: a Fuuz tenant you can sign in to, with a role that allows Gateway Access and installing packages"
     ],
     "steps": [
       {
-        "text": "To run everything in Docker, download kojo.compose.yml from the latest release, run docker compose -f kojo.compose.yml up -d and go to the next step. Otherwise open the fuuz-sim app, download gateway.compose.yml and broker.compose.yml and start them: docker network create --subnet 172.30.0.0/24 plant-floor, then docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d and docker compose -p fuuz-sims-broker -f broker.compose.yml up -d.",
+        "text": "Download the fuuz-sim app for your computer from the latest release and open it. Its dashboard is http://localhost:4880.",
         "image": ""
       },
       {
-        "text": "Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. Pick your tenant, keep the suggested gateway user email and click Create/Log in user. It pairs as sims-gateway, once per tenant.",
+        "text": "In the dashboard, open All simulators, Install and update, install the simulators you want and turn them on. This works without Docker, a gateway or Fuuz.",
         "image": ""
       },
       {
-        "text": "In the fuuz-sim app, pick simulators or a bundle in the setup wizard and turn them on in the dashboard.",
+        "text": "To send the data to Fuuz, download gateway.compose.yml from the release and start the gateway in Docker: docker network create --subnet 172.30.0.0/24 plant-floor, then docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d. Open it at http://localhost:5990 and sign in with your Fuuz email, password and domain. Pick your tenant, keep the suggested gateway user email and click Create/Log in user. It pairs as sims-gateway, once per tenant.",
         "image": ""
       },
       {
-        "text": "For each simulator, copy its Fuuz package's install URL from the fuuz-sim app and install it in Fuuz under Package Management, Fuuz Packages, Manual Installation, Install From URL. Its dashboard shows live values.",
+        "text": "With the gateway paired, copy each simulator's Fuuz package install URL from the fuuz-sim app and install it in Fuuz under Package Management, Fuuz Packages, Manual Installation, Install From URL. Its dashboard shows live values.",
         "image": ""
       }
     ],
