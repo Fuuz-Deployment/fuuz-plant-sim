@@ -21,6 +21,7 @@ import { once } from 'node:events';
 import { tenantHost, apiUrl, dashboardUrl, packageManagementUrl, installUrl, sourceRepo, packageState, keyStore, compareVersions, cleanKey, sameServer, DEFAULT_PACKAGE_BASE } from './fuuz.mjs';
 import { localHost, fromTailscale, tailscaleName, IN_DOCKER } from './local.mjs';
 import { gatewayPage, gatewayProbe } from './setup.mjs';
+import { instancesOf, instancePort } from './scenarios.mjs';
 import { trimLog, tailFile, readJson, writeJson } from './files.mjs';
 import { leftover, writeRun } from './leftover.mjs';
 import { isWorkFolder, installedRelease, missingLoopback, loopbackCommands, releaseSource, defaultReleaseSource, BROKER } from './release.mjs';
@@ -209,7 +210,7 @@ export function privilegedFix({ port, exe, platform = process.platform, sim = nu
 }
 const APP_EXE = exe => path.basename(String(exe || 'the program'));
 
-const canConnect = (host, port, ms = 500) => new Promise(res => {
+export const canConnect = (host, port, ms = 500) => new Promise(res => {
   const s = net.connect({ host, port });
   const done = v => { clearTimeout(t); s.destroy(); res(v); };
   const t = setTimeout(() => done(false), ms);
@@ -377,6 +378,8 @@ export class SimManager {
       return {
         portsMoved: s.portsMoved || [], lowPorts: low, privileged: refused ? this.privilegedFix(refused.port, s.id) : null,
         id: s.id, title: s.title, short: s.short, ui: s.ui, ports: s.ports, dir: s.dir, bundles: s.bundles, needs: s.needs,
+        /* for the MCP tools: each instance's page port, and the addresses its ports may listen on */
+        instances: instancesOf(s).flatMap(i => { try { return [{ id: i, ui: instancePort(s, i) }]; } catch { return []; } }), hosts: listenHosts(s.env),
         from: s.from || 'release', suite: s.suite || null, release: s.release || null, version: s.version || null,
         setupNeeds: await setupNeeds(s),
         uiUrl: pageBase + ':' + s.ui, dashboardRoute: s.fuuz?.dashboardRoute || null,

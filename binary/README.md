@@ -335,6 +335,16 @@ To turn it off: empty the name, and run `tailscale serve reset`, which removes e
 - **Tools**: the plant tools, the scenario tools (Scenarios above) and the Fuuz tools (`src/fuuz-tools.mjs`):
   `list_tenants`, `fuuz_packages` and `set_simulator_tenant`. The last two groups ask the running Kōjō (`--hub-port`,
   default 4880), which holds the API keys, so no key reaches the assistant.
+- **Simulator tools** (`src/sim-tools.mjs`): `check_connection` answers "why does my data not arrive?": it follows the
+  path from a simulator (or the plant engine) to Fuuz, says where it stops and how to fix it, and looks only at Kōjō's
+  own simulators, ports, broker, gateway, tunnel and tenants. `list_simulators`, `start_simulator` and
+  `stop_simulator`; `install_simulator`, which installs nothing until it is called with `confirmed`, after the user
+  agreed; `simulator_values` and `simulator_log` for any running simulator.
+- **Historian tools** (`src/historian-tools.mjs`), read-only: `historian_status`, `historian_tags`,
+  `historian_history` (one tag over a time range, with statistics), `historian_latest`, `historian_events` and
+  `historian_query` (one read-only SQL statement). They find the running Plant historian simulator through Kōjō and
+  use only InfluxDB's `query_sql` route, which refuses anything that writes. Ask, for example, "show the vibration of
+  BIW-CV03 for the last 2 hours".
 
 ## Cloud tunnel (phase 1)
 A Fuuz **cloud** connector (an HTTP connection with a Bearer Token field) can read the HTTP simulators running in
