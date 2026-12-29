@@ -57,7 +57,7 @@ the link is down. Local collection never stops, because edge flows run on the ga
 | plant-sim OPC UA / control API | 4850 / 4851 | ACE sim owns 4840-4842 |
 | collector (local stand-in for Sub A, profile `local-collect`) | 4852 | |
 | analytics harness | 4853 | |
-| netctl (WAN cut/restore) | 4860 | published on the gateway service (it shares the gateway's netns) |
+| netctl (WAN cut/restore) | 4860 | published on the gateway service, on this computer only (it shares the gateway's netns) |
 | QuestDB HTTP+ILP / PG / health | `${QDB_HTTP_PORT:-9000}` / 8812 / 9003 | |
 | Console UI | **8085** | ACE UI 8081, SigNoz 8080 |
 | **Fuuz gateway** | **5700-5750** | profile `gateway`. Port set in `.gatewaydata/appData/config.json`. ACE is 5500, parity-lab 5600. |
