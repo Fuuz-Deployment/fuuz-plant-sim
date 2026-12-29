@@ -8,6 +8,7 @@
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -23,7 +24,7 @@ const BASE = 'http://localhost:' + dash;
 
 let failed = 0;
 const check = (ok, what, detail = '') => { failed += !ok; console.log((ok ? 'ok    ' : 'FAIL  ') + what + (detail ? ': ' + detail : '')); };
-const get = async p => (await fetch(BASE + p)).json();
+const get = async p => { const r = await fetch(BASE + p); if (!r.ok) { throw new Error(p + ' ' + r.status); } return r.json(); };
 const post = async (p, body = {}) => { const r = await fetch(BASE + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE }, body: JSON.stringify(body) }); return { ok: r.ok, ...await r.json() }; };
 const until = async (test, seconds) => {
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await new Promise(r => setTimeout(r, 500))) { const v = await test().catch(() => null); if (v) { return v; } }
@@ -47,7 +48,12 @@ try {
 
   for (const s of await sims()) { await post('/api/hub/sims/' + s.id + '/ports', { map: Object.fromEntries(s.ports.map(p => [p, p + Number(opt.shift)])) }); }
   const refused = {};
-  await Promise.all((await sims()).map(async s => { const r = await post('/api/hub/sims/' + s.id + '/start'); if (!r.ok) { refused[s.id] = r.error; } }));
+  const broker = await new Promise(r => { const s = net.connect(1883, '127.0.0.1', () => { s.destroy(); r(true); }).on('error', () => r(false)); });
+  await Promise.all((await sims()).map(async s => {
+    if (broker && s.needs.includes('broker')) { refused[s.id] = 'a broker runs here, and this one would push another Kōjō\'s same client off it'; return; }
+    const r = await post('/api/hub/sims/' + s.id + '/start');
+    if (!r.ok) { refused[s.id] = r.error; }
+  }));
   await until(async () => (await sims()).every(s => refused[s.id] || settled(s)), 90);
   const running = (await sims()).filter(s => s.state === 'running');
   for (const s of (await sims()).filter(x => x.state !== 'running')) {

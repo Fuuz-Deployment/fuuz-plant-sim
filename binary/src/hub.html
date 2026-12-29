@@ -795,7 +795,7 @@ const RENDER = {
       body = '<p class="lead">An AI assistant can build plants, run them and inject failures through <code>fuuz-sim mcp</code>, an MCP server over stdio. The assistant starts it on its own; keep ' + esc(APP) + ' running for the live tools.</p><div class="steps">' +
         '<div><h2>Claude Code</h2><ol><li>In a terminal, run:' + copyBox(m.claudeCode) + '</li><li>Start Claude Code and check it is listed: <code>/mcp</code>.</li><li>Ask, for example: ' + esc(m.example) + '</li></ol></div>' +
         '<div><h2>Claude Desktop</h2><ol><li>Open Settings › Developer › Edit Config. It opens <code>' + esc(m.desktopConfigPath) + '</code>.</li><li>Add this to it (merge into <code>mcpServers</code> if it has one):' + copyBox(m.desktopJson) + '</li><li>Quit and reopen Claude Desktop. fuuz-sim shows under the tools icon.</li></ol></div>' +
-        '<div><h2>Other MCP clients (stdio)</h2><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>No environment or network settings. Protocol versions: ' + esc(m.protocolVersions.join(', ')) + '.</li></ol></div></div>';
+        '<div><h2>Other MCP clients (stdio)</h2><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>' + (m.env ? 'Environment:' + copyBox(Object.entries(m.env).map(([k, v]) => k + '=' + v).join('\n')) : 'No environment settings.') + '</li><li>Protocol versions: ' + esc(m.protocolVersions.join(', ')) + '.</li></ol></div></div>';
     }
     return cardFrame(r, head, body);
   },

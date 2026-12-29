@@ -99,6 +99,7 @@ try {
   assert.ok(/^claude mcp add fuuz-sim --env \S*FUUZ_SIM_HOME=.* -- /.test(setup.claudeCode) && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();
   assert.match(page, /<div id="root">|<script/i, 'console index.html');
+  assert.match(page, /<html data-standalone /, 'the console leaves out what only the Docker stack has');
   const info = await json(CONSOLE + '/api/hub/info');
   assert.equal(info.app, 'fuuz-sim');
   const hubSims = await json(CONSOLE + '/api/hub/sims');

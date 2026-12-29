@@ -173,7 +173,13 @@ export function consoleServer({ uiDir, api, hub = null, licences = null }) {
     }
     let f = path.join(uiDir, path.normalize(decodeURIComponent(url.pathname)).replace(/^([/\\])+/, ''));
     if (!f.startsWith(uiDir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { f = index; }
-    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': f === index ? 'no-cache' : 'max-age=31536000, immutable' });
+    if (f === index) {
+      /* the console leaves out what only the Docker stack has: the historian and the analytics (ui/src/lib/api.js) */
+      res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-cache' });
+      res.end(fs.readFileSync(index, 'utf8').replace('<html ', '<html data-standalone '));
+      return;
+    }
+    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=31536000, immutable' });
     fs.createReadStream(f).pipe(res);
   });
 }

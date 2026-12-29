@@ -13,22 +13,22 @@ import { Icon, Badge } from './components/ui.jsx';
 import { RefreshContext, REFRESH_OPTIONS, pollMs } from './lib/refresh.js';
 import { ThemeContext, initialTheme, applyTheme, chosenTheme } from './lib/theme.js';
 import { useLiveState, useSimClock } from './lib/live.js';
-import { sim } from './lib/api.js';
+import { sim, standalone } from './lib/api.js';
 import { clock, day, sameDay, timeFactor } from './lib/format.js';
 
 /* THE TAB REGISTRY. Adding a view is one entry here plus one file in tabs/. The shell knows nothing
  * about any particular view; each tab owns its loading and its failure handling, so one dead
  * service degrades one tab instead of blanking the console.
  *
- * `ready: false` entries are not built yet (Gateway is Phase F). They are NOT shown in the nav (no
+ * `ready: false` entries are not built yet (Gateway is Phase F) or not in the Kōjō app. They are NOT shown in the nav (no
  * dead tabs) and a deep link to one lands on the Plant tab. Scenarios is last: it is ground truth. */
 export const TABS = [
   { id: 'plant',     label: 'Plant',         component: Plant, ready: true },
   { id: 'floor',     label: 'Floor',         component: Floor, ready: true },
   { id: 'workunit',  label: 'WorkUnit',      component: WorkUnit,  ready: true },
-  { id: 'historian', label: 'Historian',     component: Historian, ready: true },
-  { id: 'analytics', label: 'Analytics',     component: Analytics, ready: true },
-  { id: 'link',      label: 'Link & buffer', component: Link,      ready: true },
+  { id: 'historian', label: 'Historian',     component: Historian, ready: !standalone },
+  { id: 'analytics', label: 'Analytics',     component: Analytics, ready: !standalone },
+  { id: 'link',      label: 'Link & buffer', component: Link,      ready: !standalone },
   { id: 'scenarios', label: 'Scenarios',     component: Scenarios, ready: true },
   { id: 'gateway',   label: 'Gateway',       ready: false, phase: 'F', about: 'Phase F: device and subscription status' }
 ];

@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useConsole } from '../lib/console.js';
 import { usePoll } from '../lib/refresh.js';
-import { sim, harness } from '../lib/api.js';
+import { sim, harness, standalone } from '../lib/api.js';
 import { useTrend } from '../lib/useTrend.js';
 import { RESOLUTIONS, quality } from '../lib/qdb.js';
 import { int, one, unit as fmtUnit, clock } from '../lib/format.js';
@@ -44,7 +44,7 @@ function Head({ code, summary, children }) {
       <div className="page-head">
         <div>
           <h1>{code}{summary ? <span className="faint" style={{ fontSize: 18, marginLeft: 12 }}>{summary.name}</span> : null}</h1>
-          <div className="question">How is this machine running, and why? Live values, history, health and its PLC traffic.</div>
+          <div className="question">How is this machine running, and why? {standalone ? 'Live values and its PLC traffic.' : 'Live values, history, health and its PLC traffic.'}</div>
         </div>
         {children ? <div className="actions">{children}</div> : null}
       </div>
@@ -56,7 +56,7 @@ function Body({ code, summary, machines, range, setRoute }) {
   const { live } = useConsole();
   const detail = usePoll(() => sim.machine(code), [code]);
   const tags = usePoll(() => sim.tags({ workunit: code }), [code]);
-  const health = usePoll(() => harness.healthTable(code), [code], { service: 'analytics harness' });
+  const health = usePoll(() => (standalone ? Promise.resolve(null) : harness.healthTable(code)), [code], { service: 'analytics harness' });
   const plant = usePoll(() => sim.plant(), []);
   const moduleName = useMemo(() => new Map((plant.data?.nodes || []).map(n => [n.code, n.name])), [plant.data]);
   const numeric = useMemo(() => (tags.data || []).filter(t => NUMERIC.has(t.dataType) && !t.signal.startsWith('PLC/') && !t.signal.startsWith('Events/') && t.signal !== 'Status/State'), [tags.data]);
@@ -69,7 +69,7 @@ function Body({ code, summary, machines, range, setRoute }) {
   const sel = picked || defaults;
   const selTags = sel.map(k => numeric.find(t => (t.signal === k && t.signal.startsWith('Status/')) || t.signal + '|' + t.module === k)).filter(Boolean);
   const simNow = live.state ? Date.parse(live.state.simTime) : null;
-  const trend = useTrend({ paths: selTags.length ? selTags.map(t => t.path) : null, rangeMs: range.ms, simNow, workunit: code });
+  const trend = useTrend({ paths: selTags.length && !standalone ? selTags.map(t => t.path) : null, rangeMs: range.ms, simNow, workunit: code });
   const toggle = t => {
     const k = t.signal.startsWith('Status/') ? t.signal : t.signal + '|' + t.module;
     setPicked(cur => { const c = cur || defaults; return c.includes(k) ? c.filter(x => x !== k) : [...c, k].slice(-6); });
@@ -83,16 +83,16 @@ function Body({ code, summary, machines, range, setRoute }) {
         <select className="select" value={code} onChange={e => setRoute(e.target.value, range.value)} aria-label="WorkUnit">
           {machines.map(m => <option key={m.code} value={m.code}>{m.code} · {m.name}</option>)}
         </select>
-        <Segmented label="Range" value={range.value} onChange={v => setRoute(code, v)} options={RANGES.map(r => ({ value: r.value, label: r.label, title: 'Last ' + r.label + ' of sim time' }))} />
+        {!standalone && <Segmented label="Range" value={range.value} onChange={v => setRoute(code, v)} options={RANGES.map(r => ({ value: r.value, label: r.label, title: 'Last ' + r.label + ' of sim time' }))} />}
       </Head>
 
       <div className="wu-top">
         <MachineTile m={summary} now={now} proc={plant.data?.machines?.find(m => m.code === code)?.process?.type} exception={exceptionRank(summary) !== null} />
-        <HealthCard rows={health.data} error={health.error} />
+        {!standalone && <HealthCard rows={health.data} error={health.error} />}
         <FactsCard m={summary} d={detail.data} />
       </div>
 
-      <section className="card" style={{ marginTop: 16 }} aria-label="Trends">
+      {!standalone && <section className="card" style={{ marginTop: 16 }} aria-label="Trends">
         <div className="card-head">
           <h2>Trends</h2>
           <span className="hint">{trend.data ? RESOLUTIONS.find(r => r.id === trend.data.res).label + ' resolution (auto for ' + range.label + ') · sim time · Bad samples ringed' : 'QuestDB'}</span>
@@ -110,7 +110,7 @@ function Body({ code, summary, machines, range, setRoute }) {
           ) : (selTags.length && !trend.error ? <div className="skeleton" style={{ height: 360, margin: 8 }} /> : null)}
           {trend.data?.series.some(s => s.data.truncated) ? <div className="faint" style={{ padding: '0 16px 8px', fontSize: 12 }}>Raw history was cut at 20,000 samples per signal; pick a shorter range for every sample.</div> : null}
         </div>
-      </section>
+      </section>}
 
       <div className="wu-bottom">
         <SignalsCard detail={detail.data} tags={tags.data} moduleName={moduleName} selected={new Set(sel)} keyOf={keyOf} onToggle={toggle} />
@@ -183,7 +183,7 @@ function SignalsCard({ detail, tags, moduleName, selected, keyOf, onToggle }) {
       </div>
       <div className="table-wrap" tabIndex={0} style={{ padding: 8, maxHeight: 560, overflowY: 'auto' }}>
         <table className="dense">
-          <thead><tr><th style={{ width: 52 }}>Trend</th><th>Signal</th><th className="r">Value</th><th>Unit</th><th>Quality</th></tr></thead>
+          <thead><tr>{!standalone && <th style={{ width: 52 }}>Trend</th>}<th>Signal</th><th className="r">Value</th><th>Unit</th><th>Quality</th></tr></thead>
           {order.map(g => (
             <tbody key={g || 'wu'}>
               <tr className="group-row"><td colSpan={5}>{g ? <><span className="mono">{g}</span> <span className="faint">{moduleName.get(g) || ''}</span></> : 'WorkUnit and status'}</td></tr>
@@ -193,7 +193,7 @@ function SignalsCard({ detail, tags, moduleName, selected, keyOf, onToggle }) {
                 const ql = qName(s);
                 return (
                   <tr key={s.path}>
-                    <td>{can ? <input type="checkbox" aria-label={'Trend ' + s.name} checked={selected.has(keyOf(t))} onChange={() => onToggle(t)} /> : null}</td>
+                    {!standalone && <td>{can ? <input type="checkbox" aria-label={'Trend ' + s.name} checked={selected.has(keyOf(t))} onChange={() => onToggle(t)} /> : null}</td>}
                     <td className="mono" style={{ fontSize: 12 }}>{s.name}</td>
                     <td className="r num">{typeof s.value === 'number' ? (Number.isInteger(s.value) ? int(s.value) : one(s.value)) : typeof s.value === 'boolean' ? (s.value ? 'true' : 'false') : <span className="mono" style={{ fontSize: 11.5 }}>{String(s.value ?? '–').slice(0, 40)}</span>}</td>
                     <td className="faint">{fmtUnit(s.unit)}</td>
