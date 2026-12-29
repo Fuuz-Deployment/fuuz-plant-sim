@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { loadCatalog, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
+import { loadCatalog, catalogProblems, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
 import { FUNCTIONS } from '../../contracts/lib/expr.mjs';
 import { validateAll, CONTEXT_ROOTS } from '../../contracts/validate.mjs';
 import { SENSOR_FAULTS, OPCUA_LIMITS } from '../../sim/src/util.mjs';
@@ -69,9 +69,19 @@ function customTest(ctx, what) {
   return e => !ids.has(e.id);
 }
 
+/* the user's files that cannot be used: every list says so, with the file and what is wrong */
+const problemsOf = (ctx, cat) => catalogProblems(cat).map(p => ({ ...p, file: rel(ctx, p.file) }));
+const withProblems = (ctx, cat, res) => {
+  const problems = problemsOf(ctx, cat);
+  if (!problems.length) { return res; }
+  return { ...res, problems, text: res.text + '\n' + problems.map(p => 'PROBLEM ' + p.file + ': ' + p.message).join('\n') };
+};
+
 function needProfile(cat, id) {
   if (!id) { throw usageError('plant type id required'); }
   const p = cat.profiles.get(id);
+  const unread = p ? null : (cat.problems || []).find(x => x.kind === 'profile' && x.id === id);
+  if (unread) { throw new CliError('INVALID', EXIT.INVALID, 'plant type ' + id + ' cannot be used: ' + unread.message + ' (' + unread.file + ')'); }
   if (!p) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown plant type ' + id + ' (known: ' + [...cat.profiles.keys()].join(', ') + ')'); }
   return p;
 }
@@ -146,19 +156,22 @@ export async function schema(ctx) {
 
 /* ── catalogue ── */
 
+/* the names in a list that a user's file may hold in the wrong shape */
+const names = (list, key) => (Array.isArray(list) ? list.map(x => x?.[key]).filter(Boolean) : []);
+
 export async function archetypes(ctx) {
   const { opts } = ctx;
   const cat = catalog(ctx), custom = customTest(ctx, 'archetype');
   const data = [...cat.archetypes.values()]
     .filter(a => !opts.kind || a.kind === opts.kind)
-    .filter(a => !opts.industry || (a.industries || []).includes(opts.industry))
+    .filter(a => !opts.industry || (Array.isArray(a.industries) ? a.industries : []).includes(opts.industry))
     .map(a => ({
       id: a.id, kind: a.kind, name: a.name, industries: a.industries || [], file: rel(ctx, a._file), custom: custom(a),
-      params: Object.keys(a.params || {}), signals: (a.signals || []).map(s => s.name),
-      failureModes: (a.failureModes || []).map(f => f.id), description: a.description || ''
+      params: Object.keys(a.params || {}), signals: names(a.signals, 'name'),
+      failureModes: names(a.failureModes, 'id'), description: a.description || ''
     }));
-  const text = data.map(a => a.id.padEnd(26) + a.kind.padEnd(8) + String(a.signals.length).padStart(3) + ' signals ' + String(a.failureModes.length).padStart(2) + ' modes  ' + a.name).join('\n') + '\n' + data.length + ' archetypes';
-  return { data, text };
+  const text = data.map(a => a.id.padEnd(26) + String(a.kind).padEnd(8) + String(a.signals.length).padStart(3) + ' signals ' + String(a.failureModes.length).padStart(2) + ' modes  ' + a.name).join('\n') + '\n' + data.length + ' archetypes';
+  return withProblems(ctx, cat, { data, text });
 }
 
 export async function archetype(ctx) {
@@ -189,7 +202,7 @@ export async function types(ctx) {
   }));
   const text = data.map(t => t.id.padEnd(20) + (t.custom ? 'custom ' : t.bound ? 'bound  ' : 'UNBOUND') + '  ' +
     Object.entries(t.sizes).map(([s, c]) => s + ': ' + (c.error ? 'ERROR ' + c.error : c.machines + ' machines, ' + c.tags + ' tags')).join(' | ')).join('\n');
-  return { data, text };
+  return withProblems(ctx, cat, { data, text });
 }
 
 export async function profile(ctx) {
@@ -226,6 +239,9 @@ export async function preview(ctx) {
 
 /* ── checks ── */
 
+/* checking one plant: the user's other files that cannot be used are said beside the result, not as its errors */
+const otherProblems = (ctx, cat, id) => { const problems = problemsOf(ctx, cat).filter(p => p.kind !== 'profile' || p.id !== id); return problems.length ? { problems } : {}; };
+
 function check(ctx, only, { lint = false, strict = false } = {}) {
   const cat = catalog(ctx);
   if (only) { needProfile(cat, only); }
@@ -250,7 +266,7 @@ function check(ctx, only, { lint = false, strict = false } = {}) {
     ...errors.map(e => 'ERROR ' + (e.where ? e.where + ': ' : '') + e.message),
     '', errors.length ? errors.length + ' error(s)' : (failed ? warnings.length + ' warning(s) (--strict)' : 'valid' + (warnings.length ? ', ' + warnings.length + ' warning(s)' : ''))
   ].join('\n');
-  return { data, text, exit: failed ? EXIT.INVALID : EXIT.OK, ...(failed ? { error: { code: 'INVALID', message: errors.length ? errors.length + ' error(s)' : warnings.length + ' warning(s) under --strict' } } : {}) };
+  return { data, text, ...(only && otherProblems(ctx, cat, only)), exit: failed ? EXIT.INVALID : EXIT.OK, ...(failed ? { error: { code: 'INVALID', message: errors.length ? errors.length + ' error(s)' : warnings.length + ' warning(s) under --strict' } } : {}) };
 }
 
 export async function validate(ctx) { return check(ctx, ctx.opts.profile || ctx.args[0] || null); }
@@ -308,7 +324,7 @@ export async function scaffold(ctx) {
   const cat = catalog(ctx);
   if (what === 'plant') {
     guardShipped(ctx, cat.profiles.get(id), 'plant', id);
-    if (cat.profiles.has(id) && !opts.force) { throw exists(ctx, 'plant', id); }
+    if ((cat.profiles.has(id) || fs.existsSync(profileFile(ctx, id))) && !opts.force) { throw exists(ctx, 'plant', id); }
     let prof;
     if (opts.from) {
       const src = needProfile(cat, opts.from);
@@ -324,7 +340,7 @@ export async function scaffold(ctx) {
   const src = cat.archetypes.get(opts.from);
   if (!src) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown archetype ' + opts.from); }
   guardShipped(ctx, cat.archetypes.get(id), 'archetype', id);
-  if (cat.archetypes.has(id) && !opts.force) { throw exists(ctx, 'archetype', id); }
+  if ((cat.archetypes.has(id) || fs.existsSync(archetypeFile(ctx, id))) && !opts.force) { throw exists(ctx, 'archetype', id); }
   const arch = { ...strip(src), id, name: opts.name || src.name + ' (copy)' };
   const file = writeNew(ctx, archetypeFile(ctx, id), arch);
   return { data: { created: [file], archetype: id, from: opts.from }, text: 'created ' + file };
@@ -384,7 +400,9 @@ export async function remove(ctx) {
   const [what, id] = ctx.args;
   if (!['plant', 'archetype'].includes(what) || !id) { throw usageError('delete <plant|archetype> <id>'); }
   const cat = catalog(ctx);
-  const entry = what === 'plant' ? cat.profiles.get(id) : cat.archetypes.get(id);
+  /* a file of the user's that does not load can be deleted too */
+  const unread = cat.problems.find(p => p.kind === (what === 'plant' ? 'profile' : 'archetype') && p.id === id);
+  const entry = (what === 'plant' ? cat.profiles.get(id) : cat.archetypes.get(id)) || (unread && { id, _file: unread.file, _custom: true });
   if (!entry) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown ' + what + ' ' + id); }
   guardShipped(ctx, entry, what, id);
   if (what === 'archetype') {

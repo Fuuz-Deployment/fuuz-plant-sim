@@ -23,6 +23,10 @@ Two ways in:
   reads the vocabulary, builds a plant into `<data>/plants/`, validates it, starts it on the running
   sim and injects failures to show they work. The console lists the new plant without a restart.
 
+A file in `<data>/plants/` that cannot be used (not valid JSON, a part missing, an id that a shipped plant has)
+never stops the app or hides the other plants. The Plant engine page, the console's Plant page, the MCP tools and
+the log name the file and what is wrong with it.
+
 | | Default |
 |---|---|
 | dashboard | http://localhost:4880 (`--port`); the console is http://localhost:4880/console |

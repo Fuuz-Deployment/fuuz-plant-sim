@@ -128,6 +128,44 @@ function mergeSpec(archetype, spec) {
   };
 }
 
+const SIZES = ['S', 'M', 'L'];
+const isObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const listOf = (x, key) => x === undefined || (Array.isArray(x) && x.every(e => isObj(e) && typeof e[key] === 'string'));
+
+/*
+ * What keeps a document from being read at all, in the user's words (null: nothing). Not a schema check
+ * (validate.mjs does that): only the shape that resolvePlant and the lists of plants and archetypes rely on.
+ */
+export function shapeProblem(kind, doc) {
+  if (!isObj(doc)) { return 'the file must hold one JSON object ({ ... })'; }
+  if (typeof doc.id !== 'string' || !doc.id) { return '"id" is missing or not a text'; }
+  if (kind === 'archetype') {
+    if (doc.kind !== 'machine' && doc.kind !== 'module') { return '"kind" must be "machine" or "module"'; }
+    for (const [k, key] of [['signals', 'name'], ['failureModes', 'id'], ['alarms', 'id']]) {
+      if (!listOf(doc[k], key)) { return '"' + k + '" must be a list of objects that each have "' + key + '"'; }
+    }
+    return doc.params === undefined || isObj(doc.params) ? null : '"params" must be an object';
+  }
+  if (!isObj(doc.sizes) || !SIZES.some(s => doc.sizes[s])) { return '"sizes" is missing or has none of S, M and L'; }
+  for (const s of SIZES) { if (doc.sizes[s] && doc.sizes[s].include !== '*' && !Array.isArray(doc.sizes[s].include)) { return 'size ' + s + ' needs "include": "*" or a list of node keys'; } }
+  if (!Array.isArray(doc.tree)) { return '"tree" is missing or not a list'; }
+  const node = n => {
+    if (!isObj(n) || typeof n.key !== 'string') { return 'every node of "tree" must be an object with a "key"'; }
+    for (const part of ['machine', 'module']) {
+      const m = n[part];
+      if (m === undefined) { continue; }
+      if (!isObj(m) || typeof m.archetype !== 'string') { return 'node ' + n.key + ': "' + part + '" needs an "archetype"'; }
+      if (part === 'machine' && (!isObj(m.process) || typeof m.process.type !== 'string')) { return 'node ' + n.key + ': "machine" needs a "process" with a "type"'; }
+      for (const [k, key] of [['signals', 'name'], ['failureModes', 'id'], ['alarms', 'id']]) { if (!listOf(m[k], key)) { return 'node ' + n.key + ': "' + k + '" must be a list of objects that each have "' + key + '"'; } }
+    }
+    if (n.children !== undefined && !Array.isArray(n.children)) { return 'node ' + n.key + ': "children" must be a list'; }
+    for (const c of n.children || []) { const p = node(c); if (p) { return p; } }
+    return null;
+  };
+  for (const n of doc.tree) { const p = node(n); if (p) { return p; } }
+  return null;
+}
+
 /* Node keys included by a size preset: listed keys + their ancestors + all their descendants. */
 export function includedKeys(profile, size) {
   const preset = profile.sizes[size];
@@ -155,7 +193,10 @@ export function includedKeys(profile, size) {
  *   binding: optional; without it, codes = node keys and status = 'unbound' (picker preview)
  */
 export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }) {
-  const arch = archetypes instanceof Map ? archetypes : new Map(Object.entries(archetypes));
+  const bad = shapeProblem('profile', profile);
+  if (bad) { throw new Error(bad); }
+  const all = archetypes instanceof Map ? archetypes : new Map(Object.entries(archetypes));
+  const arch = { get: id => { const a = all.get(id), p = a && shapeProblem('archetype', a); if (p) { throw new Error('archetype ' + id + ': ' + p); } return a; } };
   const include = includedKeys(profile, size);
   const bind = key => {
     if (!binding) { return { code: key, status: 'unbound' }; }
@@ -299,43 +340,71 @@ export function resolvePlant({ profile, archetypes, binding = null, size = 'M' }
  * not reuse an id an earlier one has: that entry is skipped and listed in conflicts, so a custom file
  * can never change a shipped plant or archetype. Each entry carries _root (its folder) and _custom
  * (true when it came from a later root). The hierarchy snapshot comes from the first root only.
+ *
+ * One bad file in a later root never hides the rest: a file that cannot be read, has no id or reuses an id
+ * is left out and listed in problems [{ kind, id, file, message }], for the user to correct. id is the
+ * folder or file name. A bad file in the first root throws: the installation or the checkout is broken.
  */
+const unreadable = e => (e instanceof SyntaxError ? 'not valid JSON (' + e.message + ')' : 'cannot be read (' + (e.code || e.message) + ')');
+
 export function loadCatalog(root) {
   const roots = Array.isArray(root) ? root : [root];
-  const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
+  const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(f + ': ' + unreadable(e)); } };
   const archetypes = new Map();
   const profiles = new Map();
   const bindings = new Map();
   const conflicts = [];
-  const add = (map, id, entry, what) => {
-    if (map.has(id)) { conflicts.push({ kind: what, id, file: entry._file, existing: map.get(id)._file }); return; }
-    map.set(id, entry);
+  const problems = [];
+  const add = (map, what, file, name, meta, key = 'id') => {
+    let doc;
+    try { doc = JSON.parse(fs.readFileSync(file, 'utf8')); }
+    catch (e) {
+      if (!meta._custom) { throw new Error(file + ': ' + unreadable(e)); }
+      problems.push({ kind: what, id: name, file, message: unreadable(e) });
+      return;
+    }
+    if (meta._custom && (!isObj(doc) || typeof doc[key] !== 'string' || !doc[key])) {
+      problems.push({ kind: what, id: name, file, message: isObj(doc) ? '"' + key + '" is missing or not a text' : 'the file must hold one JSON object ({ ... })' });
+      return;
+    }
+    const id = doc[key], first = map.get(id);
+    if (first) {
+      conflicts.push({ kind: what, id, file, existing: first._file });
+      if (meta._custom) { problems.push({ kind: what, id: name, file, message: 'its id ' + id + ' is already used by ' + (first._custom ? first._file : 'one that ships with the simulator') + ': give it another id' + (what === 'binding' ? '' : ' and rename its ' + (what === 'profile' ? 'folder' : 'file') + ' to match') }); }
+      return;
+    }
+    map.set(id, { ...doc, _file: file, ...(what === 'profile' ? { _dir: name } : {}), ...meta });
   };
   roots.forEach((r, i) => {
     const meta = { _root: r, _custom: i > 0 };
     const aDir = path.join(r, 'profiles', '_archetypes');
     if (fs.existsSync(aDir)) {
       for (const f of fs.readdirSync(aDir).filter(x => x.endsWith('.json')).sort()) {
-        const a = readJson(path.join(aDir, f));
-        add(archetypes, a.id, { ...a, _file: path.join(aDir, f), ...meta }, 'archetype');
+        add(archetypes, 'archetype', path.join(aDir, f), f.slice(0, -5), meta);
       }
     }
     const pDir = path.join(r, 'profiles');
     if (i === 0 || fs.existsSync(pDir)) {
       for (const d of fs.readdirSync(pDir).filter(x => !x.startsWith('_')).sort()) {
         const f = path.join(pDir, d, 'profile.json');
-        if (fs.existsSync(f)) { const p = readJson(f); add(profiles, p.id, { ...p, _file: f, _dir: d, ...meta }, 'profile'); }
+        if (fs.existsSync(f)) { add(profiles, 'profile', f, d, meta); }
       }
     }
     const bDir = path.join(r, 'hierarchy', 'bindings');
     if (fs.existsSync(bDir)) {
       for (const f of fs.readdirSync(bDir).filter(x => x.endsWith('.json')).sort()) {
-        const b = readJson(path.join(bDir, f));
-        add(bindings, b.plantType, { ...b, _file: path.join(bDir, f), ...meta }, 'binding');
+        add(bindings, 'binding', path.join(bDir, f), f.slice(0, -5), meta, 'plantType');
       }
     }
   });
   const snapFile = path.join(roots[0], 'hierarchy', 'mesIsa95.equipment.json');
   const snapshot = fs.existsSync(snapFile) ? readJson(snapFile) : null;
-  return { archetypes, profiles, bindings, snapshot, conflicts };
+  return { archetypes, profiles, bindings, snapshot, conflicts, problems };
+}
+
+/* problems, and with them the user's own files that load but have a shape nothing can use */
+export function catalogProblems(cat) {
+  const shaped = [['archetype', cat.archetypes], ['profile', cat.profiles]].flatMap(([kind, map]) => [...map.values()].filter(e => e._custom)
+    .map(e => ({ kind, id: e.id, file: e._file, message: shapeProblem(kind, e) })).filter(p => p.message));
+  return [...(cat.problems || []), ...shaped];
 }

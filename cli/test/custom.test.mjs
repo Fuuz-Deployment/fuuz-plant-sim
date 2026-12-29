@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { run, EXIT } from '../src/cli.mjs';
 import { loadCatalog } from '../../contracts/lib/resolve.mjs';
-import { plantTypes } from '../../sim/src/plant.mjs';
+import { plantProblems, plantTypes, loadPlant } from '../../sim/src/plant.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -71,7 +71,7 @@ test('a file in the custom folder that reuses a shipped id is ignored and report
   assert.equal(cat.conflicts.length, 1);
   const v = await cli(['validate']);
   assert.equal(v.code, EXIT.INVALID);
-  assert.ok(v.doc.data.errors.some(e => /already has/.test(e.message)));
+  assert.ok(v.doc.data.errors.some(e => /already used/.test(e.message)));
 });
 
 test('save writes whole documents, keeps invalid ones and says why; delete removes them', async () => {
@@ -103,3 +103,43 @@ test('save writes whole documents, keeps invalid ones and says why; delete remov
   assert.ok(!fs.existsSync(path.join(dir, 'profiles', 'line-2')));
   assert.equal((await cli(['delete', 'archetype', 'bigCompressor'])).code, EXIT.OK);
 });
+
+/* one file of the user's that cannot be used: everything else still lists, checks and starts, and the user is told which file and why */
+const BAD_FILES = {
+  'broken JSON': ['profile', '{ "id": "bad", ', /not valid JSON/], 'an empty file': ['profile', '', /not valid JSON/], null: ['profile', 'null', /one JSON object/], 'a list': ['profile', '[]', /one JSON object/],
+  'no id': ['profile', '{"name":"x"}', /"id" is missing/], 'only an id': ['profile', '{"id":"bad"}', /"sizes" is missing/], 'no tree': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}}}', /"tree" is missing/],
+  'a null node': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[null]}', /every node/], 'a machine without a process': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[{"key":"A","machine":{"archetype":"chiller"}}]}', /node A: "machine" needs a "process"/],
+  'an id that ships': ['profile', '{"id":"metal-fab"}', /already used by one that ships/],
+  'an archetype with only an id': ['archetype', '{"id":"bad"}', /"kind" must be/], 'a broken archetype': ['archetype', '{', /not valid JSON/], 'an archetype with a null signal': ['archetype', '{"id":"bad","kind":"machine","signals":[null]}', /"signals" must be a list/], 'a broken binding': ['binding', '{', /not valid JSON/]
+};
+for (const [name, [kind, text, why]] of Object.entries(BAD_FILES)) {
+  test('a malformed file hides nothing else and is reported: ' + name, async () => {
+    const { dir, cli } = custom();
+    assert.equal((await cli(['new', 'plant', 'good'])).code, EXIT.OK);
+    const file = path.join(dir, ...{ profile: ['profiles', 'bad', 'profile.json'], archetype: ['profiles', '_archetypes', 'bad.json'], binding: ['hierarchy', 'bindings', 'bad.json'] }[kind]);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+    const roots = [REPO, dir];
+
+    const problems = plantProblems(roots);
+    assert.equal(problems.length, 1, JSON.stringify(problems));
+    assert.deepEqual([problems[0].kind, problems[0].id, problems[0].file], [kind, 'bad', file]);
+    assert.match(problems[0].message, why);
+
+    const ids = plantTypes(roots).types.map(t => t.id);
+    assert.ok(ids.includes('good') && ids.includes('metal-fab'), ids.join());
+    assert.ok(loadPlant(roots, 'good', 'S').plant.machines.length > 0);
+    for (const args of [['types'], ['archetypes'], ['lint', '--profile', 'good']]) {
+      const r = await cli(args);
+      assert.equal(r.code, EXIT.OK, args + ' ' + JSON.stringify(r.doc.error || r.doc.data.errors));
+      assert.match(r.doc.problems[0].message, why);
+    }
+    if (kind !== 'binding') { assert.equal((await cli(['validate'])).code, EXIT.INVALID); }
+    if (kind === 'profile') {
+      assert.throws(() => loadPlant(roots, 'bad', 'S'), e => e.status === 400 || e.status === 404);
+      if (!text.includes('metal-fab')) { assert.equal((await cli(['new', 'plant', 'bad'])).doc.error.code, 'EXISTS', 'never overwritten by accident'); }
+      assert.equal((await cli(['delete', 'plant', 'bad'])).code, EXIT.OK);
+      assert.deepEqual(plantProblems(roots), []);
+    }
+  });
+}
