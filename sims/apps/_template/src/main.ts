@@ -8,7 +8,6 @@ import { startSim } from '@fuuz-sims/sdk';
 import type { ApiMeta, SimContext, StartSimOptions, Tag } from '@fuuz-sims/sdk';
 import { startServer } from './server/index.ts';
 import type { TemplateServer } from './server/index.ts';
-import { equipment } from './equipment.ts';
 
 const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
 const PROTOCOL_PORT = +(process.env['PROTOCOL_PORT'] || 7000);
@@ -47,7 +46,7 @@ export async function main(overrides: MainOverrides = {}): Promise<SimContext & 
     defaultPreset: 'example-device',
     validateAddress,
     meta,
-    equipment,
+    equipment: { unit: 'cell', kind: 'process' },   /* its kind of machine; a function of the tag when there are several (core API.md, Irregularity) */
     ...overrides
   });
   const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? PROTOCOL_PORT });

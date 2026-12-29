@@ -224,7 +224,7 @@ export class Factory {
     const iv = +this.settings().publishIntervalMs || 10000;
     this.sending = this.changed; this.changed = { spb: new Set(), uns: new Set() };   /* a change during the cycle goes in the next one */
     /* every edge node and device has its own schedule: they do not all send in the same millisecond. A late publish is
-       followed by one sooner than the interval, which is due as well. */
+       followed by one sooner than the interval, which is due as well. The queue waits for them, so an alarm sent meanwhile is up to that much later. */
     const level = this.sim.irregularity(), spread = Math.min(1000, iv * 0.05) * level;
     const own = async (send: () => Promise<unknown>) => { if (spread) { await sleep(this.random.next() * spread); } await send(); };
     await Promise.all([

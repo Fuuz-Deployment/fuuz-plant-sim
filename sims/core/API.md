@@ -102,13 +102,14 @@ Returns `{ sim, api, port, store, presets, shutdown() }`. Only the first three a
 | `meta` | what the UI shows: `addressFields`, `identityFields`, `settingsFields` (`[{ key, label, type, options?, hint? }]`), `endpoints` (a list or `sim => [{ label, url }]`), `notes`, `postingTopic` |
 | `routes` | `(route, sim) => void`: the app's own `/api/...` routes |
 | `validateAddress(tag, { tags, settings })`, `validateIdentity(identity)`, `validateSettings(settings)` | the app's rules; each returns a list of messages |
-| `equipment(tag)` | the machine a tag belongs to, `{ unit, kind }` (`kind`: a key of `RHYTHMS`, `src/irregular.ts`); `null` = a controller clock, kept exact; without it the whole device is one machine |
+| `equipment` | `{ unit, kind }` for every tag, or `tag => { unit, kind }`: the machine a tag belongs to (`kind`: a key of `RHYTHMS`, `src/irregular.ts`); `null` = a controller clock, kept exact; without it the whole device is one machine |
 | `modelFactory(model, rng, sim)` | the app's own device model instead of the state model (`DeviceModel` in `src/model.ts`) |
 | `env`, `stateFile`, `uiPort`, `uiDir`, `handleSignals`, `clock` | overrides, mostly for tests; an environment variable wins over its option |
 
 | Environment | |
 |---|---|
-| `PRESET`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR`, `IRREGULARITY` | first boot only (no saved config yet) |
+| `PRESET`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR` | first boot only (no saved config yet) |
+| `IRREGULARITY` | `off`, `low`, `normal` (default) or `high`: first boot, and a saved config from before the setting |
 | `STATE_FILE` | the saved config; default `/data/config.json`, else `<app>/.data/config.json`. One that cannot be used is kept as `<file>.rejected-<time>` (the newest 5) and the preset starts |
 | `UI_PORT`, `UI_HOST` | default 8080 on 0.0.0.0, every address. Fuuz Kōjō sets 127.0.0.1, except for a page a Fuuz package reads |
 | `SIM_ALLOWED_ORIGINS`, `SIM_API_TOKEN` | see Access |
@@ -121,10 +122,13 @@ Returns `{ sim, api, port, store, presets, shutdown() }`. Only the first three a
 time like a real machine. Each machine has its own process clock: cycles run long and short, the rate drifts, and it
 waits a few seconds now and then, as its kind of equipment does. Its counters and signals follow that clock and stay in
 step; heartbeats, hours and energy keep exact time. Values arrive up to 45 % of their rate late, never early, and about
-every 7 minutes not at all for 1 to 4 s; rates below 200 ms are exact. A machine's behaviour repeats from `seed`. With
-`off` everything keeps exact time.
+every 7 minutes not at all for 1 to 4 s; rates below 200 ms are exact. The same `seed` gives the same behaviour
+from a start. With `off` everything keeps exact time.
 
-An app's own model uses `sim.pace(unit, kind).advance(dt)` for the seconds of work in `dt`, `sim.worked(unit, kind)` to
+In an expression `t` is the machine's own uneven clock and `dt` exact time. A tag that the app's own model writes is as
+uneven as that model: the building, label printer, historian and SAP ECC simulators set their own variation.
+
+An app's own model uses `sim.pace(unit, kind)`: `advance(dt)` for the seconds of work in `dt`, `share(dt)` for a rate, `sim.worked(unit, kind)` to
 keep step with the tags of a unit, and `sim.every(ms, fn)` in place of `setInterval` (the work must follow the time
 passed, not the calls).
 

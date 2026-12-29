@@ -203,7 +203,7 @@ export class Machine {
     this.cmdHist = [];
     this.stateName = 'Idle'; this.reason = null; this.stateSince = engine.now;
     this.producing = false;
-    this.speed = 0; this.targetSpeed = 0; this.speedLimit = Infinity;
+    this.speed = 0; this.targetSpeed = 0; this.speedLimit = Infinity; this.paceLimit = Infinity;
     this.nominal = 0;
     this.goodCount = 0; this.scrapCount = 0;
     this.runHours = 0;
@@ -568,9 +568,9 @@ export class Machine {
   _stripSpeed(dt) {
     this.nominal = num(this.fNominal(this.ctx));
     let target = this.nominal * (this.slow ? SLOW_FACTOR : 1);
-    target *= this.pace.advance(dt) / dt;
     if (target > this.speedLimit) { target = this.speedLimit; }
     this.targetSpeed = target;
+    target *= Math.min(this.pace.advance(dt) / dt, this.paceLimit);
     const accel = this.nominal / Math.max(0.001, this.proc.accelSec || 0.001);
     let sp = this.speed + accel * dt;
     if (sp > target) { sp = target; }
@@ -726,8 +726,10 @@ export class Machine {
     this.nominal = num(this.fNominal(this.ctx));
     let cpm = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (cpm > this.speedLimit) { cpm = this.speedLimit; }
-    const add = cpm * this.pace.advance(dt) / 60;
-    this.speed = this.targetSpeed = cpm * this.pace.runRate;   /* in a short wait for the next part the machine keeps its speed */
+    this.targetSpeed = cpm;
+    /* in a short wait for the next part the machine keeps its speed but does no work */
+    const add = cpm * Math.min(this.pace.advance(dt), this.paceLimit * dt) / 60;
+    this.speed = cpm * Math.min(this.pace.runRate, this.paceLimit);
     const start = this.cycleAcc;
     this.cycleAcc += add;
     const ppc = this.proc.partsPerCycle || 1;
@@ -756,8 +758,9 @@ export class Machine {
     this.nominal = num(this.fNominal(this.ctx));
     let rate = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (rate > this.speedLimit) { rate = this.speedLimit; }
-    rate *= this.pace.advance(dt) / dt;
-    this.speed = this.targetSpeed = rate;
+    this.targetSpeed = rate;
+    rate *= Math.min(this.pace.advance(dt) / dt, this.paceLimit);
+    this.speed = rate;
     this.flowAcc += rate * dt / 60;
     const n = Math.floor(this.flowAcc);
     if (n > 0) { this.flowAcc -= n; this._produce(n, t, null); }

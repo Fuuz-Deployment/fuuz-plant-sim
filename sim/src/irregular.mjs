@@ -4,11 +4,11 @@
  *
  *   Pace     a machine's process clock: advance(dt) turns dt seconds into the seconds of work done in them. The rate
  *            wanders from cycle to cycle and over the shift, and a cyclic machine now and then waits a few seconds for the
- *            next part, too short for it to report a stop. It is a function of (seed, machine, sim time) alone.
+ *            next part, too short for it to report a stop. At one setting it is a function of (seed, machine, sim time), for steps up to JUMP_S.
  *   ScanTiming   when a machine's signals are sampled: up to nearly half a step before the step ends, and now and then
  *            nothing for a moment; the next sample carries on where the process is by then.
  *
- * Both are also in sims/core/src/irregular.ts, with more kinds of equipment: change both.
+ * Both are also in sims/core/src/irregular.ts, with more kinds of equipment: change both (unit.irregular.test.mjs compares them).
  */
 
 /* cycle to cycle: relative sigma and how long a deviation lasts (s); the slow drift of the rate, the same way; the short
@@ -20,6 +20,7 @@ const RHYTHMS = {
 };
 const SEGMENT_S = 1;          /* the rate is redrawn once per simulated second */
 const MIN_RATE = 0.2, MAX_RATE = 1.8;
+const JUMP_S = 3600;          /* longer in one go is worked through evenly, not drawn second by second */
 
 export class Pace {
   constructor(rng, kind, level) {
@@ -33,7 +34,7 @@ export class Pace {
 
   /* dt simulated seconds → the seconds of work done in them (dt itself when irregularity is off) */
   advance(dt) {
-    if (!this.level()) { this.rate = this.runRate = 1; this.left = 0; return dt; }
+    if (!this.level() || dt > JUMP_S) { this.rate = this.runRate = 1; this.left = 0; return dt; }
     let work = 0, rest = dt;
     while (rest > 0) {
       if (this.left <= 1e-9) { this._segment(); }
@@ -71,6 +72,7 @@ function hash01(key, n) {
 const EXACT_MS = 200;                           /* a faster scan is taken as exact */
 const LATE = 0.12, LATE_MAX = 0.45;             /* of the interval: sigma at level 1, and the most */
 const GAP_EVERY_MS = 420000, GAP_MS = 1400, GAP_MAX_MS = 4000;
+const GAP_AHEAD_MS = 50 * GAP_EVERY_MS;         /* further ahead than any draw */
 
 export class ScanTiming {
   constructor(rng, level) { this.rng = rng; this.level = level; this.salt = Math.floor(rng.next() * 4294967296); this.gapAt = 0; this.gapEnd = 0; }
@@ -88,7 +90,7 @@ export class ScanTiming {
     const k = this.level();
     if (!k) { this.gapAt = 0; return false; }
     if (now < this.gapEnd && this.gapEnd - now <= GAP_MAX_MS) { return true; }
-    if (!this.gapAt || this.gapAt - now > 50 * GAP_EVERY_MS) { this.gapAt = now + this.rng.exp(GAP_EVERY_MS / k); return false; }   /* first use, or the clock was set back */
+    if (!this.gapAt || this.gapAt - now > GAP_AHEAD_MS) { this.gapAt = now + this.rng.exp(GAP_EVERY_MS / k); return false; }   /* first use, or the clock was set back */
     if (now < this.gapAt) { return false; }
     this.gapEnd = now + Math.min(GAP_MAX_MS, GAP_MS * Math.exp(0.5 * this.rng.normal()));
     this.gapAt = this.gapEnd + this.rng.exp(GAP_EVERY_MS / k);

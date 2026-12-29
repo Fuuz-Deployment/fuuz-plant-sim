@@ -2,6 +2,7 @@
    machine stay in step; values arrive late, never early, and catch up after a gap. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { Simulator, Rng, Pace, RHYTHMS, ScanTiming, repeatEvery, varied } from '../src/index.ts';
 
 const app = { id: 't', title: 'T', protocol: 'none', version: '0' };
@@ -30,6 +31,8 @@ test("off, and a config without the field, keep exact time", () => {
   assert.deepEqual(off.seen, none.seen);
   assert.deepEqual([...new Set(gapsOf(off.times('Total')))], [1000]);
   assert.equal(off.value('Total'), 1799);     /* the first update has no time behind it */
+  /* what the SDK gave before it had the setting */
+  assert.equal(createHash('sha256').update(JSON.stringify(off.seen)).digest('hex').slice(0, 16), '4f338e38d5a74a21');
 });
 
 test('the same seed gives the same run, another seed another one', () => {
@@ -67,6 +70,28 @@ test('a pace depends on the time that passed alone, not on how it was cut up', (
     assert.ok(Math.abs(one.worked - many.worked) < 1e-6, kind);
     assert.ok(one.worked > 3600 * 0.8 && one.worked < 3600 * 1.2, `${kind} worked ${one.worked}`);
   }
+});
+
+test('a clock jump costs nothing and counts as worked', () => {
+  let now = 1_700_000_000_000;
+  const sim = new Simulator({ ...structuredClone(CONFIG), device: { name: 'd', updateMs: 1000, irregularity: 'normal', timeFactor: 600 } }, { app, clock: () => now });
+  sim.tick();
+  now += 60 * 3600_000;                        /* the computer slept 60 h: four years of simulated time */
+  const t0 = performance.now();
+  sim.tick();
+  assert.ok(performance.now() - t0 < 500, 'the tick took ' + (performance.now() - t0) + ' ms');
+  assert.ok(Math.abs(sim.worked('device', 'machine') / (600 * 60 * 3600) - 1) < 1e-6);
+});
+
+test('the slow wander of a sensor is the same for the elements of an array', () => {
+  const at = arrayLength => {
+    let now = 1_700_000_000_000;
+    const sim = new Simulator({ tags: [tag('T', { type: 'constant', value: 50 }, { dataType: 'float32', noise: { sigma: 1 }, ...(arrayLength ? { arrayLength } : {}) })], device: { name: 'd', updateMs: 1000, irregularity: 'high' } }, { app, clock: () => now });
+    const xs = []; for (let i = 0; i < 3000; i++) { now += 1000; sim.tick(); const v = sim.get('T').value; xs.push(arrayLength ? v.reduce((a, b) => a + b) / v.length : v); }
+    const m = xs.reduce((a, b) => a + b) / xs.length, c = lag => xs.slice(lag).reduce((a, x, i) => a + (x - m) * (xs[i] - m), 0);
+    return c(60) / c(0);
+  };
+  assert.ok(at(0) > 0.4 && at(50) > 0.4, `${at(0)} ${at(50)}`);
 });
 
 test('each kind of equipment has its own rhythm: a press hardly varies, people do, a process never stops', () => {
@@ -110,11 +135,15 @@ test('ScanTiming: off is on time; the same scan is equally late for every value;
 
 test('repeatEvery keeps its rate and stops', async () => {
   let n = 0;
-  const r = repeatEvery(20, () => { n++; }, new ScanTiming(new Rng('1', 'r'), () => 0));
-  await new Promise(f => setTimeout(f, 500));
-  r.stop();
+  const at250 = [], timing = new ScanTiming(new Rng('1', 'q'), () => 2);
+  const r = repeatEvery(20, () => { n++; }, timing), late = repeatEvery(250, () => at250.push(performance.now()), timing);
+  const t0 = performance.now();
+  await new Promise(f => setTimeout(f, 1400));
+  r.stop(); late.stop();
+  assert.ok(at250.length >= 4 && at250.length <= 5, String(at250.length));
+  assert.ok(at250.every((t, i) => t - t0 >= 250 * (i + 1) - 5 && t - t0 < 250 * (i + 1.45) + 60), 'late on the grid, never early: ' + at250.map(t => Math.round(t - t0)));
   const at = n;
-  assert.ok(at >= 12 && at <= 25, String(at));
+  assert.ok(at >= 35 && at <= 70, String(at));
   await new Promise(f => setTimeout(f, 60));
   assert.equal(n, at);
 });

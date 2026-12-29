@@ -94,8 +94,10 @@ export function buildLines(engine: Engine, profile: Profile | null | undefined):
   return lines;
 }
 
+/* speedLimit: the neighbour's target speed. paceLimit: the neighbour's own pace (irregular.mjs), kept apart from its limited
+   speed, or two machines with no buffer between them would hold each other at the slowest moment either ever had. */
 export function couplingBefore(lines: Line[], stepIdx: number): void {
-  for (const l of lines) { for (const m of l.seq) { m.coupling = null; m.speedLimit = Infinity; } }
+  for (const l of lines) { for (const m of l.seq) { m.coupling = null; m.speedLimit = Infinity; m.paceLimit = Infinity; } }
   for (const l of lines) {
     for (let k = 0; k < l.seq.length - 1; k++) {
       const u = l.seq[k]!, d = l.seq[k + 1]!, buf = l.bufs[k];
@@ -107,8 +109,8 @@ export function couplingBefore(lines: Line[], stepIdx: number): void {
       if (uDown && empty) { d.coupling = d._starvedHold || (d._starvedHold = { state: 'Starved', reason: d.reasonFor('upstream') } as Hold); }
       if (dDown && full && !u.coupling) { u.coupling = u._blockedHold || (u._blockedHold = { state: 'Blocked', reason: d.reasonFor('downstream') } as Hold); }
       if (u.ptype === d.ptype && u.producing && d.producing) {
-        if (empty && u.targetSpeed > 0) { d.speedLimit = Math.min(d.speedLimit, u.targetSpeed); }
-        if (full && d.targetSpeed > 0) { u.speedLimit = Math.min(u.speedLimit, d.targetSpeed); }
+        if (empty && u.targetSpeed > 0) { d.speedLimit = Math.min(d.speedLimit, u.targetSpeed); d.paceLimit = Math.min(d.paceLimit, u.paceLimit, u.pace.runRate); }
+        if (full && d.targetSpeed > 0) { u.speedLimit = Math.min(u.speedLimit, d.targetSpeed); u.paceLimit = Math.min(u.paceLimit, d.pace.runRate); }
       }
     }
   }

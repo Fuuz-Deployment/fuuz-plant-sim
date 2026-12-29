@@ -37,6 +37,14 @@ before(async () => {
 });
 after(async () => { await app.shutdown(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
+test('the plant engine follows the device\'s irregularity, also when it changes', async () => {
+  const engine = () => app.bridge.engine.tun.irregularity;
+  assert.equal(engine(), 1, "'normal' is the default");
+  app.sim.setDevice({ irregularity: 'off' });
+  assert.ok(await until(() => engine() === 0));
+  app.sim.setDevice({ irregularity: 'normal' });
+});
+
 test('POST /plant (size M): new core tags, settings.plant, OPC UA nodes for the new line', async () => {
   const sim = app.sim;
   assert.equal(sim.tags().length, 245);

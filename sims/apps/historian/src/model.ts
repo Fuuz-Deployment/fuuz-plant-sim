@@ -67,7 +67,7 @@ function inRecurring<E extends Recurring>(list: readonly E[] | undefined, m: num
 }
 
 /* No two batches take the same time over their steps: how far batch n is ahead of (or behind) the profile at `phase`.
-   It starts and ends on time, so the batches stay on their schedule. */
+   It starts and ends on time, so the batches stay on their schedule; 5 % of the cycle at most, in between. */
 const ownTiming = (key: number, n: number, phase: number, cycle: number): number => 0.1 * cycle * (u01(key ^ 0x5bd1e9, n) - 0.5) * Math.sin(Math.PI * phase / cycle);
 
 export function createModel({ catalog, seed = '20261203' }: { catalog: Pick<Catalog, 'tags'>; seed?: string | number }) {

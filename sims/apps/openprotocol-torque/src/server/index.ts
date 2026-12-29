@@ -156,7 +156,7 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
 
   /* the tool: tighten every CycleTimeS of simulated time while Running, enabled and powered */
   let nextAt: number | null = null, last = 0;
-  /* a person holds the tool: every cycle differs, and now and then the next part takes a while */
+  /* a person holds the tool: every cycle differs, and about one in 30 waits a cycle or two for the next part */
   const gapS = (cycle: number) => {
     const k = sim.irregularity();
     if (!k) { return cycle * (0.8 + rng.next() * 0.4); }

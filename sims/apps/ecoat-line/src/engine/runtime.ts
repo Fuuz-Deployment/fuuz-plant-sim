@@ -4,7 +4,7 @@
  * The process stays the source of truth: every value is a pure function of the line's simulated clock,
  * exactly as in the original module. What changes is who owns that clock and where the values go:
  *
- *   clock      processMs advances by the core's simulated time (sim.simT, which already carries the
+ *   clock      processMs advances with the line's pace (core irregular.ts) over simulated time (sim.simT, which carries the
  *              device time factor) but only while the controller runs (sim.isRunning()): run / stop,
  *              the notRunning and powerOff faults freeze the line as they freeze every other simulator.
  *   SimSpeed   is the core's device time factor. A write to the SimSpeed tag (OPC UA client, UI, scenario)
@@ -12,7 +12,7 @@
  *              the Device page is mirrored back into SimSpeed. One knob, two views.
  *   ScenarioFilmLow  a write (client, UI, scenario) switches the low-film story in the world; the tag keeps
  *              the value, and a config reset re-reads it.
- *   SimClock   2026-11-11T11:00Z plus processMs, as before.
+ *   SimClock   2026-11-11T11:00Z plus the exact simulated time the line ran (elapsedMs).
  *   values     every 250 ms of real time the runtime takes one world snapshot and writes each bound tag
  *              with sim.write(id, v, 'model') when it changed (the pattern of the other model-driven apps).
  *              A tag is bound by its address.path: the tag whose path is a process signal's path gets that
@@ -47,7 +47,6 @@ export class LineRuntime {
   filmIds!: string[];
   clockIds!: string[];
   line!: Line;
-  processMs!: number;                /* the line's own time: it runs a little fast or slow */
   elapsedMs!: number;                /* exact simulated time, which SimClock shows */
   pace!: Pace;
   lastSimT!: number;
@@ -95,9 +94,11 @@ export class LineRuntime {
   idsAt(path: string): string[] { return [...this.paths].filter(([, p]) => p === path).map(([id]) => id); }
   pathOf(id: string): string | undefined { return this.paths.get(id); }
 
+  /* the line's own time: it runs a little fast or slow */
+  get processMs(): number { return this.pace.worked * 1000; }
+
   reset(): void {
     this.line = createLine();
-    this.processMs = 0;
     this.elapsedMs = 0;
     this.pace = this.sim.pace('line', 'process');
     this.lastSimT = this.sim.simT;
@@ -120,7 +121,7 @@ export class LineRuntime {
     const dt = this.sim.simT - this.lastSimT;
     this.lastSimT = this.sim.simT;
     if (!this.sim.isRunning() || !(dt > 0)) { return; }   /* stopped: the line freezes with the rest of the device */
-    this.processMs += this.pace.advance(dt) * 1000;
+    this.pace.advance(dt);
     this.elapsedMs += dt * 1000;
     this.publish();
   }

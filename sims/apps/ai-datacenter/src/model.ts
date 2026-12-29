@@ -133,9 +133,8 @@ export class DataCenterModel implements DeviceModel {
   phase!: Phase;
   phaseT!: number;
   iterPhase!: number;
-  loadT!: number;                    /* the time the request load runs on: bursts come at uneven moments */
-  phaseK!: number;                   /* how long this checkpoint takes, against the setting */
-  pace: { training: Pace; requests: Pace };
+  phaseK!: number;                   /* how long this phase takes, against the setting: a checkpoint waits for the storage */
+  pace: { training: Pace; requests: Pace };   /* requests: their bursts come at uneven moments */
   phaseRng: Rng;
   nextCkpt!: number;
   jobSeq!: number;
@@ -224,7 +223,6 @@ export class DataCenterModel implements DeviceModel {
     this.phase = 'Training';
     this.phaseT = 0;
     this.iterPhase = 0;
-    this.loadT = 0;
     this.phaseK = 1;
     this.nextCkpt = 60 * SETTINGS_DEFAULTS.checkpointEveryMin * (0.3 + 0.5 * r.next());
     this.jobSeq = 41207;
@@ -249,7 +247,7 @@ export class DataCenterModel implements DeviceModel {
   _workload(dt: number, s: DataCenterSettings): void {
     this.phaseT += dt;
     this.iterPhase = (this.iterPhase + this.pace.training.advance(dt) / Math.max(0.5, Number(s.iterationS))) % 1;
-    this.loadT += this.pace.requests.advance(dt);
+    this.pace.requests.advance(dt);
     if (this.auto) {
       if (this.phase === 'Training' && this.phaseT >= this.nextCkpt) { this._phase('Checkpoint'); }
       else if (this.phase === 'Checkpoint' && this.phaseT >= Number(s.checkpointS) * this.phaseK) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin) * (0.95 + 0.1 * this.rng.next()); }
@@ -301,11 +299,11 @@ export class DataCenterModel implements DeviceModel {
       const ld = this.phaseT > Number(s.restartS) - 60;      /* Restarting */
       return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (Number(s.restartS) - 60)) / 60 : 0, 'training'];
     }
-    if (kind === 'finetune') { return [this.finetune.find(f => f.job && f.trays.includes(g.tray))!.job!.util * (0.92 + 0.08 * Math.sin(this.loadT / 7 + g.i)), 150000, 'finetune']; }
+    if (kind === 'finetune') { return [this.finetune.find(f => f.job && f.trays.includes(g.tray))!.job!.util * (0.92 + 0.08 * Math.sin(this.pace.requests.worked / 7 + g.i)), 150000, 'finetune']; }
     /* inference: diurnal request load, peak mid-afternoon, plus bursts */
     const day = 0.5 + 0.5 * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400);
     const u = (Number(s.inferenceTroughPct) + (Number(s.inferencePeakPct) - Number(s.inferenceTroughPct)) * day) / 100;
-    return [clamp(u + 0.06 * Math.sin(this.loadT / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
+    return [clamp(u + 0.06 * Math.sin(this.pace.requests.worked / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
   }
   /* the jobs Slurm shows: one that runs has nodes (a training job without racks, a fine-tune on a rack now training or drained has none) */
   _jobs(): Job[] { const w = { phase: this.phase, jobs: this.jobs, settings: this.settings(), trays: this.trays }; return this.jobs.filter(j => j.state !== 'RUNNING' || hostsOf(w, j).length > 0); }

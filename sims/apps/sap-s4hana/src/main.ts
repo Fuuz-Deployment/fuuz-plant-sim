@@ -158,6 +158,7 @@ export async function main(overrides: MainOverrides = {}): Promise<SimContext & 
     }
   });
   let timer: NodeJS.Timeout | undefined, stopped = false;
+  /* people post when they get to it: the pauses differ widely (sigma 0.45) around the setting */
   const pauses = sim.rng.fork('activity-pauses');
   const loop = () => {
     if (stopped) { return; }

@@ -438,9 +438,7 @@ export class PlantRuntime {
     }
     if (running) {
       const ovr = Math.max(0, Math.min(110, num(this.r(p.dev, 'SpeedOverride', 90), 90))) / 100;
-      p.spm = Math.max(0, die.spm * ovr * (1 + 0.01 * this.rng.normal()));
-      const share = this.pace.press[p.n - 1]!.advance(dt) / dt;
-      p.spm *= share;
+      p.spm = Math.max(0, die.spm * ovr * (1 + 0.01 * this.rng.normal())) * this.pace.press[p.n - 1]!.share(dt);
       p.strokeAcc += (p.spm / 60) * dt;
       while (p.strokeAcc >= 1) {
         p.strokeAcc -= 1;

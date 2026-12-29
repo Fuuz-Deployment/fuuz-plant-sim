@@ -25,7 +25,7 @@ A fresh `POST /plant` starts sim time at the wall clock (rounded up to the step 
   keep moving. A monitored item with the default trigger (StatusValue) gets no notifications while paused.
 - **Irregularity** (`/params {irregularity}`, on by default): a machine's signals are sampled up to 45 % of a step before
   the step ends, the same for all of them, and about every 7 minutes none is published for up to 4 s of sim time; the
-  counts go on meanwhile. Timestamps never go back. Status tags, events and facts keep the exact step time. At 0 every
+  counts go on meanwhile (a slow signal whose sample falls in such a gap waits for its next `sampleMs`). Timestamps never go back. Status tags, events and facts keep the exact step time. At 0 every
   sample is on the grid.
 - **Host lag**: the engine catches up in bounded steps; samples keep their timestamps even when they are
   published late. More than 60 sim-s × timeFactor behind (the computer slept), sim time jumps to the wall clock, as

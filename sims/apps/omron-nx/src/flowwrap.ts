@@ -37,7 +37,7 @@ export class FlowWrapper {
   sim: Simulator;
   rng: Rng;
   lastT: number;
-  lastWork: number;                /* the wrapper's process clock, the one its tags run on (equipment.ts) */
+  lastWork: number;                /* the wrapper's process clock, the one its tags run on (main.ts, equipment) */
   acc: number;
   reelM: number;
   weights: number[];

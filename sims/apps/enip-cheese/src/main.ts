@@ -21,7 +21,6 @@ import type { LogixServer } from '@fuuz-sims/enip-logix/src/server/index.ts';
 import { meta as logixMeta, validateAddress as logixValidateAddress, validateSettings as logixValidateSettings } from '@fuuz-sims/enip-logix/src/main.ts';
 import { CheesePlant } from './plant.ts';
 import { addressErrors, cheeseErrors, decodeBindHost, decodeEnv } from './schemas.ts';
-import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const { protocolPort: PROTOCOL_PORT, advertiseHost: ADVERTISE, advertisePort: ADVERTISE_PORT } = decodeEnv(process.env);
@@ -68,7 +67,6 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
-    equipment,
     ...overrides
   });
   const plant = new CheesePlant(ctx.sim).start();

@@ -952,8 +952,8 @@ export class FleetRuntime {
     }
     const seg = r.seg, rem = seg.len - seg.s, N = seg.to;
     const vmax = r.loads.length ? T.speedLoaded : T.speedMax;
-    /* people, turns and floor joints slow a robot down, and now and then it stops for a moment */
-    let target = dt > 0 ? vmax * Math.min(1, this.pace.get(r.serial)!.advance(dt) / dt) : vmax, waitFor: string | null = null;
+    /* people, turns and floor joints slow a robot down, and now and then it crawls for a moment */
+    let target = vmax * Math.min(1, this.pace.get(r.serial)!.share(dt)), waitFor: string | null = null;
     /* the intersection ahead: lock it within braking distance (+2.5 m), else stop 2.2 m short of it */
     if (!nd(N).station && this.locks.get(N) !== r.serial && rem <= Math.min(4.4, 2.5 + (r.v * r.v) / (2 * T.decel))) {
       if (!this.lock(r, N)) { waitFor = N; target = Math.min(target, Math.sqrt(2 * T.decel * Math.max(0, rem - 2.2))); }

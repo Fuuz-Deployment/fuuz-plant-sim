@@ -9,6 +9,7 @@
  *              work  the part of dt the machine worked: counters count with it
  *              clock simulated seconds since start, exact; signals with a period of CALENDAR_S or more (a shift, a
  *                    day) follow it
+ *              (work, clock and level are the Simulator's; without them everything is exact)
  *              level how irregular (0 = off): sine and triangle peaks then differ from cycle to cycle
  *              state the device model's current state (string)
  *              tags  { <tagId>: value } — current values of every tag
@@ -42,7 +43,7 @@ const range = (spec: GeneratorSpec, dmin = 0, dmax = 100) => ({ min: num(spec['m
 const truthy = (v: unknown): boolean => (typeof v === 'string' ? v.length > 0 : !!num(v));
 
 /* a period this long is the calendar's (shift, order, day), not the machine's */
-export const CALENDAR_S = 4 * 3600;
+const CALENDAR_S = 4 * 3600;
 const timeFor = (ctx: GenContext, periodS: number): number => (periodS >= CALENDAR_S ? ctx.clock ?? ctx.t : ctx.t);
 
 /* The share (0..1) of a swinging signal's span, as a machine makes it: every peak and valley falls short of the range by
@@ -59,7 +60,8 @@ function perHalfCycle(rng: Rng): (n: number) => number {
   const salt = Math.floor(rng.fork('swing').next() * 4294967296);
   return n => hash01(salt, n);
 }
-const MAX_SHORT = 0.45;
+/* how far this cycle's peaks may fall short: under half the span, so a peak stays above a valley; the calendar's are exact */
+const shortOf = (ctx: GenContext, periodS: number, short: number): number => (periodS >= CALENDAR_S ? 0 : Math.min(0.45, short * (ctx.level ?? 0)));
 
 /* Expression context: t, dt, state, index, and every tag id as a name. */
 function exprCtx(ctx: GenContext): Record<string, unknown> {
@@ -113,7 +115,7 @@ export function validateGenerator(spec: unknown, tagIds: Set<string> | null = nu
 }
 
 /* short: how far a sine or triangle peak may fall short of its range at level 1 (irregular.ts, Rhythm.swing) */
-export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng, short = 0.15): Generator {
+export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng, short = 0): Generator {
   const g: GeneratorSpec = spec || { type: 'manual' };
   const seeded = { rand: () => rng.next(), gauss: (mu = 0, sd = 1) => mu + sd * rng.normal() };
   switch (g.type) {
@@ -127,8 +129,8 @@ export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng, 
       const u = perHalfCycle(rng);
       return {
         next: ctx => {
-          const t = timeFor(ctx, p), amp = Math.min(MAX_SHORT, short * (ctx.level ?? 0));
-          if (!amp || p >= CALENDAR_S) { return min + (max - min) * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / p + ph)); }
+          const t = timeFor(ctx, p), amp = shortOf(ctx, p, short);
+          if (!amp) { return min + (max - min) * (0.5 + 0.5 * Math.sin(2 * Math.PI * t / p + ph)); }
           return min + (max - min) * swing(2 * (t / p + ph / (2 * Math.PI)) + 0.5, amp, u, f => (1 - Math.cos(Math.PI * f)) / 2);
         },
         set() {}
@@ -143,7 +145,7 @@ export function makeGenerator(spec: GeneratorSpec | null | undefined, rng: Rng, 
       const u = perHalfCycle(rng);
       return {
         next: ctx => {
-          const t = timeFor(ctx, p), amp = Math.min(MAX_SHORT, short * (ctx.level ?? 0));
+          const t = timeFor(ctx, p), amp = shortOf(ctx, p, short);
           if (amp) { return min + (max - min) * swing(2 * t / p, amp, u, x => x); }
           const f = (((t % p) + p) % p) / p;
           return min + (max - min) * (f < 0.5 ? 2 * f : 2 - 2 * f);

@@ -87,7 +87,7 @@ export function createScale({ settings, rng = Math.random, irregular = () => 0, 
   let armed = true, produced = false, fillCount = 0, lastProduce: ScaleEvent | null = null;
   /* the feed */
   let phase: FillPhase = 'idle', phaseAt = 0, fill = { targetKg: 0, container: true, autoTare: true, cycles: 1, holdS: 3, fastRateKgS: 0, fineRateKgS: 0 }, cycle = 0, containerOn = false;
-  /* this fill's own feed rate (the material runs faster or slower) and hold (somebody takes the container away) */
+  /* this fill's own feed rate (the material runs up to 12 % faster or slower) and hold (somebody takes the container away, up to half as late again), at normal */
   let feedK = 1, holdK = 1;
   let inFlight = 0, inFlightRate = 0, fillOutcome: string | null = null;
   const events: ScaleEvent[] = [];

@@ -155,7 +155,7 @@ class Unit {
     this.status = 'Running';
     const work = this.pace ? this.pace.advance(dt) : dt;
     this.phaseT += work;
-    this.run(work);
+    this.run(work, dt);
   }
 
   deliver(): boolean {
@@ -214,7 +214,8 @@ class Unit {
 
   /* hooks */
   tryStart(): boolean { return false; }
-  run(_dt: number): void {}
+  /* dt: the seconds of work done; realS: the simulated seconds they took */
+  run(_dt: number, _realS: number): void {}
   idle(_dt: number): void {}
   whileStopped(dt: number): void { this.idle(dt); }
   publish(): void { this.publishState(); }
@@ -513,7 +514,6 @@ class MachiningCenter extends Unit {
   }
   override tick(dt: number): void {
     super.tick(dt);
-    if (this.part && this.status === 'Running') { this.cycleT += dt; }
     if (this.rt.producing) { this.plannedT += dt; if (this.status === 'Down') { this.downT += dt; } if (this.status === 'Running') { this.runT += dt; } }
   }
   read(sig: string, d: number): number { const v = this.sim.get(this.t(sig)); return v ? Number(v.value) : d; }
@@ -523,9 +523,10 @@ class MachiningCenter extends Unit {
     this.enter(this.toolLifeMin >= this.toolLimit ? CNC_PHASE.ToolChange : CNC_PHASE.Setup);
     return true;
   }
-  override run(dt: number): void {
+  override run(dt: number, realS: number): void {
     const part = this.part;
     if (!part) { return; }
+    this.cycleT += realS;
     const fo = clamp(this.read('FeedOverride', 100), 0, 120) / 100;
     const cutting = this.phase === CNC_PHASE.Trim || this.phase === CNC_PHASE.Drill;
     if (cutting) { this.phaseT += dt * (fo - 1); this.toolLifeMin += dt * fo / 60; }

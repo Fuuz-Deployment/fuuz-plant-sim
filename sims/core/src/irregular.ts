@@ -13,7 +13,8 @@
  *   ScanTiming   when values are read and published: a scan is late by a varying amount, never early, and now and then
  *                a unit's values stop for a moment and then arrive together, caught up.
  *
- * A pace is a function of (seed, unit, simulated time) alone: how often it is asked, or the time factor, changes nothing.
+ * At one setting a pace is a function of (seed, unit, simulated time) alone, for steps up to JUMP_S: how often it
+ * is asked, or the time factor, changes nothing.
  */
 import type { Rng } from './rng.ts';
 
@@ -69,6 +70,7 @@ export interface Equipment { unit: string; kind: RhythmKind }
 
 const SEGMENT_S = 1;          /* the rate is redrawn once per simulated second */
 const MIN_RATE = 0.2, MAX_RATE = 1.8;
+const JUMP_S = 3600;          /* longer in one go = the computer slept: worked through evenly, not drawn second by second */
 
 export class Pace {
   readonly rhythm: Rhythm;
@@ -90,13 +92,10 @@ export class Pace {
     if (this.rhythm.stopEveryS) { this.toStop = rng.exp(this.rhythm.stopEveryS); }
   }
 
-  /* in a short stop right now */
-  get waiting(): boolean { return this.rate === 0; }
-
   /* dt simulated seconds → the seconds of work done in them (dt itself when irregularity is off) */
   advance(dt: number): number {
     if (!(dt > 0)) { return 0; }
-    if (!this.level()) { this.rate = this.runRate = 1; this.left = 0; this.worked += dt; return dt; }
+    if (!this.level() || dt > JUMP_S) { this.rate = this.runRate = 1; this.left = 0; this.worked += dt; return dt; }
     let work = 0, rest = dt;
     while (rest > 0) {
       if (this.left <= 1e-9) { this.segment(); }
@@ -107,6 +106,9 @@ export class Pace {
     this.worked += work;
     return work;
   }
+
+  /* the share of dt it worked: what a rate over dt is multiplied by */
+  share(dt: number): number { return dt > 0 ? this.advance(dt) / dt : 1; }
 
   private segment(): void {
     const k = this.level(), r = this.rhythm, rng = this.rng;
@@ -146,6 +148,7 @@ export function hash01(key: number, n: number): number {
 const EXACT_MS = 200;
 const LATE = 0.12, LATE_MAX = 0.45;             /* of the interval: sigma at level 1, and the most */
 const GAP_EVERY_MS = 420_000, GAP_MS = 1400, GAP_MAX_MS = 4000;
+const GAP_AHEAD_MS = 50 * GAP_EVERY_MS;         /* further ahead than any draw */
 
 export class ScanTiming {
   private readonly rng: Rng;
@@ -169,7 +172,7 @@ export class ScanTiming {
     const k = this.level();
     if (!k) { this.gapAt = 0; return false; }
     if (now < this.gapEnd && this.gapEnd - now <= GAP_MAX_MS) { return true; }
-    if (!this.gapAt || this.gapAt - now > 50 * GAP_EVERY_MS) { this.gapAt = now + this.rng.exp(GAP_EVERY_MS / k); return false; }   /* first use, or the clock was set back */
+    if (!this.gapAt || this.gapAt - now > GAP_AHEAD_MS) { this.gapAt = now + this.rng.exp(GAP_EVERY_MS / k); return false; }   /* first use, or the clock was set back */
     if (now < this.gapAt) { return false; }
     this.gapEnd = now + Math.min(GAP_MAX_MS, GAP_MS * Math.exp(0.5 * this.rng.normal()));
     this.gapAt = this.gapEnd + this.rng.exp(GAP_EVERY_MS / k);
@@ -181,7 +184,7 @@ export interface Repeating { stop(): void; unref(): Repeating }
 
 /*
  * Runs fn about every ms: on time when irregularity is off, else as late as ScanTiming says, on a grid so it does not
- * drift. It never leaves a run out: a machine's program does not stop when the values do. The work fn does must follow the
+ * drift. A gap in the values does not skip a run: a machine's program does not stop when the values do. The work fn does must follow the
  * time that passed, not the calls.
  */
 export function repeatEvery(ms: number, fn: () => void, timing: ScanTiming, clock: () => number = Date.now): Repeating {
@@ -205,7 +208,7 @@ export function repeatEvery(ms: number, fn: () => void, timing: ScanTiming, cloc
 
 /* ── which tags keep exact time ── */
 
-const CLOCK_TAG = /heart ?_?beat|watch ?_?dog|clock|alive/i;
+const CLOCK_TAG = /heart ?_?beat|watch ?_?dog|clock(?!wise)|alive/i;
 /* running hours, energy and run time follow the clock on the wall, not the parts made */
 const TIME_OR_ENERGY = new Set(['ms', 's', 'sec', 'min', 'h', 'hr', 'hrs', 'hours', 'wh', 'kwh', 'mwh', 'gwh', 'kvah', 'kvarh', 'mj', 'gj']);
 export const isClockTag = (t: { id: string; name?: string }): boolean => CLOCK_TAG.test(t.id) || CLOCK_TAG.test(t.name ?? '');

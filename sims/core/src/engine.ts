@@ -50,7 +50,7 @@ import { Postings, validatePostings, postingTags } from './postings.ts';
 import type { PostingDef, PostingHistoryEntry, PostingMessage, PostingStatus } from './postings.ts';
 
 export const BASE_TICK_MS = 50;
-const WANDER_S = 420;
+const WANDER_S = 420;   /* how long a sensor's slow wander lasts: minutes, as temperature and supply voltage change */
 
 export interface AppInfo { id: string; title: string; protocol: string; version: string }
 /* a settable fake clock (tests): advance() moves it */
@@ -63,8 +63,8 @@ export interface SimulatorOptions {
   modelFactory?: ((cfg: ModelConfig, rng: Rng, sim: Simulator) => DeviceModel) | undefined;
   clock?: Clock | undefined;
   /* the machine a tag belongs to and what kind it is (irregular.ts RHYTHMS); null = a controller clock, kept exact.
-     Undefined, or no function: one machine for the whole device. */
-  equipment?: ((tag: Tag) => Equipment | null | undefined) | undefined;
+     One Equipment: every tag's. Undefined: one machine nobody classified. */
+  equipment?: Equipment | ((tag: Tag) => Equipment | null | undefined) | undefined;
   [k: string]: unknown;
 }
 
@@ -242,7 +242,7 @@ export class Simulator extends EventEmitter {
 
   _equipment(t: Tag): Equipment | null {
     if (isClockTag(t)) { return null; }
-    const e = this.opts.equipment?.(t);
+    const e = typeof this.opts.equipment === 'function' ? this.opts.equipment(t) : this.opts.equipment;
     return e === undefined ? { unit: 'device', kind: 'machine' } : e;
   }
   /* the clock its machine's tags share */
@@ -364,10 +364,14 @@ export class Simulator extends EventEmitter {
     let raw = rt.trueValue;
     if (running) {
       const level = rt.pace ? this.irregularity() : 0;
+      if (level && t.noise) {
+        const a = Math.exp(-dt / WANDER_S);
+        rt.wander = a * rt.wander + Math.sqrt(1 - a * a) * rt.rng.normal();
+      }
       const ctx: GenContext = { t: worked, dt, work, clock: this.simT, level, state: this.model.state, tags: this.values, index: 0 };
       raw = rt.gens.length > 1 || t.arrayLength
-        ? rt.gens.map((g, i) => { ctx.index = i; return this._post(rt, g.next(ctx), rt.rng, numeric, level, dt); })
-        : this._post(rt, rt.gens[0]!.next(ctx), rt.rng, numeric, level, dt);
+        ? rt.gens.map((g, i) => { ctx.index = i; return this._post(rt, g.next(ctx), numeric, level); })
+        : this._post(rt, rt.gens[0]!.next(ctx), numeric, level);
       rt.trueValue = raw;
     }
     const p = numeric && t.decimals !== undefined ? 10 ** (+t.decimals) : 0;
@@ -397,7 +401,7 @@ export class Simulator extends EventEmitter {
     return { value, quality };
   }
 
-  _post(rt: TagRuntime, v: unknown, rng: Rng, numeric: boolean, level: number, dt: number): unknown {
+  _post(rt: TagRuntime, v: unknown, numeric: boolean, level: number): unknown {
     const t = rt.tag;
     if (!numeric) { return v; }
     let x = num(v, NaN);
@@ -407,13 +411,9 @@ export class Simulator extends EventEmitter {
       /* noise never carries a value across the tag's range: a stopped line (speed 0, range 0..400) reads 0, not -1.2.
          A generator value already outside the range is left as it is (faults such as outOfRange apply after this). */
       const lo = num(t.range?.min, -Infinity), hi = num(t.range?.max, Infinity);
-      let y = x + sigma * rng.normal();
+      let y = x + sigma * rt.rng.normal();
       /* a real sensor also wanders over minutes: as much as its noise, and not on a value resting at the end of its range */
-      if (level && x > lo && x < hi) {
-        const a = Math.exp(-dt / WANDER_S);
-        rt.wander = a * rt.wander + Math.sqrt(1 - a * a) * rng.normal();
-        y += 0.8 * level * sigma * rt.wander;
-      }
+      if (level && x > lo && x < hi) { y += level * sigma * rt.wander; }
       x = x >= lo && y < lo ? lo : x <= hi && y > hi ? hi : y;
     }
     return x;

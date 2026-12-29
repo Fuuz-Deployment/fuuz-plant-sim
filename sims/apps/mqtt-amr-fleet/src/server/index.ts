@@ -331,7 +331,7 @@ export class FleetPublisher {
     await this.fleetPub('/missions', m, true);
   }
 
-  earlyBy(): number { return Math.min(0.5, 0.2 * this.sim.irregularity()) * this.random.next(); }
+  earlyBy(): number { return 0.2 * this.sim.irregularity() * this.random.next(); }
 
   /* the publish loop: 100 ms, everything by its own interval; robot events publish state at once (250 ms apart) */
   async cycle(): Promise<void> {

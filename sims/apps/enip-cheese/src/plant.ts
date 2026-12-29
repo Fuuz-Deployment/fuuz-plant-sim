@@ -372,7 +372,7 @@ export class CheesePlant {
     this.vats.forEach((v, i) => { if (v.phase === 'Idle' && !this.holdReq.has(i) && !this.on(`VAT${i + 1}_AGITATOR`) && (best < 0 || v.since > this.vats[best]!.since)) { best = i; } });
     if (best < 0) { return; }
     const v = this.vats[best]!, r = this.recipeOf(best);
-    this.vatK[best] = varied(this.vatRng, 1, this.sim.irregularity(), 0.06);
+    this.vatK[best] = varied(this.vatRng, 1, this.sim.irregularity(), 0.06);   /* the culture decides the pace: a few percent from batch to batch */
     v.phase = 'Filling'; v.since = 0; v.recipe = r.name; v.batch = this.batchId(r.prefix, best); v.vol = 0; v.milkL = 0; v.count += 1; v.pH = r.milkpH; v.firm = 0; v.slowAlarm = false;
     h.dest = best + 1;
     this.sim.log.add({ dir: 'info', summary: `CHEESE_PLANT: Vat ${best + 1} filling, batch ${v.batch} (${r.name})` });
@@ -555,7 +555,7 @@ export class CheesePlant {
     if (faulted) { ch.state = 'Faulted'; }
     else if (front && front.pH! <= millpH) {
       ch.state = 'Milling';
-      ch.rate = c.millCapacityKgph * (1 + 0.02 * rng.normal()) * this.pace.mill.advance(dt) / dt;
+      ch.rate = c.millCapacityKgph * (1 + 0.02 * rng.normal()) * this.pace.mill.share(dt);
       const dkg = Math.min(front.kg, ch.rate * dt / 3600);
       front.kg -= dkg;
       if (front.kg <= 0.01) { ch.lots.shift(); }
@@ -641,7 +641,7 @@ export class CheesePlant {
     p.rate = 0;
     if (p.state === 'Running') {
       p.runS += dt;
-      p.rate = this.sp('Pkg_SpeedSP', 3.6) * (1 + 0.01 * rng.normal()) * this.pace.packer.advance(dt) / dt;
+      p.rate = this.sp('Pkg_SpeedSP', 3.6) * (1 + 0.01 * rng.normal()) * this.pace.packer.share(dt);
       p.acc += p.rate * dt / 60;
       while (p.acc >= 1 && p.buffer > 0 && this.cw3xUntil === null) {
         p.acc -= 1; p.buffer -= 1; p.total += 1; p.sTotal += 1;
