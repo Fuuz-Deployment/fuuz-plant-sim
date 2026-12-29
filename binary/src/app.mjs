@@ -31,6 +31,8 @@ import CLOUD_PAGE_HTML from './cloud-page.html';
 import { cloudSteps } from './cloud-guide.mjs';
 import { fuuzTools, FUUZ_INSTRUCTIONS } from './fuuz-tools.mjs';
 import { scenarioTools, SCENARIO_INSTRUCTIONS } from './scenario-tools.mjs';
+import { simTools, SIM_INSTRUCTIONS } from './sim-tools.mjs';
+import { historianTools, HISTORIAN_INSTRUCTIONS } from './historian-tools.mjs';
 import { scenarioStore, ScenarioRunner, scenarioApi } from './scenarios.mjs';
 import { GATEWAY, gatewayPage, COMMANDS as GATEWAY_COMMANDS, releasedGateway, gatewayCheck, cachedCheck, simFuuzStatus } from './setup.mjs';
 import GATEWAY_COMPOSE from '../../sims/gateway/install/docker-compose.yml';
@@ -289,7 +291,7 @@ async function command({ home, runtimeDir, argv = [], exe = null }) {
     const hub = 'http://localhost:' + hubPort;
     /* stdout is the protocol from here on */
     console.log = console.info = console.debug = (...a) => process.stderr.write(a.join(' ') + '\n');
-    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: { ...fuuzTools({ hub }), ...scenarioTools({ hub }) }, extraInstructions: FUUZ_INSTRUCTIONS + '\n\n' + SCENARIO_INSTRUCTIONS, info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
+    await serveMcp({ base: { roots, writeRoot: plantsDir, api: 'http://localhost:' + apiPort, fetch: globalThis.fetch, prog: 'fuuz-sim', hint }, extraTools: { ...simTools({ hub }), ...fuuzTools({ hub }), ...scenarioTools({ hub }), ...historianTools({ hub }) }, extraInstructions: [SIM_INSTRUCTIONS, FUUZ_INSTRUCTIONS, SCENARIO_INSTRUCTIONS, HISTORIAN_INSTRUCTIONS].join('\n\n'), info: { name: 'fuuz-sim', title: APP_NAME, version: VERSION, description: TAGLINE + ': build, run and break simulated plants (OPC UA) for Fuuz' } });
     return 0;
   }
   if (sub === 'help') { console.log(cliHelp('fuuz-sim')); return 0; }
@@ -388,7 +390,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
       manager, settings, cloud, tenant: tenantStatus({ home }), scenarios: scenarioApi({ store: scenarioRunner.store, runner: scenarioRunner }),
       setup: { check: cachedCheck(() => gatewayCheck()), simStatus: sim => simFuuzStatus(sim), compose: gatewayCompose, brokerCompose: BROKER_COMPOSE, info: { gatewayInfo: { ...GATEWAY, ...gatewayLink, uiUrl: gatewayPage(), download: '/api/hub/gateway/docker-compose.yml' }, commands: GATEWAY_COMMANDS } }, urls: urlChecker(), version: VERSION, appName: APP_NAME, quit: () => stop('quit from the dashboard'),
       mcp: () => ({ ...mcpSetup(mcpLaunch(ports.api, ports.console)), protocolVersions: [...MODERN_VERSIONS, ...PROTOCOL_VERSIONS], extensions: [SKILLS_EXTENSION],
-        tools: Object.entries({ ...TOOLS, ...fuuzTools(), ...scenarioTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
+        tools: Object.entries({ ...TOOLS, ...simTools(), ...fuuzTools(), ...scenarioTools(), ...historianTools() }).map(([name, t]) => ({ name, description: t.description, readOnly: !!t.annotations?.readOnlyHint })),
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
