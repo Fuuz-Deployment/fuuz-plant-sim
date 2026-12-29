@@ -3,8 +3,8 @@
 Realistic plant-floor equipment and business systems that run on your own computer, so you can build, test, demo and
 teach Fuuz integrations without access to a real plant. Each simulator acts like one kind of real equipment, on its
 native protocol and port (OPC UA, EtherNet/IP, Modbus TCP, S7comm, MQTT and Sparkplug B, MTConnect, Open Protocol,
-CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults. All of them share one Fuuz
-device gateway, which you pair once.
+CESMII i3X, SAP BAPI and OData, ZPL), with a web page to watch it run and to inject faults. The app is all you need to run
+them. To send their data to Fuuz, add a Fuuz device gateway, which you pair once for all of them.
 
 ## How it works
 
@@ -15,14 +15,14 @@ This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 | **The fuuz-sim app**, Fuuz Kōjō | A dashboard to install simulators and turn each one on and off, a setup wizard, and an MCP server | your computer (Windows, macOS, Linux) |
 | **The simulators** | One machine or business system each. The app installs them from this release (one archive each, listed in `sims.json`) | your computer, in the app |
 | **The Fuuz packages** | The devices, subscriptions, flows and live dashboard for a simulator, bound to `sims-gateway`. The app gives each package's install URL | your Fuuz tenant |
-| **The shared services** | The Fuuz device gateway (`sims-gateway`) and the plant-floor MQTT broker | your computer, in Docker |
+| **The gateway and the broker**, optional | The Fuuz device gateway (`sims-gateway`), which sends the data to Fuuz, and an MQTT broker for the three MQTT simulators | your computer, in Docker |
 
-1. The simulators listen on your computer's own ports. The gateway, in Docker, reaches them at
-   `host.docker.internal:<port>`, so each package's devices name the simulator's port on your computer.
-2. Simulators that publish MQTT (the MQTT factory, the AMR fleet, the auto assembly plant) connect to the broker at `mqtt://localhost:1883`;
-   the packages' MQTT devices reach the same broker from the gateway as `mqtt-broker:1883`.
-3. You pair the gateway with your tenant once, then install each simulator's Fuuz package into that tenant from the
-   install URL the app shows. Its dashboard goes live straight away.
+1. The simulators run in the app and listen on your computer's own ports. Any client for their protocol can read them there.
+2. To see the data in Fuuz, start the gateway and pair it with your tenant once, then install each simulator's Fuuz package
+   into that tenant from the install URL the app shows. The gateway, in Docker, reaches the simulators at
+   `host.docker.internal:<port>`, the address the packages' devices use.
+3. Simulators that publish MQTT (the MQTT factory, the AMR fleet, the auto assembly plant) connect to a broker at
+   `mqtt://localhost:1883`; the packages' MQTT devices reach the suite's broker from the gateway as `mqtt-broker:1883`.
 4. Every simulator and every package has its own version. A suite release ships the current version of every
    simulator. The app shows which of the ones you installed have an update; **Update all** installs them.
 
@@ -40,12 +40,16 @@ This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 
 ## Install
 
-Pick one of two ways. Both run the same simulators and use the same Fuuz packages.
+Download the app and turn on the simulators you want. That is the whole install: no Docker, no gateway and no Fuuz account.
 
-| | Fuuz Kōjō on your computer | Everything in Docker |
+The rest is optional:
+
+| You want to | Add | Docker |
 |---|---|---|
-| For | most people: a desktop app | servers, and teams that already use Docker |
-| You download | the app, plus the gateway and broker compose files | one file, `kojo.compose.yml` |
+| run the simulators, watch them, inject faults, read them with your own clients | nothing | no |
+| run the MQTT factory, the AMR fleet or the auto assembly plant | [an MQTT broker](#optional-the-mqtt-broker): ours, or one you have | only for ours |
+| send the data to Fuuz, with the Fuuz packages and dashboards | [the Fuuz device gateway](#optional-the-fuuz-gateway) | yes |
+| run the app itself in Docker, for example on a server | [`kojo.compose.yml`](#optional-everything-in-docker), instead of the app | yes |
 
 ### The app
 
@@ -65,21 +69,46 @@ The app is not signed with a Microsoft or Apple certificate, so the first start 
 - **macOS**: in Terminal, in the download folder, for example `chmod +x fuuz-sim-darwin-arm64 && xattr -c fuuz-sim-darwin-arm64 && ./fuuz-sim-darwin-arm64`.
 - **Linux**: `chmod +x fuuz-sim-linux-x64 && ./fuuz-sim-linux-x64`.
 
-In the dashboard, pick simulators (or a bundle) and turn them on.
+In the dashboard, open All simulators › **Install and update**, install the simulators you want and turn them on. Each one's
+page says if it needs something more on your computer: the two EtherNet/IP simulators need extra local addresses, and on Linux
+the Siemens one needs the right to use port 102. The page has the command. The historian downloads InfluxDB (from
+`dl.influxdata.com`) the first time it starts.
 
-The Fuuz gateway and the MQTT broker run in Docker (Docker Desktop on Windows and macOS, Docker Engine or Docker Desktop on
-Linux; OrbStack, Colima and Rancher Desktop work too). Each is one compose file in the suite's release:
+### Optional: the Fuuz gateway
+
+The Fuuz device gateway reads the simulators and sends their data to your Fuuz tenant. The Fuuz packages are set up for this
+one, by its name (`sims-gateway`) and the addresses it reaches the simulators at. It runs in Docker (Docker Desktop on Windows
+and macOS, Docker Engine or Docker Desktop on Linux; OrbStack, Colima and Rancher Desktop work too). Download
 [gateway.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/gateway.compose.yml)
-and [broker.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/broker.compose.yml).
-With both files in one folder:
+and, in its folder:
 
 ```
 docker network create --subnet 172.30.0.0/24 plant-floor
 docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d
+```
+
+Then [connect it to Fuuz](#connect-to-fuuz).
+
+Without a gateway, a Fuuz HTTP connection can read a simulator through Kōjō's cloud connector (**Cloud** in the menu). It needs
+a Cloudflare tunnel of your own and flows of your own: the Fuuz packages use the gateway.
+
+### Optional: the MQTT broker
+
+The MQTT factory, the AMR fleet and the auto assembly plant publish to a broker at `mqtt://localhost:1883`. Without one they
+run but have nowhere to publish. Use a broker you have (its address goes in the simulator's settings, **Broker URL**), or
+ours, in Docker: download
+[broker.compose.yml](https://github.com/Fuuz-Deployment/factory-simulation-suite/releases/latest/download/broker.compose.yml)
+and, in its folder:
+
+```
+docker network create --subnet 172.30.0.0/24 plant-floor
 docker compose -p fuuz-sims-broker -f broker.compose.yml up -d
 ```
 
-The broker is needed only for the simulators that publish MQTT. Both listen only on this computer (127.0.0.1):
+The network is the gateway's too: if you made it already, skip that line. The Fuuz packages for these three read our broker; with
+your own, change the address of their MQTT device in Fuuz.
+
+The gateway and the broker listen only on this computer (127.0.0.1):
 
 | Service | Address |
 |---|---|
@@ -87,8 +116,9 @@ The broker is needed only for the simulators that publish MQTT. Both listen only
 | Gateway console (WAN cut and restore, store and forward, proxy settings) | http://localhost:4860/ui |
 | MQTT broker | mqtt://localhost:1883, websockets on 9001 |
 
-### Everything in Docker
+### Optional: everything in Docker
 
+For servers, and teams that already use Docker: one file runs the app, the gateway and the broker, instead of all the above.
 Give Docker about 1.5 GB of memory plus 130 MB for each simulator you turn on (the historian needs 750 MB), or 8 GB for all
 of them. In Docker Desktop: Settings › Resources.
 
@@ -115,7 +145,8 @@ simulator. For the gateway, its console and the broker, choose other ports inste
 
 ### Open it to other computers
 
-In Docker everything answers this computer only. Set these before `up -d`, or in a `.env` file next to the compose file:
+This is about the parts that run in Docker: there, everything answers this computer only. Set these before `up -d`, or in a
+`.env` file next to the compose file:
 
 | Setting | Opens |
 |---|---|
@@ -144,6 +175,8 @@ The app checks the simulators it installs by itself.
 
 ### Connect to Fuuz
 
+With the [Fuuz gateway](#optional-the-fuuz-gateway) running:
+
 1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
    pick your tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as **`sims-gateway`**
    (only once, one tenant per gateway).
@@ -155,12 +188,14 @@ The pairing lives in the gateway's data volume: `down` keeps it. Kōjō's Help �
 
 ### The gateway on each computer
 
+If you use it, what to know about Docker:
+
 | | Windows 10 / 11 | macOS | Linux |
 |---|---|---|---|
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
 | After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
 | The Fuuz gateway image | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on) | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
-| Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. Use Docker Desktop, not a Docker Engine inside WSL: Windows Firewall blocks a gateway in WSL from reaching the app. If you have only Docker in WSL, use *Everything in Docker* above | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
+| Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. Use Docker Desktop, not a Docker Engine inside WSL: Windows Firewall blocks a gateway in WSL from reaching the app. If you have only Docker in WSL, use *Optional: everything in Docker* above | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
 
 On a Linux machine without a desktop (a server you reach over SSH) no browser opens: forward the ports and open them
 on your own computer, e.g. `ssh -L 4880:localhost:4880 -L 5990:localhost:5990 -L 4860:localhost:4860 <server>`. Add one `-L` for each simulator
@@ -168,7 +203,7 @@ page you want to open; its port is on the simulator's page in Kōjō.
 
 ## Bundles
 
-The setup wizard offers these bundles:
+A bundle is a set of simulators that go together. Install and turn on the ones it lists:
 
 | Bundle | For | Simulators |
 |---|---|---|

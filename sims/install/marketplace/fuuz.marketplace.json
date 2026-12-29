@@ -22,7 +22,7 @@
     "edge": {
       "supported": true,
       "minVersion": "",
-      "notes": "The simulators run on your computer in the fuuz-sim app (Windows, macOS, Linux); the Fuuz device gateway (sims-gateway) and the MQTT broker run in Docker next to them and connect to Fuuz Cloud or On-premise"
+      "notes": "The simulators run on your computer in the fuuz-sim app (Windows, macOS, Linux). To send their data to Fuuz Cloud or On-premise, add the Fuuz device gateway (sims-gateway), which runs in Docker"
     }
   },
   "package": {
