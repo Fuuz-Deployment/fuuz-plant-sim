@@ -165,6 +165,7 @@ test('a folder named after another plant: neither save nor delete touches the wr
   const kept = fs.readFileSync(file('alpha'), 'utf8');
   const { profile } = (await cli(['profile', 'beta'])).doc.data;
   for (const id of ['alpha', 'beta']) { assert.equal((await cli(['save', 'plant'], { ...profile, id })).doc.error.code, 'MISNAMED'); }
+  assert.equal((await cli(['new', 'plant', 'alpha', '--force'])).doc.error.code, 'MISNAMED');
   fs.mkdirSync(path.dirname(file('beta')));
   fs.writeFileSync(file('beta'), '{');
   assert.equal((await cli(['delete', 'plant', 'beta'])).doc.error.code, 'AMBIGUOUS');
@@ -172,7 +173,7 @@ test('a folder named after another plant: neither save nor delete touches the wr
   assert.equal(fs.readFileSync(file('beta'), 'utf8'), '{');
 });
 
-test('a broken file of the user that has a shipped name can be corrected away: delete removes it, not the shipped one', async () => {
+test('delete removes the broken file of the user that has a shipped name, not the shipped one', async () => {
   const { dir, cli } = custom();
   const file = path.join(dir, 'profiles', '_archetypes', 'chiller.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });

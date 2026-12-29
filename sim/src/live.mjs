@@ -42,6 +42,7 @@ export class LiveSim {
     this.tickMs = tickMs;
     this.engine = null;
     this.plantError = null;          /* why the last plant is not running (tick, startup) */
+    this.unresumed = null;           /* the saved selection that could not be resumed: kept, so a corrected plant resumes */
     this.loaded = null;
     this.sel = null;                 /* {type, size, seed, appliedAt, startSimTime} */
     this.tun = { timeFactor: clamp(Number(defaults.timeFactor) || 1, 0.1, 600), paused: false, faultRate: 1, noise: 1 };

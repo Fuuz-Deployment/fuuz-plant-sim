@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { loadCatalog, catalogProblems, usesArchetype, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
+import { loadCatalog, catalogProblems, shapeProblem, usesArchetype, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
 import { FUNCTIONS } from '../../contracts/lib/expr.mjs';
 import { validateAll, CONTEXT_ROOTS } from '../../contracts/validate.mjs';
 import { SENSOR_FAULTS, OPCUA_LIMITS } from '../../sim/src/util.mjs';
@@ -217,7 +217,9 @@ export async function preview(ctx) {
   const cat = catalog(ctx);
   const p = needProfile(ctx, cat, args[0]);
   const size = (opts.size || 'M').toUpperCase();
-  if (!p.sizes?.[size]) { throw usageError(p.id + ' has no size ' + size + ' (has ' + Object.keys(p.sizes).join(', ') + ')'); }
+  const wrong = shapeProblem('profile', p);
+  if (wrong) { throw new CliError('INVALID', EXIT.INVALID, 'plant ' + p.id + ' cannot be used: ' + wrong); }
+  if (!p.sizes[size]) { throw usageError(p.id + ' has no size ' + size + ' (has ' + Object.keys(p.sizes).join(', ') + ')'); }
   let plant;
   try { plant = resolvePlant({ profile: p, archetypes: cat.archetypes, binding: cat.bindings.get(p.id) || null, size }); }
   catch (e) { throw new CliError('INVALID', EXIT.INVALID, 'does not resolve: ' + e.message); }
@@ -314,6 +316,13 @@ function guardShipped(ctx, entry, what, id) {
 const profileFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', id, 'profile.json');
 const archetypeFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', '_archetypes', id + '.json');
 
+/* a folder or file not named after its id: writing here would overwrite another one, or keep this one twice.
+   Case aside, as on Windows and macOS */
+function checkNamed(ctx, what, entries, id, file) {
+  const other = [...entries.values()].find(e => (e._file.toLowerCase() === file.toLowerCase()) !== (e.id === id));
+  if (other) { throw new CliError('MISNAMED', EXIT.USAGE, rel(ctx, other._file) + ' holds ' + what + ' ' + other.id + ': rename its ' + (what === 'plant' ? 'folder' : 'file') + ' to match first'); }
+}
+
 export async function scaffold(ctx) {
   const { args, opts } = ctx;
   const [what, id] = args;
@@ -329,6 +338,7 @@ export async function scaffold(ctx) {
       prof = { ...strip(src), id, name: opts.name || src.name + ' (copy)', version: '0.1.0' };
       prof.$schema = '../../contracts/profile.schema.json';
     } else { prof = starterProfile(id, opts.name); }
+    checkNamed(ctx, what, cat.profiles, id, profileFile(ctx, id));
     const file = writeNew(ctx, profileFile(ctx, id), prof);
     const prog = ctx.prog || 'plant-sim';
     const next = [prog + ' validate --profile ' + id + ' --json', prog + ' preview ' + id + ' --size S', prog + ' start ' + id + ' --size S'];
@@ -340,6 +350,7 @@ export async function scaffold(ctx) {
   guardShipped(ctx, cat.archetypes.get(id), 'archetype', id);
   if ((cat.archetypes.has(id) || fs.existsSync(archetypeFile(ctx, id))) && !opts.force) { throw exists(ctx, 'archetype', id); }
   const arch = { ...strip(src), id, name: opts.name || src.name + ' (copy)' };
+  checkNamed(ctx, what, cat.archetypes, id, archetypeFile(ctx, id));
   const file = writeNew(ctx, archetypeFile(ctx, id), arch);
   return { data: { created: [file], archetype: id, from: opts.from }, text: 'created ' + file };
 }
@@ -380,9 +391,7 @@ export async function save(ctx) {
   const entries = what === 'plant' ? cat.profiles : cat.archetypes;
   guardShipped(ctx, entries.get(id), what, id);
   const file = what === 'plant' ? profileFile(ctx, id) : archetypeFile(ctx, id);
-  /* a folder or file not named after its id: saving here would overwrite another one, or keep this one twice */
-  const misnamed = [...entries.values()].find(e => (e._file === file) !== (e.id === id));
-  if (misnamed) { throw new CliError('MISNAMED', EXIT.USAGE, rel(ctx, misnamed._file) + ' holds ' + what + ' ' + misnamed.id + ': rename its ' + (what === 'plant' ? 'folder' : 'file') + ' to match first'); }
+  checkNamed(ctx, what, entries, id, file);
   const replaced = fs.existsSync(file);
   const body = strip(doc);
   body.$schema = what === 'plant' ? '../../contracts/profile.schema.json' : '../../../contracts/archetype.schema.json';
@@ -401,7 +410,7 @@ export async function remove(ctx) {
   const [what, id] = ctx.args;
   if (!['plant', 'archetype'].includes(what) || !id) { throw usageError('delete <plant|archetype> <id>'); }
   const cat = catalog(ctx);
-  /* a file of the user's that does not load can be deleted too, unless its name is also the id of a plant kept elsewhere */
+  /* a file of the user's that does not load can be deleted too, unless another of the user's files has that id */
   const loaded = (what === 'plant' ? cat.profiles : cat.archetypes).get(id), unread = unreadFile(cat, what, id);
   if (loaded?._custom && unread) { throw new CliError('AMBIGUOUS', EXIT.USAGE, 'both ' + rel(ctx, loaded._file) + ' and ' + rel(ctx, unread.file) + ' go by ' + id + ': delete the one you mean yourself'); }
   const entry = unread ? { id, _file: unread.file, _custom: true } : loaded;

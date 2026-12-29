@@ -369,11 +369,11 @@ export function loadCatalog(root) {
   const readJson = f => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new Error(f + ': ' + unreadable(e)); } };
   /* the names in a folder; one of the user's that cannot be read is a problem, not the end */
   const names = (dir, kind, meta, keep) => {
-    if (meta._custom && !fs.existsSync(dir)) { return []; }
+    if (!fs.existsSync(dir) && (meta._custom || kind !== 'profile')) { return []; }   /* only the shipped profiles/ must exist */
     try { return fs.readdirSync(dir).filter(keep).sort(); }
     catch (e) {
       if (!meta._custom) { throw e; }
-      problems.push({ kind, id: null, file: dir, message: unreadable(e) });
+      problems.push({ kind, id: path.basename(dir), file: dir, message: unreadable(e) });
       return [];
     }
   };
@@ -402,14 +402,14 @@ export function loadCatalog(root) {
     const meta = { _root: r, _custom: i > 0 };
     const json = f => f.endsWith('.json');
     const aDir = path.join(r, 'profiles', '_archetypes');
-    if (fs.existsSync(aDir)) { for (const f of names(aDir, 'archetype', meta, json)) { add(archetypes, 'archetype', path.join(aDir, f), f.slice(0, -5), meta); } }
+    for (const f of names(aDir, 'archetype', meta, json)) { add(archetypes, 'archetype', path.join(aDir, f), f.slice(0, -5), meta); }
     const pDir = path.join(r, 'profiles');
     for (const d of names(pDir, 'profile', meta, x => !x.startsWith('_'))) {
       const f = path.join(pDir, d, 'profile.json');
       if (fs.existsSync(f)) { add(profiles, 'profile', f, d, meta); }
     }
     const bDir = path.join(r, 'hierarchy', 'bindings');
-    if (fs.existsSync(bDir)) { for (const f of names(bDir, 'binding', meta, json)) { add(bindings, 'binding', path.join(bDir, f), f.slice(0, -5), meta, 'plantType'); } }
+    for (const f of names(bDir, 'binding', meta, json)) { add(bindings, 'binding', path.join(bDir, f), f.slice(0, -5), meta, 'plantType'); }
   });
   const snapFile = path.join(roots[0], 'hierarchy', 'mesIsa95.equipment.json');
   const snapshot = fs.existsSync(snapFile) ? readJson(snapFile) : null;
@@ -430,5 +430,6 @@ export function catalogProblems(cat) {
   }
   return out;
 }
+
 /* does a machine or module of this plant use the archetype? */
 export const usesArchetype = (profile, id) => JSON.stringify(profile.tree || []).includes('"archetype":"' + id + '"');

@@ -327,12 +327,12 @@ const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: 
 const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
 const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
 /* over Tailscale (https) just the port: the full name is long and in the link */
-const addressOf = s => (s.uiUrl.startsWith('https:') ? 'port ' : 'localhost:') + s.ui;
+const addressOf = s => (!s.ui ? 'no page' : (s.uiUrl.startsWith('https:') ? 'port ' : 'localhost:') + s.ui);
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 const sims = () => D.sims?.sims || [];
 const settings = () => D.info?.settings || {};
 /* each simulator keeps its own port, under the same name */
-const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
+const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().filter(s => s.ui).map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
 /* tenants with their status ({ connected, reason, error, at }) from /api/hub/tenants */
 const tenants = () => D.tenants?.tenants || settings().tenants || [];
 const tenantById = id => tenants().find(t => t.id === id) || null;
