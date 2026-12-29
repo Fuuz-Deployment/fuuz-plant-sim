@@ -3,7 +3,7 @@
   "id": "factory-simulation-suite",
   "name": "Factory Simulation Suite",
   "type": "tool",
-  "tagline": "Realistic plant machines and business systems on your computer in the fuuz-sim app, with a Fuuz package and live dashboard for nearly every one.",
+  "tagline": "Realistic plant machines and business systems on your computer in Fuuz Kōjō, with a Fuuz package and live dashboard for nearly every one.",
   "categories": [
     "Manufacturing",
     "Developer tools"
@@ -22,7 +22,7 @@
     "edge": {
       "supported": true,
       "minVersion": "",
-      "notes": "The simulators run on your computer in the fuuz-sim app (Windows, macOS, Linux). To send their data to Fuuz Cloud or On-premise, add the Fuuz device gateway (sims-gateway), which runs in Docker"
+      "notes": "The simulators run on your computer in Fuuz Kōjō (Windows, macOS, Linux). To send their data to Fuuz Cloud or On-premise, add the Fuuz device gateway (sims-gateway), which runs in Docker"
     }
   },
   "package": {

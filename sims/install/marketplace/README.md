@@ -12,7 +12,7 @@ This is the suite's one Fuuz Marketplace listing. Everything comes with it:
 
 | Part | What it is | Where it runs |
 |---|---|---|
-| **The fuuz-sim app**, Fuuz Kōjō | A dashboard to install simulators and turn each one on and off, a setup wizard, and an MCP server | your computer (Windows, macOS, Linux) |
+| **Fuuz Kōjō**, the app | A dashboard to install simulators and turn each one on and off, a setup wizard, and an MCP server | your computer (Windows, macOS, Linux) |
 | **The simulators** | One machine or business system each. The app installs them from this release (one archive each, listed in `sims.json`) | your computer, in the app |
 | **The Fuuz packages** | The devices, subscriptions, flows and live dashboard for a simulator, bound to `sims-gateway`. The app gives each package's install URL | your Fuuz tenant |
 | **The gateway and the broker**, optional | The Fuuz device gateway (`sims-gateway`), which sends the data to Fuuz, and an MQTT broker for the three MQTT simulators | your computer, in Docker |
@@ -180,7 +180,7 @@ With the [Fuuz gateway](#optional-the-fuuz-gateway) running:
 1. Open the gateway at http://localhost:5990 and sign in with your Fuuz email, password and domain. On the next screen
    pick your tenant, keep the suggested gateway user email and click **Create/Log in user**. It pairs as **`sims-gateway`**
    (only once, one tenant per gateway).
-2. Open a simulator's page from the fuuz-sim dashboard. Its **Connect to Fuuz** steps link to its Fuuz package, the
+2. Open a simulator's page from the Kōjō dashboard. Its **Connect to Fuuz** steps link to its Fuuz package, the
    role to give yourself and its dashboard.
 
 To update the gateway next to the app: `docker compose -p fuuz-sims-gateway -f gateway.compose.yml pull gateway && docker compose -p fuuz-sims-gateway -f gateway.compose.yml up -d`.
@@ -234,7 +234,7 @@ A bundle is a set of simulators that go together. Install and turn on the ones i
 | `bms-building` | A two-floor office and light-assembly building: air handlers, zones, plant, lighting, meters (Modbus TCP + OPC UA) | Building and facilities data next to production | [Plant Sim Building Management](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/bms-building) |
 | `ai-datacenter` | An AI pod: 4 liquid-cooled NVIDIA GB200 NVL72 racks, CDUs, CRAHs, UPS and PUE | Data center power and cooling, where one failure shows everywhere | [Plant Sim AI Data Center](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/ai-datacenter) |
 | `mqtt-factory` | A factory of 10 devices publishing Sparkplug B, UNS JSON and VDA 5050 | MQTT, Sparkplug B and a Unified Namespace. Bootcamp course 6 | [Plant Sim MQTT Factory](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-factory) |
-| `mqtt-auto-plant` | A vehicle assembly plant feeding a UNS and Sparkplug B from its own broker | An OEM-style Unified Namespace with andon, line states and VINs | [Plant Sim Auto Assembly Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-auto-plant) |
+| `mqtt-auto-plant` | A vehicle assembly plant publishing a UNS and Sparkplug B | An OEM-style Unified Namespace with andon, line states and VINs | [Plant Sim Auto Assembly Plant](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-auto-plant) |
 | `mqtt-amr-fleet` | Ten autonomous mobile robots (VDA 5050 over MQTT) and their fleet manager's REST API | Intralogistics: robot state, missions and fleet KPIs | [Plant Sim AMR Fleet](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mqtt-amr-fleet) |
 | `mtconnect-cnc` | CNC machines served as MTConnect agents | Machine monitoring on MTConnect, which Fuuz reads with flows | [Plant Sim MTConnect CNCs](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/mtconnect-cnc) |
 | `openprotocol-torque` | A wheel-hub fastening station: a nutrunner on an Open Protocol torque controller | Bolt-by-bolt torque traceability tied to the VIN | [Plant Sim Torque Station (Open Protocol)](https://github.com/Fuuz-Deployment/fuuz-plant-sim/tree/main/sims/apps/openprotocol-torque) |
@@ -247,7 +247,7 @@ A bundle is a set of simulators that go together. Install and turn on the ones i
 | `sap-odata-mock` | An ECC with SAP Gateway serving production orders over OData V2 | The SAP OData path in Fuuz without an SAP system | none (use your own flows) |
 
 Each simulator's page (its Connect to Fuuz steps, tags, alarms and scenarios) opens at `http://localhost:<port>`
-while it runs; the fuuz-sim dashboard links each one.
+while it runs; the Kōjō dashboard links each one.
 
 ## Support
 

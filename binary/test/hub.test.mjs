@@ -24,6 +24,17 @@ function makeSim(dir, simJson, { pkg = { scripts: { start: 'node src/main.mjs' }
 }
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
+test('SimManager.list: a simulator whose sim.json is damaged is listed with its error, beside the others', async () => {
+  const root = tmp(), home = tmp();
+  try {
+    makeSim(path.join(root, 'good'), { id: 'good', ui: await freePort() });
+    makeSim(path.join(root, 'bad'), {});
+    fs.writeFileSync(path.join(root, 'bad', 'install', 'sim.json'), '{ broken');
+    const list = await new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } }).list();
+    assert.deepEqual(list.map(s => [s.id, s.state, s.needs, !!s.error]).sort(), [['bad', 'stopped', [], true], ['good', 'stopped', [], false]]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('startCommand: `node <file> args` from scripts.start, else main', () => {
   assert.deepEqual(startCommand({ scripts: { start: 'node src/main.mjs --x 1' } }), ['src/main.mjs', '--x', '1']);
   assert.deepEqual(startCommand({ scripts: { start: 'node "src/main.mjs"' } }), ['src/main.mjs']);
@@ -114,7 +125,7 @@ test('listenHosts: 127.0.0.1 plus fixed bind addresses', () => {
   assert.deepEqual(listenHosts({ ENIP_BIND: '198.18.0.31', OTHER: '1.2.3.4', X_BIND: '0.0.0.0' }), ['127.0.0.1', '198.18.0.31']);
 });
 
-test('SimManager: start runs `node <start script>` with UI_PORT and STATE_FILE, lists it running, stop ends it', async () => {
+test('SimManager: start runs `node <start script>` with UI_PORT and STATE_FILE, lists it running, stop ends it', async t => {
   const root = tmp(), home = tmp();
   try {
     const ui = await freePort();
@@ -129,6 +140,12 @@ http.createServer((q, r) => r.end('ok')).listen(Number(process.env.UI_PORT), '12
     for (let i = 0; i < 50 && s.state !== 'running'; i++) { await new Promise(r => setTimeout(r, 100)); [s] = await m.list(); }
     assert.equal(s.state, 'running');
     assert.equal(s.managed, true);
+    /* a connection that fails here (no free port for a moment) does not make it "not running" */
+    const connect = t.mock.method(net, 'connect');
+    connect.mock.mockImplementationOnce(() => { const c = new net.Socket(); setImmediate(() => c.emit('error', Object.assign(new Error('no port'), { code: 'EADDRNOTAVAIL' }))); return c; });
+    assert.equal(await m.uiUp(m.sims()[0]), true);
+    assert.equal(connect.mock.callCount(), 2);
+    connect.mock.restore();
     assert.equal(s.uiUrl, 'http://localhost:' + ui);
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home, 'sim-data', 'demo', 'config.json'), 'utf8')), { preset: 'p1', route: '/demo/dash', portal: 'http://localhost:4999/' });
     await assert.rejects(new SimManager({ home: tmp(), roots: [root], runtime: { command: process.execPath, args: [] } }).start('demo'), /in use/, 'a second one refuses a busy port');

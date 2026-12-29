@@ -331,10 +331,8 @@ table.dense td { padding: 6px 8px; border-bottom: 1px solid var(--border); verti
 table.dense tr:last-child td { border-bottom: 0; }
 table.dense td.r, table.dense th.r { text-align: right; }
 table.dense tbody tr:hover td { background: var(--hover); }
-.sizes-table { table-layout: fixed; }
-.sizes-table td, .sizes-table th { padding: 4px 6px; }
-table.dense.sizes-table th { letter-spacing: 0; text-transform: none; font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
-table.dense.sizes-table th:first-child { width: 42px; }
+.sizes-table td, .sizes-table th { padding: 4px; }
+table.dense.sizes-table th { letter-spacing: 0; text-transform: none; font-size: 11px; }
 .sizes-table { background: var(--surface-2); border-radius: var(--radius); }
 
 .preview-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s3); align-items: start; }
@@ -388,6 +386,7 @@ table.dense.sizes-table th:first-child { width: 42px; }
 
 /* ── WorkUnit ────────────────────────────────────────────────────────────────────────────── */
 .wu-top { display: grid; grid-template-columns: 320px minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+@media (min-width: 1101px) { [data-standalone] .wu-top { grid-template-columns: 320px minmax(0, 1fr); } }
 .wu-bottom { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s3); margin-top: var(--s3); align-items: start; }
 .hrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto auto auto; gap: var(--s2) 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .hrow:last-child { border-bottom: 0; }
