@@ -229,6 +229,24 @@ test('tool calls run one at a time, in order', async () => {
   assert.deepEqual(log, ['save starts', 'save ends', 'start starts', 'start ends']);
 });
 
+test('a size that includes an unknown node is saved and reported in errors[]; a new id fits its schema', async () => {
+  const root = scratchRoot();
+  const base = { roots: [root], writeRoot: root };
+  const doc = (out, id) => JSON.parse(out.find(m => m.id === id).result.content[0].text);
+  const made = await exchange([toolCall(1, 'create_plant', { id: 'mine' }), toolCall(2, 'get_plant', { plantType: 'mine' }),
+    toolCall(3, 'create_plant', { id: 'myPlant' }), toolCall(4, 'create_archetype', { id: 'my-pump', from: 'centrifugalPump' }), toolCall(5, 'create_archetype', { id: 'myPump', from: 'centrifugalPump' })], { base });
+  assert.match(doc(made, 3).error.message, /new plant must .*: myPlant/);
+  assert.match(doc(made, 4).error.message, /new archetype must .*: my-pump/);
+  assert.equal(doc(made, 5).ok, true);
+  const { profile } = doc(made, 2).data;
+  profile.sizes.S.include = ['GONE'];
+  const saved = await exchange([toolCall(1, 'save_plant', { profile }), toolCall(2, 'validate_plant', { plantType: 'mine' })], { base });
+  for (const id of [1, 2]) {
+    assert.equal(doc(saved, id).error.code, 'INVALID');
+    assert.deepEqual(doc(saved, id).data.errors.map(e => e.message), ['size S includes unknown node GONE']);
+  }
+});
+
 test('shipped plants are read-only over MCP in a checkout too, and tools that overwrite say so', async () => {
   const file = path.join(REPO, 'profiles', 'food-beverage', 'profile.json'), before = fs.readFileSync(file, 'utf8');
   const root = scratchRoot();

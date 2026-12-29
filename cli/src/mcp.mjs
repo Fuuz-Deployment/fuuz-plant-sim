@@ -100,13 +100,13 @@ export const TOOLS = {
   },
   create_plant: {
     command: 'new', annotations: WRITE,
-    inputSchema: obj({ id: str('New plant type id: lower-case letter first, then letters, digits and -'), name: str('Display name'), from: str('Copy this plant type instead of the utilities starter') }, ['id']),
+    inputSchema: obj({ id: str('New plant type id: lower-case letter first, then lower-case letters, digits and -'), name: str('Display name'), from: str('Copy this plant type instead of the utilities starter') }, ['id']),
     description: 'Start a new custom plant: a valid utilities starter (an air compressor and a chiller), or a copy of an existing plant. Then change it with save_plant.',
     ctx: a => ({ args: ['plant', a.id], opts: { name: a.name, from: a.from } })
   },
   create_archetype: {
     command: 'new', annotations: WRITE,
-    inputSchema: obj({ id: str('New archetype id'), from: str('Archetype to copy'), name: str('Display name') }, ['id', 'from']),
+    inputSchema: obj({ id: str('New archetype id: lower-case letter first, then letters and digits'), from: str('Archetype to copy'), name: str('Display name') }, ['id', 'from']),
     description: 'Start a new archetype as a copy of the closest existing one. Change it with save_archetype.',
     ctx: a => ({ args: ['archetype', a.id], opts: { from: a.from, name: a.name } })
   },

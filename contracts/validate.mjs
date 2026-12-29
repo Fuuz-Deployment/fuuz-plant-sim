@@ -255,7 +255,12 @@ export function validateAll({ root = ROOT, only = null } = {}) {
         }
       }
     }
-    if (!binding) { for (const s of ['S', 'M', 'L']) { if (p.sizes[s]) { sizes[s] = resolvePlant({ profile: p, archetypes: cat.archetypes, size: s }).counts; } } }
+    if (!binding) {
+      for (const s of ['S', 'M', 'L']) {
+        if (!p.sizes[s]) { continue; }
+        try { sizes[s] = resolvePlant({ profile: p, archetypes: cat.archetypes, size: s }).counts; } catch { /* a size that includes an unknown node: reported above */ }
+      }
+    }
 
     /* peer.* reads that fall silent at a smaller size: the reader is included, the peer is not, so it reads 0 */
     for (const s of ['S', 'M']) {
