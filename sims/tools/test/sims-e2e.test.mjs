@@ -82,7 +82,7 @@ test('literal HTTP calls of a device: JSONata-built paths are left out, repeats 
 });
 
 test('a plan reads every package device the way its driver reaches it', () => {
-  const { devices, problems } = planFor({ cfg: { calls: {}, extra: [] }, simJson: { fuuz: { package: 'P', packageVersion: '1.0.0' } }, pkg, env: {} });
+  const { devices, problems } = planFor({ cfg: { calls: { mq: [{ method: 'POST', port: '${UI_PORT}', path: '/api/ask' }] }, extra: [] }, simJson: { fuuz: { package: 'P', packageVersion: '1.0.0' } }, pkg, env: { UI_PORT: '7053' } });
   assert.deepEqual(problems, []);
   const by = Object.fromEntries(devices.map(d => [d.id, d]));
   assert.deepEqual(by.dev1.blocks, [{ registerType: 'Input Register', address: 0, length: 4 }]);
@@ -90,6 +90,7 @@ test('a plan reads every package device the way its driver reaches it', () => {
   assert.deepEqual(by.ua.nodes, ['ns=1;s=A', 'ns=1;s=B']);
   assert.deepEqual(by.plc.tags, [{ tag: 'Line.Speed', type: 'REAL' }]); assert.equal(by.plc.ip, '198.18.0.31');
   assert.deepEqual(by.mq.subs, [{ id: 'sims.mq.S', topics: ['spBv1.0/#'] }]);
+  assert.deepEqual(by.mq.calls, [{ method: 'POST', port: '7053', path: '/api/ask' }]);
   assert.equal(by.web.kind, 'http'); assert.equal(by.web.calls.length, 1);
   assert.equal(by.ingest.kind, 'local'); assert.equal(by.srv.kind, 'local');
   assert.equal(by.tq.kind, 'openprotocol');

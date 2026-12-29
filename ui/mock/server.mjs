@@ -121,7 +121,7 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
       }));
     }
 
-    if (m === 'GET' && seg[0] === 'plant-problems') { return send(200, []); }
+    if (m === 'GET' && seg[0] === 'plant-problems') { return send(200, [{ kind: 'profile', id: 'my-bakery', file: '/plants/profiles/my-bakery/profile.json', message: 'not valid JSON (Unexpected end of JSON input)' }]); }
     if (seg[0] === 'plant-types') {
       if (m === 'GET' && seg.length === 1) {
         return send(200, [...catalog.types.values()].map(t => {

@@ -202,7 +202,7 @@ export function planFor({ cfg, simJson, pkg, env }) {
       case 'mqttClient': {
         const ms = s.map(x => ({ id: x.id, topics: x.configuration?.topics || [] })).filter(x => x.topics.length);
         if (!ms.length) { problems.push(`${dev.id}: the package subscribes to no topic`); }
-        devices.push({ ...base, kind: 'mqtt', target: c.brokerUrl, brokerUrl: c.brokerUrl, subs: ms });
+        devices.push({ ...base, kind: 'mqtt', target: c.brokerUrl, brokerUrl: c.brokerUrl, subs: ms, calls: subst(extraCalls, env) });
         break;
       }
       case 'HTTPClient': {

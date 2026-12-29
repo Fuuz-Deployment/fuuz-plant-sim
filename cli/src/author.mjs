@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { loadCatalog, catalogProblems, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
+import { loadCatalog, catalogProblems, shapeProblem, usesArchetype, resolvePlant, STATES, MACHINE_LEVELS, MODULE_LEVELS } from '../../contracts/lib/resolve.mjs';
 import { FUNCTIONS } from '../../contracts/lib/expr.mjs';
 import { validateAll, CONTEXT_ROOTS } from '../../contracts/validate.mjs';
 import { SENSOR_FAULTS, OPCUA_LIMITS } from '../../sim/src/util.mjs';
@@ -26,12 +26,13 @@ const SCHEMAS = { archetype: 'archetype.schema.json', profile: 'profile.schema.j
 const { maxSessions } = OPCUA_LIMITS;
 /* contracts/profile.md: "S should be small (it is the first gateway test)". */
 export const S_TAG_ADVICE = 150;
-const ID_RE = /^[a-z][a-zA-Z0-9-]*$/; /* safe as a file name; validation says the rest */
-/* a new document's id, as contracts/profile.schema.json and archetype.schema.json want it */
-const NEW_ID = {
+/* a document's id (also its folder or file name), as contracts/profile.schema.json and archetype.schema.json want it */
+const ID = {
   plant: { re: /^[a-z][a-z0-9-]*$/, rule: 'start with a lower-case letter and use lower-case letters, digits and -' },
   archetype: { re: /^[a-z][a-zA-Z0-9]*$/, rule: 'start with a lower-case letter and use letters and digits' }
 };
+
+const checkId = (what, id) => { if (typeof id !== 'string' || !ID[what].re.test(id)) { throw usageError(what + ' id must ' + ID[what].rule + ': ' + id); } };
 
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const strip = o => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
@@ -69,19 +70,18 @@ function customTest(ctx, what) {
   return e => !ids.has(e.id);
 }
 
-/* the user's files that cannot be used: every list says so, with the file and what is wrong */
-const problemsOf = (ctx, cat) => catalogProblems(cat).map(p => ({ ...p, file: rel(ctx, p.file) }));
-const withProblems = (ctx, cat, res) => {
-  const problems = problemsOf(ctx, cat);
-  if (!problems.length) { return res; }
-  return { ...res, problems, text: res.text + '\n' + problems.map(p => 'PROBLEM ' + p.file + ': ' + p.message).join('\n') };
+/* the user's files that cannot be used: every list says so, with the file and what is wrong. Without those of `except`,
+   the one plant being checked: they are its errors */
+const withProblems = (ctx, cat, res, except = null) => {
+  const problems = catalogProblems(cat).filter(p => p.kind === 'archetype' || !except || p.id !== except).map(p => ({ ...p, file: rel(ctx, p.file) }));
+  return problems.length ? { ...res, problems, text: res.text + '\n' + problems.map(p => 'PROBLEM ' + p.file + ': ' + p.message).join('\n') } : res;
 };
 
-function needProfile(cat, id) {
+const unreadFile = (cat, what, id) => cat.problems.find(p => p.kind === (what === 'plant' ? 'profile' : what) && p.id === id);
+function needProfile(ctx, cat, id) {
   if (!id) { throw usageError('plant type id required'); }
-  const p = cat.profiles.get(id);
-  const unread = p ? null : (cat.problems || []).find(x => x.kind === 'profile' && x.id === id);
-  if (unread) { throw new CliError('INVALID', EXIT.INVALID, 'plant type ' + id + ' cannot be used: ' + unread.message + ' (' + unread.file + ')'); }
+  const p = cat.profiles.get(id), unread = unreadFile(cat, 'plant', id);
+  if (!p && unread) { throw new CliError('INVALID', EXIT.INVALID, 'plant ' + id + ' cannot be used: ' + unread.message + ' (' + rel(ctx, unread.file) + ')'); }
   if (!p) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown plant type ' + id + ' (known: ' + [...cat.profiles.keys()].join(', ') + ')'); }
   return p;
 }
@@ -207,7 +207,7 @@ export async function types(ctx) {
 
 export async function profile(ctx) {
   const cat = catalog(ctx);
-  const p = needProfile(cat, ctx.args[0]);
+  const p = needProfile(ctx, cat, ctx.args[0]);
   const data = { file: rel(ctx, p._file), custom: customTest(ctx, 'plant')(p), profile: strip(p) };
   return { data, text: JSON.stringify(data.profile, null, 2) };
 }
@@ -215,9 +215,11 @@ export async function profile(ctx) {
 export async function preview(ctx) {
   const { args, opts } = ctx;
   const cat = catalog(ctx);
-  const p = needProfile(cat, args[0]);
+  const p = needProfile(ctx, cat, args[0]);
   const size = (opts.size || 'M').toUpperCase();
-  if (!p.sizes?.[size]) { throw usageError(p.id + ' has no size ' + size + ' (has ' + Object.keys(p.sizes).join(', ') + ')'); }
+  const wrong = shapeProblem('profile', p);
+  if (wrong) { throw new CliError('INVALID', EXIT.INVALID, 'plant ' + p.id + ' cannot be used: ' + wrong); }
+  if (!p.sizes[size]) { throw usageError(p.id + ' has no size ' + size + ' (has ' + Object.keys(p.sizes).join(', ') + ')'); }
   let plant;
   try { plant = resolvePlant({ profile: p, archetypes: cat.archetypes, binding: cat.bindings.get(p.id) || null, size }); }
   catch (e) { throw new CliError('INVALID', EXIT.INVALID, 'does not resolve: ' + e.message); }
@@ -239,12 +241,9 @@ export async function preview(ctx) {
 
 /* ── checks ── */
 
-/* checking one plant: the user's other files that cannot be used are said beside the result, not as its errors */
-const otherProblems = (ctx, cat, id) => { const problems = problemsOf(ctx, cat).filter(p => p.kind !== 'profile' || p.id !== id); return problems.length ? { problems } : {}; };
-
 function check(ctx, only, { lint = false, strict = false } = {}) {
   const cat = catalog(ctx);
-  if (only) { needProfile(cat, only); }
+  if (only && !unreadFile(cat, 'plant', only)) { needProfile(ctx, cat, only); }
   const report = validateAll({ root: ctx.roots, only });
   const errors = report.errors.map(split);
   const warnings = report.warnings.map(split);
@@ -266,7 +265,8 @@ function check(ctx, only, { lint = false, strict = false } = {}) {
     ...errors.map(e => 'ERROR ' + (e.where ? e.where + ': ' : '') + e.message),
     '', errors.length ? errors.length + ' error(s)' : (failed ? warnings.length + ' warning(s) (--strict)' : 'valid' + (warnings.length ? ', ' + warnings.length + ' warning(s)' : ''))
   ].join('\n');
-  return { data, text, ...(only && otherProblems(ctx, cat, only)), exit: failed ? EXIT.INVALID : EXIT.OK, ...(failed ? { error: { code: 'INVALID', message: errors.length ? errors.length + ' error(s)' : warnings.length + ' warning(s) under --strict' } } : {}) };
+  const res = { data, text, exit: failed ? EXIT.INVALID : EXIT.OK, ...(failed ? { error: { code: 'INVALID', message: errors.length ? errors.length + ' error(s)' : warnings.length + ' warning(s) under --strict' } } : {}) };
+  return only ? withProblems(ctx, cat, res, only) : res;
 }
 
 export async function validate(ctx) { return check(ctx, ctx.opts.profile || ctx.args[0] || null); }
@@ -316,21 +316,29 @@ function guardShipped(ctx, entry, what, id) {
 const profileFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', id, 'profile.json');
 const archetypeFile = (ctx, id) => path.join(ctx.writeRoot, 'profiles', '_archetypes', id + '.json');
 
+/* a folder or file not named after its id: writing here would overwrite another one, or keep this one twice.
+   Case aside, as on Windows and macOS */
+function checkNamed(ctx, what, entries, id, file) {
+  const other = [...entries.values()].find(e => (e._file.toLowerCase() === file.toLowerCase()) !== (e.id === id));
+  if (other) { throw new CliError('MISNAMED', EXIT.USAGE, rel(ctx, other._file) + ' holds ' + what + ' ' + other.id + ': rename its ' + (what === 'plant' ? 'folder' : 'file') + ' to match first'); }
+}
+
 export async function scaffold(ctx) {
   const { args, opts } = ctx;
   const [what, id] = args;
   if (!['plant', 'archetype'].includes(what) || !id) { throw usageError('new plant <id> [--from <plantType>] [--name "..."]  |  new archetype <id> --from <archetype>'); }
-  if (!NEW_ID[what].re.test(id)) { throw usageError('the id of a new ' + what + ' must ' + NEW_ID[what].rule + ': ' + id); }
+  checkId(what, id);
   const cat = catalog(ctx);
   if (what === 'plant') {
     guardShipped(ctx, cat.profiles.get(id), 'plant', id);
     if ((cat.profiles.has(id) || fs.existsSync(profileFile(ctx, id))) && !opts.force) { throw exists(ctx, 'plant', id); }
     let prof;
     if (opts.from) {
-      const src = needProfile(cat, opts.from);
+      const src = needProfile(ctx, cat, opts.from);
       prof = { ...strip(src), id, name: opts.name || src.name + ' (copy)', version: '0.1.0' };
       prof.$schema = '../../contracts/profile.schema.json';
     } else { prof = starterProfile(id, opts.name); }
+    checkNamed(ctx, what, cat.profiles, id, profileFile(ctx, id));
     const file = writeNew(ctx, profileFile(ctx, id), prof);
     const prog = ctx.prog || 'plant-sim';
     const next = [prog + ' validate --profile ' + id + ' --json', prog + ' preview ' + id + ' --size S', prog + ' start ' + id + ' --size S'];
@@ -342,6 +350,7 @@ export async function scaffold(ctx) {
   guardShipped(ctx, cat.archetypes.get(id), 'archetype', id);
   if ((cat.archetypes.has(id) || fs.existsSync(archetypeFile(ctx, id))) && !opts.force) { throw exists(ctx, 'archetype', id); }
   const arch = { ...strip(src), id, name: opts.name || src.name + ' (copy)' };
+  checkNamed(ctx, what, cat.archetypes, id, archetypeFile(ctx, id));
   const file = writeNew(ctx, archetypeFile(ctx, id), arch);
   return { data: { created: [file], archetype: id, from: opts.from }, text: 'created ' + file };
 }
@@ -366,8 +375,7 @@ function unwrap(what, raw) {
   const { file, custom, ...archetype } = doc;
   return archetype;
 }
-/* the plant types with a machine or module of this archetype */
-const usersOf = (cat, id) => [...cat.profiles.values()].filter(p => JSON.stringify(p.tree || []).includes('"archetype":"' + id + '"')).map(p => p.id);
+const usersOf = (cat, id) => [...cat.profiles.values()].filter(p => usesArchetype(p, id)).map(p => p.id);
 
 /*
  * save plant|archetype: write the whole document under its id, then validate. An invalid document
@@ -378,20 +386,22 @@ export async function save(ctx) {
   if (!['plant', 'archetype'].includes(what)) { throw usageError('save <plant|archetype> <file.json|->'); }
   const doc = unwrap(what, await readDoc(ctx, ctx.args[1]));
   const id = doc.id;
-  if (typeof id !== 'string' || !ID_RE.test(id)) { throw usageError('the ' + what + ' needs an id that starts with a lower-case letter and uses letters, digits and -'); }
+  checkId(what, id);
   const cat = catalog(ctx);
-  const existing = what === 'plant' ? cat.profiles.get(id) : cat.archetypes.get(id);
-  guardShipped(ctx, existing, what, id);
+  const entries = what === 'plant' ? cat.profiles : cat.archetypes;
+  guardShipped(ctx, entries.get(id), what, id);
+  const file = what === 'plant' ? profileFile(ctx, id) : archetypeFile(ctx, id);
+  checkNamed(ctx, what, entries, id, file);
+  const replaced = fs.existsSync(file);
   const body = strip(doc);
   body.$schema = what === 'plant' ? '../../contracts/profile.schema.json' : '../../../contracts/archetype.schema.json';
-  const file = what === 'plant' ? profileFile(ctx, id) : archetypeFile(ctx, id);
   writeNew(ctx, file, body);
   /* a plant is checked on its own; an archetype with every plant that uses it (only plants exercise archetypes) */
   const checked = check(ctx, what === 'plant' ? id : null);
   const users = what === 'archetype' ? usersOf(cat, id) : [];
   const about = where => { const [kind, name] = where.split(' '); return kind === 'archetype' ? name === id : users.includes(name); };
   const mine = what === 'plant' ? checked.data.errors : checked.data.errors.filter(e => about(e.where));
-  const data = { saved: rel(ctx, file), [what === 'plant' ? 'plantType' : 'archetype']: id, replaced: !!existing, valid: mine.length === 0, errors: mine, warnings: what === 'plant' ? checked.data.warnings : [], plantTypes: what === 'plant' ? checked.data.plantTypes : undefined };
+  const data = { saved: rel(ctx, file), [what === 'plant' ? 'plantType' : 'archetype']: id, replaced, valid: mine.length === 0, errors: mine, warnings: what === 'plant' ? checked.data.warnings : [], plantTypes: what === 'plant' ? checked.data.plantTypes : undefined };
   const text = 'saved ' + data.saved + (mine.length ? '\n' + mine.map(e => 'ERROR ' + (e.where ? e.where + ': ' : '') + e.message).join('\n') : '\nvalid');
   return { data, text, exit: mine.length ? EXIT.INVALID : EXIT.OK, ...(mine.length ? { error: { code: 'INVALID', message: mine.length + ' error(s); the file is saved, fix and save again' } } : {}) };
 }
@@ -400,13 +410,14 @@ export async function remove(ctx) {
   const [what, id] = ctx.args;
   if (!['plant', 'archetype'].includes(what) || !id) { throw usageError('delete <plant|archetype> <id>'); }
   const cat = catalog(ctx);
-  /* a file of the user's that does not load can be deleted too */
-  const unread = cat.problems.find(p => p.kind === (what === 'plant' ? 'profile' : 'archetype') && p.id === id);
-  const entry = (what === 'plant' ? cat.profiles.get(id) : cat.archetypes.get(id)) || (unread && { id, _file: unread.file, _custom: true });
+  /* a file of the user's that does not load can be deleted too, unless another of the user's files has that id */
+  const loaded = (what === 'plant' ? cat.profiles : cat.archetypes).get(id), unread = unreadFile(cat, what, id);
+  if (loaded?._custom && unread) { throw new CliError('AMBIGUOUS', EXIT.USAGE, 'both ' + rel(ctx, loaded._file) + ' and ' + rel(ctx, unread.file) + ' go by ' + id + ': delete the one you mean yourself'); }
+  const entry = unread ? { id, _file: unread.file, _custom: true } : loaded;
   if (!entry) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown ' + what + ' ' + id); }
   guardShipped(ctx, entry, what, id);
   if (what === 'archetype') {
-    const users = usersOf(cat, id);
+    const users = unread ? [] : usersOf(cat, id);
     if (users.length) { throw new CliError('IN_USE', EXIT.USAGE, 'archetype ' + id + ' is used by ' + users.join(', ')); }
     fs.rmSync(entry._file);
   } else {

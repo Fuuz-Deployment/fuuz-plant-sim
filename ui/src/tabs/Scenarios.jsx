@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useConsole } from '../lib/console.js';
 import { usePoll } from '../lib/refresh.js';
-import { sim, describeError } from '../lib/api.js';
+import { sim, standalone, describeError } from '../lib/api.js';
 import { int, pct, duration } from '../lib/format.js';
 import { Badge, Banner, Icon, Kpi, Progress } from '../components/ui.jsx';
 
@@ -70,7 +70,7 @@ export default function Scenarios() {
         <InjectCard list={list} onDone={scen.reload} />
         <SensorCard machines={machines} active={sensor} simNow={simNow} />
       </div>
-      <BackfillCard list={list} />
+      {!standalone && <BackfillCard list={list} />}
     </>
   );
 }

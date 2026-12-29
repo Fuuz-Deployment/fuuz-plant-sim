@@ -355,6 +355,22 @@ test('ScenarioRunner: a clear step that fails part way keeps what it could not u
   assert.equal(runner.run(run.runId).state, 'done-with-errors');
 });
 
+test('ScenarioRunner: a call whose connection fails is sent once more; one that may have arrived is not', async t => {
+  const sim = await fakeSim(), tries = [];
+  const runner = runnerFor(t, [
+    { at: 0, sim: 'fake', action: 'fault', fault: { type: 'powerOff' } }, { at: 0, sim: 'fake', action: 'fault', fault: { type: 'latency' } }, { at: 0.1, sim: 'fake', action: 'clearFaults' }], sim);
+  const fail = cause => Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('x'), cause) }));
+  runner.fetch = (u, init) => {
+    if (init.method !== 'POST') { return fetch(u, init); }
+    tries.push(JSON.parse(init.body).type);
+    return tries.length === 1 ? fail({ code: 'EADDRNOTAVAIL', syscall: 'connect' }) : tries.length === 3 ? fail({ code: 'ECONNRESET', syscall: 'read' }) : fetch(u, init);
+  };
+  const run = await runner.start('s');
+  await until(() => runner.run(run.runId).endedAt);
+  assert.deepEqual(tries, ['powerOff', 'powerOff', 'latency']);
+  assert.deepEqual(runner.run(run.runId).steps.map(s => s.status), ['done', 'failed', 'done']);
+});
+
 test('ScenarioRunner: the engine\'s clear step that fails can be tried again', async t => {
   const eng = await fakeEngine(); t.after(() => eng.close());
   const runner = runnerFor(t, [{ at: 0, action: 'inject' }, { at: 0, action: 'clear' }, { at: 0, action: 'clear' }], null);

@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { LiveSim } from '../src/live.mjs';
 import { readState } from '../src/plant.mjs';
@@ -129,4 +130,36 @@ test('a plant that breaks the engine while it runs is stopped and said so; the p
   await s.apply({ type: 'example', size: 'S' });
   assert.equal(s.health().plantError, undefined);
   await s.shutdown();
+});
+
+test('a plant the engine cannot build is a 400; the running one keeps its clock and its tunables', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'live-bad-'));
+  const doc = JSON.parse(fs.readFileSync(path.join(FIXTURES, 'profiles', 'example', 'profile.json'), 'utf8'));
+  const machines = nodes => nodes.flatMap(n => [...(n.machine ? [n.machine] : []), ...machines(n.children || [])]);
+  machines(doc.tree).forEach(m => { m.process = { type: 'batch' }; });
+  fs.mkdirSync(path.join(root, 'profiles', 'bad'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'profiles', 'bad', 'profile.json'), JSON.stringify({ ...doc, id: 'bad' }));
+  const s = new LiveSim({ plantRoot: [FIXTURES, root], stateFile, opcua: null, qdbHttp: null, defaults: { type: 'example', size: 'S', seed: 3 }, log: () => {} });
+  await s.startup();
+  await assert.rejects(s.apply({ type: 'bad', size: 'S', timeFactor: 600 }), e => e.status === 400 && /cannot be used: the engine failed on it/.test(e.message));
+  assert.deepEqual([s.sel.type, s.tun.timeFactor], ['example', 1]);
+  assert.ok(Math.abs(s.simNow() - s.engine.now) < 5000);
+  await s.shutdown();
+  fs.rmSync(root, { recursive: true });
+});
+
+test('a plant that cannot be resumed says why, and runs again once its file is corrected', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const a = mk({ type: 'example', size: 'S', seed: 3 });
+  await a.startup();
+  await a.shutdown();
+  const without = new LiveSim({ plantRoot: path.join(FIXTURES, 'none'), stateFile, opcua: null, qdbHttp: null, defaults: {}, log: () => {} });
+  await without.startup();
+  assert.match(without.health().plantError, /^Not resumed: unknown plant type example/);
+  await without.shutdown();
+  const b = mk();
+  await b.startup();
+  assert.deepEqual([b.sel.type, b.sel.seed, b.health().plantError], ['example', 3, undefined]);
+  await b.shutdown();
 });

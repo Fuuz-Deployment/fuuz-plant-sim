@@ -327,12 +327,12 @@ const D = { info: null, sims: null, tenants: null, setup: null, fstat: {}, mcp: 
 const PROTOCOLS = [['opcua', 'OPC UA'], ['mqtt', 'MQTT'], ['modbus', 'Modbus TCP'], ['enip', 'EtherNet/IP'], ['s7', 'Siemens S7'], ['mtconnect', 'MTConnect'], ['openprotocol', 'Open Protocol'], ['sap', 'SAP']];
 const protocolOf = s => (PROTOCOLS.find(([p]) => s.id === p || s.id.startsWith(p + '-')) || [null, 'Other'])[1];
 /* over Tailscale (https) just the port: the full name is long and in the link */
-const addressOf = s => (s.uiUrl.startsWith('https:') ? 'port ' : 'localhost:') + s.ui;
+const addressOf = s => (!s.ui ? 'no page' : (s.uiUrl.startsWith('https:') ? 'port ' : 'localhost:') + s.ui);
 const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 const sims = () => D.sims?.sims || [];
 const settings = () => D.info?.settings || {};
 /* each simulator keeps its own port, under the same name */
-const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
+const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().filter(s => s.ui).map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
 /* tenants with their status ({ connected, reason, error, at }) from /api/hub/tenants */
 const tenants = () => D.tenants?.tenants || settings().tenants || [];
 const tenantById = id => tenants().find(t => t.id === id) || null;
@@ -682,8 +682,8 @@ const RENDER = {
         '<p class="sub2">The console lists the tag paths of the running plant.</p>');
     }
     const bad = e.problems || [];
-    const warn = (e.plantError ? '<p class="lead"><span class="pill err">Stopped</span> ' + esc(e.plantError) + '</p>' : '') + (bad.length ? '<h2>Your own files that cannot be used</h2><p class="lead">Correct or remove them in your plants folder. Everything else works as usual.</p><ul>' +
-      bad.map(p => '<li><b>' + esc(({ profile: 'Plant', archetype: 'Machine type', binding: 'Binding' }[p.kind] || 'Plant list') + (p.id ? ' ' + p.id : '')) + '</b>: ' + esc(p.message) + (p.file ? '<div class="sub2"><code>' + esc(p.file) + '</code></div>' : '') + '</li>').join('') + '</ul>' : '');
+    const warn = (e.plantError ? '<p class="lead"><span class="pill err">Stopped</span> ' + esc(e.plantError) + '</p>' : '') + (bad[0]?.kind === 'catalogue' ? '<p class="lead"><span class="pill err">No plants</span> ' + esc(bad[0].message) + '</p>' : bad.length ? '<h2>Your own files that cannot be used</h2><p class="lead">Correct or remove them in your plants folder. Everything else works as usual.</p><ul>' +
+      bad.map(p => '<li><b>' + esc(({ profile: 'Plant', archetype: 'Machine type', binding: 'Binding' }[p.kind]) + (p.id ? ' ' + p.id : '')) + '</b>: ' + esc(p.message) + (p.file ? '<div class="sub2"><code>' + esc(p.file) + '</code></div>' : '') + '</li>').join('') + '</ul>' : '');
     return cardFrame(r, head, warn + '<dl class="kv"><dt>Plant</dt><dd>' + (e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'none yet: <a href="/console#plant" target="_blank" rel="noopener">pick one</a>') + '</dd>' +
       '<dt>OPC UA</dt><dd><code>' + esc(e.opcua) + '</code></dd><dt>Control API</dt><dd><code>' + esc(e.api) + '</code></dd><dt>Console</dt><dd><a href="/console" target="_blank" rel="noopener">' + esc(e.console) + '</a></dd></dl>');
   },
@@ -795,7 +795,7 @@ const RENDER = {
       body = '<p class="lead">An AI assistant can build plants, run them and inject failures through <code>fuuz-sim mcp</code>, an MCP server over stdio. The assistant starts it on its own; keep ' + esc(APP) + ' running for the live tools.</p><div class="steps">' +
         '<div><h2>Claude Code</h2><ol><li>In a terminal, run:' + copyBox(m.claudeCode) + '</li><li>Start Claude Code and check it is listed: <code>/mcp</code>.</li><li>Ask, for example: ' + esc(m.example) + '</li></ol></div>' +
         '<div><h2>Claude Desktop</h2><ol><li>Open Settings › Developer › Edit Config. It opens <code>' + esc(m.desktopConfigPath) + '</code>.</li><li>Add this to it (merge into <code>mcpServers</code> if it has one):' + copyBox(m.desktopJson) + '</li><li>Quit and reopen Claude Desktop. fuuz-sim shows under the tools icon.</li></ol></div>' +
-        '<div><h2>Other MCP clients (stdio)</h2><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>No environment or network settings. Protocol versions: ' + esc(m.protocolVersions.join(', ')) + '.</li></ol></div></div>';
+        '<div><h2>Other MCP clients (stdio)</h2><ol><li>Command:' + copyBox(m.command) + '</li><li>Arguments:' + copyBox(m.args.join(' ')) + '</li><li>' + (m.env ? 'Environment:' + copyBox(Object.entries(m.env).map(([k, v]) => k + '=' + v).join('\n')) : 'No environment settings.') + '</li><li>Protocol versions: ' + esc(m.protocolVersions.join(', ')) + '.</li></ol></div></div>';
     }
     return cardFrame(r, head, body);
   },
@@ -973,7 +973,7 @@ function wizard(r) {
 }
 
 const HELP = {
-  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP_MEANING) + ' ' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. The simulators are all you need to run it; the gateway and the packages are for sending the data to Fuuz.</p><ul>' +
+  start: () => '<h2>What ' + esc(APP) + ' is</h2><p>' + esc(APP_MEANING) + ' ' + esc(APP) + ' runs simulated factory equipment on this computer so you can connect it to Fuuz and build on live data without a plant. It needs only the simulators; the gateway and the packages send their data to Fuuz.</p><ul>' +
     '<li><b>Simulators</b>: one program per machine or line (OPC UA, MQTT, Modbus TCP, EtherNet/IP and more). Each has its own page with live values and buttons to cause faults.</li>' +
     '<li><b>The gateway</b> (optional): the Fuuz device gateway, in Docker on this computer. It reads the simulators and sends the data to your Fuuz tenant.</li>' +
     '<li><b>Fuuz packages</b> (optional): each simulator has one, with its device, data flows and dashboard. You install it in your tenant.</li></ul>' +

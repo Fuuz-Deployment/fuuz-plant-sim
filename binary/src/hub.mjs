@@ -84,7 +84,8 @@ export function simEnv(sim, dataDir, base = process.env, inDocker = IN_DOCKER) {
 function readSim(dir, suite = null) {
   const file = path.join(dir, 'install', 'sim.json');
   if (!fs.existsSync(file)) { return null; }
-  const base = { dir, mtime: fs.statSync(file).mtimeMs };
+  /* a folder with a damaged sim.json is listed with its error, so it can be installed again */
+  const base = { dir, mtime: fs.statSync(file).mtimeMs, ui: null, ports: [], env: {}, needs: [], bundles: [] };
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!j.id || !j.ui) { return { ...base, id: path.basename(dir), title: path.basename(dir), error: 'install/sim.json has no id or ui' }; }
@@ -328,7 +329,11 @@ export class SimManager {
     }));
   }
   privilegedFix(port, simId) { return privilegedFix({ port, exe: this.runtime?.command, platform: this.platform, sim: simId }); }
-  uiUp(s) { return canConnect('127.0.0.1', s.ui); }
+  /* a second try for one that Kōjō runs: this computer can be out of ports for a moment, and a running one would count as off */
+  async uiUp(s) {
+    if (!s.ui) { return false; }
+    return await canConnect('127.0.0.1', s.ui) || (isAlive(this.procs.get(s.id)) && (await sleep(250), canConnect('127.0.0.1', s.ui)));
+  }
 
   /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
   async prepareSuite(root, logFile) {
@@ -363,7 +368,7 @@ export class SimManager {
     const clashes = portClashes(sims, this.enginePorts);
     return Promise.all(sims.map(async s => {
       const p = this.procs.get(s.id);
-      const up = await canConnect('127.0.0.1', s.ui);
+      const up = await this.uiUp(s);
       const alive = isAlive(p);
       const state = alive ? (p.preparing ? 'preparing' : up ? 'running' : 'starting') : up ? 'running-elsewhere' : crashed(p) ? 'failed' : 'stopped';
       const low = await this.lowPorts(s, up || alive);

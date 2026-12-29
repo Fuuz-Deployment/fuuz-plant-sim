@@ -17,7 +17,7 @@ export default function Plant() {
 }
 
 const SIZE_ORDER = ['S', 'M', 'L'];
-const PROBLEM_KIND = { profile: 'Plant', archetype: 'Machine type', binding: 'Binding', catalogue: 'Plant list' };
+const PROBLEM_KIND = { profile: 'Plant', archetype: 'Machine type', binding: 'Binding' };
 const sizesOf = t => SIZE_ORDER.filter(s => t?.sizes?.[s]);
 
 /* ── catalogue ─────────────────────────────────────────────────────────────────────────────── */
@@ -35,12 +35,12 @@ function Catalog() {
       </div>
       <ActivePlantPanel />
       <div className="section-title">Plant types</div>
-      {problems.length ? (
+      {problems[0]?.kind === 'catalogue' ? <Banner kind="error">{problems[0].message}</Banner> : problems.length ? (
         <div style={{ marginBottom: 16 }}><Banner kind="warn">
           <div>
             <b>{problems.length === 1 ? 'One of your own files cannot be used.' : problems.length + ' of your own files cannot be used.'}</b> Correct or remove {problems.length === 1 ? 'it' : 'them'} in your plants folder. Everything else works as usual.
             <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
-              {problems.map((p, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}><b>{PROBLEM_KIND[p.kind] || p.kind}{p.id ? ' ' + p.id : ''}</b>: {p.message}{p.file ? <div className="faint mono" style={{ fontSize: 12 }}>{p.file}</div> : null}</li>)}
+              {problems.map((p, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}><b>{PROBLEM_KIND[p.kind]}{p.id ? ' ' + p.id : ''}</b>: {p.message}{p.file ? <div className="faint mono" style={{ fontSize: 12 }}>{p.file}</div> : null}</li>)}
             </ul>
           </div>
         </Banner></div>

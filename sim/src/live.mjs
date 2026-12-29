@@ -43,6 +43,7 @@ export class LiveSim {
     this.tickMs = tickMs;
     this.engine = null;
     this.plantError = null;          /* why the last plant is not running (tick, startup) */
+    this.unresumed = null;           /* the saved selection that could not be resumed: kept, so a corrected plant resumes */
     this.loaded = null;
     this.sel = null;                 /* {type, size, seed, appliedAt, startSimTime} */
     this.tun = { timeFactor: clamp(Number(defaults.timeFactor) || 1, 0.1, 600), paused: false, faultRate: 1, noise: 1, irregularity: 1 };
@@ -88,16 +89,16 @@ export class LiveSim {
     }
   }
 
-  /* a plant whose definition breaks the engine while it runs is stopped, never the process: the dashboard and the
-     simulators run in it too. health().plantError says why, until a plant is started. */
+  /* a plant that breaks the engine is stopped, never the process: the dashboard and the simulators run in it too.
+     health().plantError says why, until a plant is started. */
   tick() {
     if (!this.engine) { return; }
     try { this._tick(); }
     catch (e) {
       const { type, size } = this.sel;
-      this.plantError = 'Plant ' + type + ' (size ' + size + ') was stopped: its definition broke the engine (' + e.message + '). Validate it, correct it and start it again.';
+      this.plantError = 'Plant ' + type + ' (size ' + size + ') was stopped: the engine failed on it (' + e.message + ').' + (this.loaded.profile._custom ? ' Correct it and start it again.' : '');
       this.log('[sim] ' + this.plantError + '\n' + e.stack);
-      this.engine.listeners = { event: [], fact: [], command: [], truth: [], warn: [] };
+      this._unwire();
       this.engine = null; this.loaded = null; this.sel = null; this.lagMs = 0;
       try { this.opcua?.clear(); } catch (x) { this.log('[opcua] could not clear the address space: ' + x.message); }
       this.persist();
@@ -129,7 +130,7 @@ export class LiveSim {
 
   /* ── plant selection ── */
   async startup() {
-    for (const p of plantProblems(this.root)) { this.log('[sim] plant file skipped or not usable: ' + (p.file || '') + ': ' + p.message); }
+    for (const p of plantProblems(this.root)) { this.log('[sim] cannot be used: ' + (p.file ? p.file + ': ' : '') + p.message); }
     const st = readState(this.stateFile);
     const d = this.defaults;
     if (st && st.type) {
@@ -139,7 +140,7 @@ export class LiveSim {
         await this.apply({ type: st.type, size: st.size, seed: st.seed, modes: st.modes || {} }, { resumeAt, resumeSeqs: st.seqs || null, appliedAt: st.appliedAt });
         this.log('[sim] resumed ' + st.type + '/' + st.size + ' seed ' + st.seed + ' from ' + this.stateFile);
         return;
-      } catch (e) { this.plantError = 'Not resumed: ' + e.message; this.log('[sim] ' + this.plantError); }
+      } catch (e) { this.unresumed = st; this.plantError = 'Not resumed: ' + e.message; this.log('[sim] ' + this.plantError); }
     }
     if (d.type) {
       try { await this.apply({ type: d.type, size: d.size || 'S', seed: d.seed ?? 1, timeFactor: d.timeFactor }); this.log('[sim] started default plant ' + d.type + '/' + (d.size || 'S')); }
@@ -153,22 +154,22 @@ export class LiveSim {
     const seed = body.seed ?? Math.floor(Math.random() * 1e9);
     const loaded = loadPlant(this.root, String(body.type), size);
     /* everything is checked before anything changes */
-    const tun = tunablesOf(body);
+    const tun = { ...this.tun, ...tunablesOf(body) };
     const modes = {};
     for (const [code, mode] of Object.entries(body.modes || {})) {
       if (!loaded.plant.machines.some(m => m.code === code)) { throw httpError(400, 'modes: unknown machine ' + code); }
       if (mode !== 'autonomous' && mode !== 'mesDriven') { throw httpError(400, 'modes.' + code + ': must be autonomous or mesDriven'); }
       modes[code] = mode;
     }
-    Object.assign(this.tun, tun);
     const startMs = resumeAt ?? Date.now();
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.mjs) */
     let engine;
-    try { engine = new Engine(loaded.plant, {
-      seed, startMs, profile: loaded.profile, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity, modes,
-      autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
-    }); }
-    catch (e) { throw httpError(400, 'plant ' + body.type + ' cannot run: its definition breaks the engine (' + e.message + '). Validate it to see what to correct.'); }
+    try {
+      engine = new Engine(loaded.plant, {
+        seed, startMs, profile: loaded.profile, faultRate: tun.faultRate, noise: tun.noise, irregularity: tun.irregularity, modes,
+        autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
+      });
+    } catch (e) { throw httpError(400, 'plant ' + body.type + ' cannot be used: the engine failed on it (' + e.message + ')'); }
     /* address space first: if it cannot be built, the previous plant stays active and served */
     if (this.opcua) {
       try { this.opcua.build(engine); }
@@ -177,11 +178,12 @@ export class LiveSim {
         throw httpError(500, 'OPC UA address space build failed: ' + e.message);
       }
     }
+    Object.assign(this.tun, tun);
     this._wire(engine);
-    if (this.engine) { this.engine.listeners = { event: [], fact: [], command: [], truth: [], warn: [] }; }
+    this._unwire();
     this.engine = engine;
     this.scan = new ScanTiming(engine.rng.fork('live'), () => this.tun.irregularity);
-    this.plantError = null;
+    this.plantError = this.unresumed = null;
     this.loaded = loaded;
     this.sel = { type: loaded.plant.plantType, size, seed, appliedAt: appliedAt || iso(Date.now()), startSimTime: iso(engine.startMs), modes };
     this.reanchor(engine.now);
@@ -198,6 +200,8 @@ export class LiveSim {
     engine.on('warn', msg => this.log('[engine] ' + msg));
   }
 
+  _unwire() { if (this.engine) { this.engine.listeners = { event: [], fact: [], command: [], truth: [], warn: [] }; } }
+
   persist(clean = false) {
     this.lastPersist = Date.now();
     if (!this.stateFile) { return; }
@@ -208,7 +212,7 @@ export class LiveSim {
       timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity,
       modes: e ? Object.fromEntries(e.machines.map(m => [m.code, m.mode])) : {},
       simTime: e ? e.now : null, seqs
-    } : { timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity });
+    } : { ...this.unresumed, timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity });
   }
 
   /* ── tunables ── */
