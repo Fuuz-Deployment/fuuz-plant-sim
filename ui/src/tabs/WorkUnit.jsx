@@ -186,7 +186,7 @@ function SignalsCard({ detail, tags, moduleName, selected, keyOf, onToggle }) {
           <thead><tr>{!standalone && <th style={{ width: 52 }}>Trend</th>}<th>Signal</th><th className="r">Value</th><th>Unit</th><th>Quality</th></tr></thead>
           {order.map(g => (
             <tbody key={g || 'wu'}>
-              <tr className="group-row"><td colSpan={5}>{g ? <><span className="mono">{g}</span> <span className="faint">{moduleName.get(g) || ''}</span></> : 'WorkUnit and status'}</td></tr>
+              <tr className="group-row"><td colSpan={standalone ? 4 : 5}>{g ? <><span className="mono">{g}</span> <span className="faint">{moduleName.get(g) || ''}</span></> : 'WorkUnit and status'}</td></tr>
               {groups.get(g).map(s => {
                 const t = byPath.get(s.path);
                 const can = t && NUMERIC.has(t.dataType) && s.name !== 'Status/State';

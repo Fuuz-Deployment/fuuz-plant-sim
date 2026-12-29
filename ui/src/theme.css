@@ -386,6 +386,7 @@ table.dense.sizes-table th { letter-spacing: 0; text-transform: none; font-size:
 
 /* ── WorkUnit ────────────────────────────────────────────────────────────────────────────── */
 .wu-top { display: grid; grid-template-columns: 320px minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s3); align-items: start; }
+@media (min-width: 1101px) { [data-standalone] .wu-top { grid-template-columns: 320px minmax(0, 1fr); } }
 .wu-bottom { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s3); margin-top: var(--s3); align-items: start; }
 .hrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(60px, 1fr) auto auto auto; gap: var(--s2) 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .hrow:last-child { border-bottom: 0; }
