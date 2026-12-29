@@ -24,8 +24,8 @@ Two ways in:
   sim and injects failures to show they work. The console lists the new plant without a restart.
 
 A file in `<data>/plants/` that cannot be used (not valid JSON, a part missing, an id that a shipped plant has)
-never stops the app or hides the other plants. The Plant engine page, the console's Plant page, the MCP tools and
-the log name the file and what is wrong with it.
+never stops the app or hides the other plants. The Plant engine page, the console's Plant page and the MCP tools name
+the file and what is wrong with it; so does the log when Kōjō starts.
 
 | | Default |
 |---|---|

@@ -68,7 +68,7 @@ test('a file in the custom folder that reuses a shipped id is ignored and report
   fs.writeFileSync(path.join(dir, 'profiles', 'sneaky', 'profile.json'), JSON.stringify({ ...shipped, name: 'changed' }));
   const cat = loadCatalog([REPO, dir]);
   assert.equal(cat.profiles.get('metal-fab').name, shipped.name);
-  assert.equal(cat.conflicts.length, 1);
+  assert.equal(cat.problems.length, 1);
   const v = await cli(['validate']);
   assert.equal(v.code, EXIT.INVALID);
   assert.ok(v.doc.data.errors.some(e => /already used/.test(e.message)));
@@ -110,7 +110,11 @@ const BAD_FILES = {
   'no id': ['profile', '{"name":"x"}', /"id" is missing/], 'only an id': ['profile', '{"id":"bad"}', /"sizes" is missing/], 'no tree': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}}}', /"tree" is missing/],
   'a null node': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[null]}', /every node/], 'a machine without a process': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[{"key":"A","machine":{"archetype":"chiller"}}]}', /node A: "machine" needs a "process"/],
   'an id that ships': ['profile', '{"id":"metal-fab"}', /already used by one that ships/],
-  'an archetype with only an id': ['archetype', '{"id":"bad"}', /"kind" must be/], 'a broken archetype': ['archetype', '{', /not valid JSON/], 'an archetype with a null signal': ['archetype', '{"id":"bad","kind":"machine","signals":[null]}', /"signals" must be a list/], 'a broken binding': ['binding', '{', /not valid JSON/]
+  'an archetype with only an id': ['archetype', '{"id":"bad"}', /"kind" must be/], 'a broken archetype': ['archetype', '{', /not valid JSON/], 'an archetype with a null signal': ['archetype', '{"id":"bad","kind":"machine","signals":[null]}', /"signals" must be a list/], 'a broken binding': ['binding', '{', /not valid JSON/],
+  'a binding without its parts': ['binding', '{"plantType":"bad"}', /need a "code"/], 'a name that is no text': ['profile', '{"id":"bad","name":{"a":1},"sizes":{"S":{"include":"*"}},"tree":[]}', /"name" must be a text/],
+  'a sequence that is no list': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[{"key":"A","line":{"sequence":5}}]}', /node A: "sequence" and "buffers"/],
+  'an unknown node in a size': ['profile', '{"id":"bad","sizes":{"S":{"include":["GONE"]}},"tree":[{"key":"A"}]}', /GONE/],
+  'thousands of nested nodes': ['profile', '{"id":"bad","sizes":{"S":{"include":"*"}},"tree":[' + '{"key":"A","children":['.repeat(10000) + ']}'.repeat(10000) + ']}', /nested too deep/]
 };
 for (const [name, [kind, text, why]] of Object.entries(BAD_FILES)) {
   test('a malformed file hides nothing else and is reported: ' + name, async () => {
@@ -134,12 +138,53 @@ for (const [name, [kind, text, why]] of Object.entries(BAD_FILES)) {
       assert.equal(r.code, EXIT.OK, args + ' ' + JSON.stringify(r.doc.error || r.doc.data.errors));
       assert.match(r.doc.problems[0].message, why);
     }
-    if (kind !== 'binding') { assert.equal((await cli(['validate'])).code, EXIT.INVALID); }
+    assert.equal((await cli(['validate'])).code, EXIT.INVALID);
     if (kind === 'profile') {
-      assert.throws(() => loadPlant(roots, 'bad', 'S'), e => e.status === 400 || e.status === 404);
+      assert.throws(() => loadPlant(roots, 'bad', 'S'), e => e.status === 400);
+      assert.ok((await cli(['validate', '--profile', 'bad'])).doc.data.errors.length > 0);
       if (!text.includes('metal-fab')) { assert.equal((await cli(['new', 'plant', 'bad'])).doc.error.code, 'EXISTS', 'never overwritten by accident'); }
       assert.equal((await cli(['delete', 'plant', 'bad'])).code, EXIT.OK);
       assert.deepEqual(plantProblems(roots), []);
     }
   });
 }
+
+test('a file where a folder belongs hides nothing else and is reported', () => {
+  const { dir } = custom();
+  fs.mkdirSync(path.join(dir, 'profiles'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'profiles', '_archetypes'), '');
+  assert.deepEqual(plantProblems([REPO, dir]).map(p => [p.kind, p.file]), [['archetype', path.join(dir, 'profiles', '_archetypes')]]);
+  assert.ok(plantTypes([REPO, dir]).types.length > 0);
+});
+
+test('a folder named after another plant: neither save nor delete touches the wrong one', async () => {
+  const { dir, cli } = custom();
+  await cli(['new', 'plant', 'beta']);
+  const file = id => path.join(dir, 'profiles', id, 'profile.json');
+  fs.renameSync(path.dirname(file('beta')), path.dirname(file('alpha')));   /* alpha/ holds beta */
+  const kept = fs.readFileSync(file('alpha'), 'utf8');
+  const { profile } = (await cli(['profile', 'beta'])).doc.data;
+  for (const id of ['alpha', 'beta']) { assert.equal((await cli(['save', 'plant'], { ...profile, id })).doc.error.code, 'MISNAMED'); }
+  fs.mkdirSync(path.dirname(file('beta')));
+  fs.writeFileSync(file('beta'), '{');
+  assert.equal((await cli(['delete', 'plant', 'beta'])).doc.error.code, 'AMBIGUOUS');
+  assert.equal(fs.readFileSync(file('alpha'), 'utf8'), kept);
+  assert.equal(fs.readFileSync(file('beta'), 'utf8'), '{');
+});
+
+test('a broken file of the user that has a shipped name can be corrected away: delete removes it, not the shipped one', async () => {
+  const { dir, cli } = custom();
+  const file = path.join(dir, 'profiles', '_archetypes', 'chiller.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '{');
+  assert.equal((await cli(['delete', 'archetype', 'chiller'])).code, EXIT.OK);
+  assert.ok(!fs.existsSync(file));
+  assert.equal((await cli(['archetype', 'chiller'])).code, EXIT.OK);
+});
+
+test('save wants the same ids as new', async () => {
+  const { cli } = custom();
+  await cli(['new', 'plant', 'line-3']);
+  const { profile } = (await cli(['profile', 'line-3'])).doc.data;
+  assert.match((await cli(['save', 'plant'], { ...profile, id: 'myPlant' })).doc.error.message, /lower-case letters, digits and -/);
+});

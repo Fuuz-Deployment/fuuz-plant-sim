@@ -235,8 +235,8 @@ test('a size that includes an unknown node is saved and reported in errors[]; a 
   const doc = (out, id) => JSON.parse(out.find(m => m.id === id).result.content[0].text);
   const made = await exchange([toolCall(1, 'create_plant', { id: 'mine' }), toolCall(2, 'get_plant', { plantType: 'mine' }),
     toolCall(3, 'create_plant', { id: 'myPlant' }), toolCall(4, 'create_archetype', { id: 'my-pump', from: 'centrifugalPump' }), toolCall(5, 'create_archetype', { id: 'myPump', from: 'centrifugalPump' })], { base });
-  assert.match(doc(made, 3).error.message, /new plant must .*: myPlant/);
-  assert.match(doc(made, 4).error.message, /new archetype must .*: my-pump/);
+  assert.match(doc(made, 3).error.message, /plant id must .*: myPlant/);
+  assert.match(doc(made, 4).error.message, /archetype id must .*: my-pump/);
   assert.equal(doc(made, 5).ok, true);
   const { profile } = doc(made, 2).data;
   profile.sizes.S.include = ['GONE'];

@@ -26,14 +26,14 @@ const httpError = (status, msg) => Object.assign(new Error(msg), { status });
 export function loadPlant(root, type, size = 'M') {
   const cat = safeCatalog(root);
   const profile = cat.profiles.get(type);
-  const unread = profile ? null : catalogProblems(cat).find(p => p.kind === 'profile' && p.id === type);
-  if (unread) { throw httpError(400, 'plant ' + type + ' cannot run: ' + unread.message); }
+  const unread = profile ? null : cat.problems.find(p => p.kind === 'profile' && p.id === type);
+  if (unread) { throw httpError(400, 'plant ' + type + ' cannot be used: ' + unread.message); }
   if (!profile) { throw httpError(404, 'unknown plant type ' + type + (cat.error ? ' (' + cat.error + ')' : '')); }
   if (!profile.sizes || !Object.hasOwn(profile.sizes, size)) { throw httpError(400, 'plant type ' + type + ' has no size ' + size); }
   const binding = cat.bindings.get(type) || null;
   let plant;
   try { plant = resolvePlant({ profile, archetypes: cat.archetypes, binding, size }); }
-  catch (e) { throw httpError(400, 'plant ' + type + ' cannot run: ' + e.message); }
+  catch (e) { throw httpError(400, 'plant ' + type + ' cannot be used: ' + e.message); }
   return { plant, profile, binding, catalog: cat };
 }
 
@@ -42,33 +42,22 @@ export function plantTypes(root) {
   const out = [];
   for (const p of cat.profiles.values()) {
     const sizes = {};
-    let error = null;
+    let error = shapeProblem('profile', p);
+    const doc = error ? {} : p;   /* the console shows these fields as they are */
     for (const s of ['S', 'M', 'L']) {
-      if (!p.sizes?.[s]) { continue; }
+      if (!doc.sizes?.[s]) { continue; }
       try { sizes[s] = resolvePlant({ profile: p, archetypes: cat.archetypes, binding: cat.bindings.get(p.id) || null, size: s }).counts; }
       catch (e) { error = e.message; }
     }
-    error ||= shapeProblem('profile', p);
-    out.push({ id: p.id, name: p.name || p.id, description: p.description || '', card: p.card || null, unitOfWork: { kind: p.unitOfWork?.kind, label: p.unitOfWork?.label }, bound: cat.bindings.has(p.id), custom: !!p._custom, sizes, ...(error ? { error } : {}) });
+    out.push({ id: p.id, name: doc.name || p.id, description: doc.description || '', card: doc.card || null, unitOfWork: { kind: doc.unitOfWork?.kind, label: doc.unitOfWork?.label }, bound: cat.bindings.has(p.id), custom: !!p._custom, sizes, ...(error ? { error } : {}) });
   }
   return { types: out, error: cat.error };
 }
 
-/* the files of the user's own plants folder that cannot be used, and the plants with a size that cannot run: what is wrong with each */
+/* GET /plant-problems (contracts/control-api.md) */
 export function plantProblems(root) {
   const cat = safeCatalog(root);
-  if (cat.error) { return [{ kind: 'catalogue', id: null, file: null, message: cat.error }]; }
-  const problems = catalogProblems(cat), seen = new Set(problems.map(p => p.file));
-  for (const p of cat.profiles.values()) {
-    if (!p._custom || seen.has(p._file)) { continue; }
-    const wrong = [];
-    for (const s of ['S', 'M', 'L']) {
-      if (!p.sizes[s]) { continue; }
-      try { resolvePlant({ profile: p, archetypes: cat.archetypes, binding: cat.bindings.get(p.id) || null, size: s }); } catch (e) { if (!wrong.includes(e.message)) { wrong.push(e.message); } }
-    }
-    if (wrong.length) { problems.push({ kind: 'profile', id: p.id, file: p._file, message: wrong.join('; ') }); }
-  }
-  return problems;
+  return cat.error ? [{ kind: 'catalogue', id: null, file: null, message: cat.error }] : catalogProblems(cat);
 }
 
 /* the preview / active-plant shapes of contracts/control-api.md */

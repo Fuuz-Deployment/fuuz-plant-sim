@@ -69,7 +69,7 @@ const baseUrl = `https://github.com/${repo}/releases/latest/download`;
 
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
-/* bundles.json: the bundles the fuuz-sim setup wizard offers (each simulator's sim.json names its own); the README lists them */
+/* bundles.json: the bundles the README lists (each simulator's sim.json names its own) */
 const bundles = JSON.parse(fs.readFileSync(path.join(here, 'bundles.json'), 'utf8')).bundles;
 for (const b of bundles) {
   if (!/^[a-z0-9-]+$/.test(b.id) || ['all', 'gateway', 'broker'].includes(b.id) || sims.some(s => s.id === b.id)) { throw new Error(`bundles.json: bundle id ${b.id} clashes or is not lowercase letters, digits and -`); }

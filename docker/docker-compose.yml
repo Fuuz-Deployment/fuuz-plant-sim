@@ -145,8 +145,8 @@ services:
     stop_grace_period: 60s
     ports:
       - "5700-5750:5700-5750"
-      # the netctl API (NOT the gateway UI, which is 5700): netctl shares this netns. This computer only: it asks for no
-      # password and can cut the gateway's link to Fuuz.
+      # the netctl API (NOT the gateway UI, which is 5700): netctl shares this netns. It asks for no password and
+      # can cut the gateway's link to Fuuz, so it is on this computer only; the console (8085) still passes /api/netctl on.
       - "127.0.0.1:4860:4860"
     environment:
       NODE_ENV: production

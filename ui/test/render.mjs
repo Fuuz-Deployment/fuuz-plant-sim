@@ -46,6 +46,7 @@ try {
     ok(await page.evaluate(() => document.documentElement.dataset.theme) === theme, 'theme ' + theme + ' applied');
     await page.waitForSelector('.type-card', { timeout: 10000 });
     ok(await page.locator('.type-card').count() === 4, 'Plant: 4 plant-type cards');
+    ok(await page.getByText('One of your own files cannot be used.').isVisible() && await page.getByText('/plants/profiles/my-bakery/profile.json').isVisible(), 'Plant: names the file that cannot be used');
     const navTabs = await page.locator('.nav [role=tab]').allTextContents();
     ok(navTabs.join(',') === 'Plant,Floor,WorkUnit,Historian,Analytics,Link & buffer,Scenarios', 'nav shows the built tabs, no Gateway (' + navTabs.join(', ') + ')');
     ok(await page.locator('.topbar .plant-chip .name').textContent() === 'Steel processing', 'top bar shows the active plant');
