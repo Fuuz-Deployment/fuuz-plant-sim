@@ -415,6 +415,8 @@ export async function remove(ctx) {
   if (loaded?._custom && unread) { throw new CliError('AMBIGUOUS', EXIT.USAGE, 'both ' + rel(ctx, loaded._file) + ' and ' + rel(ctx, unread.file) + ' go by ' + id + ': delete the one you mean yourself'); }
   const entry = unread ? { id, _file: unread.file, _custom: true } : loaded;
   if (!entry) { throw new CliError('NOT_FOUND', EXIT.USAGE, 'unknown ' + what + ' ' + id); }
+  /* a problem with the profiles folder itself goes by its name too: deleting that would delete every plant */
+  if (path.extname(entry._file) !== '.json') { throw new CliError('NOT_FOUND', EXIT.USAGE, entry._file + ' is not a ' + what + ': ' + unread.message + '. Correct it yourself'); }
   guardShipped(ctx, entry, what, id);
   if (what === 'archetype') {
     const users = unread ? [] : usersOf(cat, id);

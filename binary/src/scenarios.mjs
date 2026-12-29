@@ -214,9 +214,9 @@ export function scenarioStore({ home, builtin = BUILTIN }) {
       return { ...v.scenario, builtin: false, file: file(id) };
     },
     remove(id) {
-      if (built.has(id)) { throw bad(id + ' is built in and cannot be removed', 400); }
-      if (!fs.existsSync(file(id))) { throw bad('no scenario ' + id, 404); }
-      fs.rmSync(file(id));
+      const s = this.get(id);   /* only what is listed: an id with .. in it names another file */
+      if (s.builtin) { throw bad(id + ' is built in and cannot be removed', 400); }
+      fs.rmSync(s.file);
       return { removed: id };
     }
   };

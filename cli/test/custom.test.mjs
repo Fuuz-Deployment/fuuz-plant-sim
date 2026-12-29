@@ -173,6 +173,15 @@ test('a folder named after another plant: neither save nor delete touches the wr
   assert.equal(fs.readFileSync(file('beta'), 'utf8'), '{');
 });
 
+test('delete never takes the whole plants folder: a profiles that cannot be read is not a plant', async () => {
+  const { dir, cli } = custom();
+  const kept = path.join(dir, 'notes.txt'), file = path.join(dir, 'profiles');
+  fs.writeFileSync(kept, 'mine');
+  fs.writeFileSync(file, 'a file where the folder belongs');
+  assert.equal((await cli(['delete', 'plant', 'profiles'])).doc.error.code, 'NOT_FOUND');
+  assert.ok(fs.existsSync(kept) && fs.existsSync(file));
+});
+
 test('delete removes the broken file of the user that has a shipped name, not the shipped one', async () => {
   const { dir, cli } = custom();
   const file = path.join(dir, 'profiles', '_archetypes', 'chiller.json');

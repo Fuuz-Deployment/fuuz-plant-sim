@@ -2,7 +2,7 @@
  * files.mjs: logs that stay small, and settings that survive a crash or a full disk.
  */
 import fs from 'node:fs';
-import { writePrivate } from './cloud-keys.mjs';
+import path from 'node:path';
 
 export const LOG_MAX = 5 * 1024 * 1024;
 /*
@@ -26,6 +26,16 @@ export function tailFile(file, n) {
     const size = fs.fstatSync(fd).size, buf = Buffer.alloc(Math.min(n, size));
     return buf.subarray(0, fs.readSync(fd, buf, 0, buf.length, size - buf.length)).toString('utf8');
   } catch { return ''; } finally { if (fd !== undefined) { fs.closeSync(fd); } }
+}
+
+/* write a file only this user can read, atomically */
+export function writePrivate(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = file + '.tmp-' + process.pid;
+  fs.writeFileSync(tmp, text, { mode: 0o600 });
+  fs.chmodSync(tmp, 0o600);
+  fs.renameSync(tmp, file);
+  try { fs.chmodSync(file, 0o600); } catch { /* Windows: the user's own profile folder */ }
 }
 
 /* a JSON file: {} when there is none. One that is not JSON is kept as <file>.bad, so nothing overwrites it */
