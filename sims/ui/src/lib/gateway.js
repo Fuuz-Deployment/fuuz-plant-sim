@@ -27,7 +27,7 @@ export function gatewayLink(clients = [], meta = null, now = Date.now()) {
   if (!gws.length) {
     const expected = meta?.fuuz?.gatewayName;
     return expected
-      ? { tone: 'error', label: 'not connected', short: 'Gateway: none', detail: `${expected} has not connected to this simulator yet.`, gateways: [] }
+      ? { tone: 'error', label: 'not connected', short: 'Gateway: none', detail: `${expected} is not connected to this simulator.`, gateways: [] }
       : { tone: 'offline', label: 'none connected', short: 'No gateway', detail: 'No Fuuz gateway is connected to this simulator.', gateways: [] };
   }
   /* the gateway the installer set up (its host name holds the ID, e.g. fuuz-sims-gateway-gateway-1 for sims-gateway)
