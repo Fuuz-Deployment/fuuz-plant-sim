@@ -164,8 +164,15 @@ async function mqtt(d, r) {
   });
   try {
     await new Promise((res, rej) => c.subscribe([...new Set(d.subs.flatMap(s => s.topics))], { qos: 0 }, e => (e ? rej(e) : res())));
-    const t0 = Date.now();
-    while (Date.now() - t0 < (d.waitMs || 30000) && [...got.values()].some(g => !g.live)) { await sleep(250); }
+    const t0 = Date.now(), inTime = () => Date.now() - t0 < (d.waitMs || 30000);
+    /* some topics only speak when asked: ask as a user does, again while the answer is no (no robot is free yet) */
+    for (const call of d.calls || []) {
+      const ask = { baseUrl: `http://host.docker.internal:${call.port}`, calls: [call] };
+      let a;
+      do { a = { reads: 0, failed: 0, errors: [], sample: {} }; await http(ask, a); } while (a.failed && inTime() && await sleep(1000).then(() => true));
+      r.reads += a.reads; r.failed += a.failed; r.errors.push(...a.errors); Object.assign(r.sample, a.sample);
+    }
+    while (inTime() && [...got.values()].some(g => !g.live)) { await sleep(250); }
   } finally { c.end(true); }
   for (const s of d.subs) {
     const g = got.get(s.id);

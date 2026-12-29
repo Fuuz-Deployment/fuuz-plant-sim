@@ -1,11 +1,14 @@
 {
-  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: the simulator's folder, sims/apps/<id> of this checkout (every simulator lives there; there are no per-simulator repos or refs any more). Devices come from the simulator's Fuuz package ('<fuuz.package>@<fuuz.packageVersion>.fuuz' in sims/apps/<id>/). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
+  "$comment": "The simulators tools/sims-e2e.mjs installs, tests and uninstalls. app: the simulator's folder, sims/apps/<id> of this checkout (every simulator lives there; there are no per-simulator repos or refs any more). Devices come from the simulator's Fuuz package ('<fuuz.package>@<fuuz.packageVersion>.fuuz' in sims/apps/<id>/). calls: HTTP requests a device's flows build in JSONata (not literal in a flow node), as the flows send them; for an MQTT device, what a user does (on the simulator's port) so that a topic that only then speaks does. extra: what Fuuz is documented to call where no package names a device. In strings, ${NAME} is the simulator's sim.json env value. startTimeoutSec: how long health may take (default 120).",
   "sims": [
     { "app": "opcua-aerospace" },
     { "app": "ai-datacenter" },
     {
       "app": "mqtt-amr-fleet",
-      "calls": { "simsAmrFleetRest": [{ "method": "GET", "path": "/api/v1/mission-options", "expect": "json" }] }
+      "calls": { "simsAmrFleetMqtt": [
+        { "method": "POST", "port": "${REST_PORT}", "path": "/api/v1/mission-requests", "body": { "type": "transport", "from": "RK-01", "to": "PACK-1", "robot": "any" }, "expect": "contains:\"accepted\":true" },
+        { "method": "POST", "port": "${UI_PORT}", "path": "/api/amr/fuuz-missions", "headers": { "Content-Type": "application/json" }, "body": { "robot": "any" }, "expect": "contains:\"ok\":true" }
+      ] }
     },
     { "app": "mqtt-auto-plant" },
     { "app": "bms-building" },
