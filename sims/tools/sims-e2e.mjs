@@ -438,7 +438,7 @@ function gatewayNet(o) {
     /* a Docker engine inside WSL: host-gateway is the WSL VM, Windows is the WSL switch's address */
     hostIp = Object.entries(os.networkInterfaces()).find(([n]) => /WSL/i.test(n))?.[1]?.find(a => a.family === 'IPv4')?.address || '';
   }
-  const hosts = [...(/extra_hosts:\s*\[([^\]]*)\]/.exec(compose)?.[1] || '').matchAll(/"([^"]+)"/g)].map(m => (hostIp ? m[1].replace(/host-gateway$/, hostIp) : m[1]));
+  const hosts = [...(/extra_hosts:\s*\[([^\]]*)\]/.exec(compose)?.[1] || '').matchAll(/"([^"]+)"/g)].map(m => m[1].replace(/\$\{SIMS_HOST:-(.*)\}$/, (_, host) => hostIp || host));
   const ins = docker(['network', 'inspect', 'plant-floor']);
   if (ins.code) { throw new Error('no plant-floor network: install the shared gateway and broker first (sims/install/README.md)'); }
   const useDns = dns && ins.out.includes(`"${dns}/`) ? dns : null;

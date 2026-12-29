@@ -11,11 +11,12 @@ import { main } from '../src/main.ts';
 const sim = JSON.parse(fs.readFileSync(new URL('../install/sim.json', import.meta.url), 'utf8'));
 
 test('install/sim.json: the controller on 198.18.0.92:44818, its package is here', () => {
-  assert.deepEqual(sim.ports, [7092, 44818]);
+  assert.deepEqual(sim.ports, [7092, 44818, 44892]);
   assert.equal(sim.env.BIND_HOST, '198.18.0.92');
   assert.equal(sim.env.ADVERTISE_IP, '198.18.0.92');
   assert.equal(sim.env.ADVERTISE_HOST, '198.18.0.92');
   assert.equal(sim.env.PROTOCOL_PORT, undefined);
+  assert.equal(sim.env.NETWORK_PORT, '44892');
   assert.ok(fs.existsSync(new URL(`../${sim.fuuz.package}@${sim.fuuz.packageVersion}.fuuz`, import.meta.url)));
 });
 
@@ -25,13 +26,13 @@ const tmpEnv = extra => {
   return { tmp, env: { STATE_FILE: path.join(tmp, 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PRESET: 'ab-1756-l85e-cheese', ...extra } };
 };
 
-test('BIND_HOST: EtherNet/IP listens on that address', async () => {
-  const port = await freePort();
-  const { tmp, env } = tmpEnv({ BIND_HOST: '127.0.0.1' });
+test('BIND_HOST and NETWORK_PORT: EtherNet/IP listens on that address and on the network port', async () => {
+  const port = await freePort(), networkPort = await freePort();
+  const { tmp, env } = tmpEnv({ BIND_HOST: '127.0.0.1', NETWORK_PORT: String(networkPort) });
   const ctx = await main({ env, handleSignals: false, protocolPort: port, udp: false });
   try {
     assert.equal(ctx.server.port, port);
-    await new Promise((res, rej) => { const s = net.connect(port, '127.0.0.1', () => { s.end(); res(); }).on('error', rej); });
+    for (const p of [port, networkPort]) { await new Promise((res, rej) => { const s = net.connect(p, '127.0.0.1', () => { s.end(); res(); }).on('error', rej); }); }
   } finally { await ctx.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 

@@ -195,11 +195,29 @@ If you use it, what to know about Docker:
 | Docker's license | Docker Desktop: free under 250 employees and USD 10 million revenue, a paid subscription above that | same as Windows | Docker Engine is free and open source |
 | After the computer restarts | start Docker Desktop, or turn on its *Start Docker Desktop when you sign in* | same as Windows | Docker Engine starts by itself (`sudo systemctl enable --now docker` if it does not) |
 | The Fuuz gateway image | runs natively on Intel/AMD | runs emulated on Apple silicon (keep Docker Desktop's *Use Rosetta for x86_64/amd64 emulation* on) | on ARM (a Raspberry Pi, an ARM server) install the emulator once first: `docker run --privileged --rm tonistiigi/binfmt --install amd64` |
-| Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. Use Docker Desktop, not a Docker Engine inside WSL: Windows Firewall blocks a gateway in WSL from reaching the app. If you have only Docker in WSL, use *Optional: everything in Docker* above | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
+| Reaching the simulators on the host | the compose file maps `host.docker.internal` to this computer. With a Docker Engine inside WSL instead of Docker Desktop, see [below](#the-gateway-on-another-computer-or-in-wsl) | the compose file maps `host.docker.internal` to this computer | the compose file maps `host.docker.internal` to this computer (`host-gateway`) |
 
 On a Linux machine without a desktop (a server you reach over SSH) no browser opens: forward the ports and open them
 on your own computer, e.g. `ssh -L 4880:localhost:4880 -L 5990:localhost:5990 -L 4860:localhost:4860 <server>`. Add one `-L` for each simulator
 page you want to open; its port is on the simulator's page in Kōjō.
+
+### The gateway on another computer, or in WSL
+
+The gateway can run on another computer than the simulators. A Docker Engine inside WSL counts as one: it is not on Windows
+itself.
+
+1. Before `up -d`, set `SIMS_HOST` to the IP address of the computer with the simulators, or put it in a `.env` file next to
+   the gateway's compose file. In WSL it is the address `ip route show default` prints; it can change when Windows restarts.
+2. On the computer with the simulators, let the firewall accept connections to Fuuz Kōjō. On Windows that is the question the
+   first start asks; for WSL and networks Windows calls public, allow public networks too.
+3. The MQTT simulators need the broker next to the gateway. On another computer, start it there with `SIMS_BIND=0.0.0.0` and
+   put `mqtt://<that computer>:1883` in the simulators' settings (**Broker URL**).
+4. The ControlLogix and cheese plant simulators need nothing more, and their devices in Fuuz stay as they are. Their addresses,
+   198.18.0.x, exist only on the computer they run on, so the gateway's console sends what goes there to `SIMS_HOST`, on TCP
+   ports 44831, 44832 and 44892. Both the gateway's files and these two simulators must be of a version that has those ports
+   (a simulator lists its ports on its page in Kōjō). A Fuuz gateway installed without Docker, on another computer, cannot read these two.
+
+A simulator's **Clients** page shows the gateway's heartbeat. From another computer it is listed by that computer's address.
 
 ## Bundles
 

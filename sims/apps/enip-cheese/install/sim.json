@@ -5,7 +5,8 @@
   "ui": 7092,
   "ports": [
     7092,
-    44818
+    44818,
+    44892
   ],
   "short": "CheesePlant",
   "needs": [],
@@ -16,6 +17,7 @@
   "env": {
     "PRESET": "ab-1756-l85e-cheese",
     "BIND_HOST": "198.18.0.92",
+    "NETWORK_PORT": "44892",
     "ADVERTISE_IP": "198.18.0.92",
     "ADVERTISE_HOST": "198.18.0.92"
   },

@@ -18,7 +18,8 @@
  *
  * Equipment faults are app settings (Protocol settings, or a scenario's `settings` step): see SETTINGS_DEFAULTS.
  */
-import type { DeviceModel, Rng, Simulator } from '@fuuz-sims/sdk';
+import { varied } from '@fuuz-sims/sdk';
+import type { DeviceModel, Pace, Rng, Simulator } from '@fuuz-sims/sdk';
 import { allPoints, SITE_ALARM_BITS, SITE_ALARM_BITS2 } from './points.ts';
 import type { Point } from './points.ts';
 
@@ -132,6 +133,9 @@ export class DataCenterModel implements DeviceModel {
   phase!: Phase;
   phaseT!: number;
   iterPhase!: number;
+  phaseK!: number;                   /* how long this phase takes, against the setting: a checkpoint waits for the storage */
+  pace: { training: Pace; requests: Pace };   /* requests: their bursts come at uneven moments */
+  phaseRng: Rng;
   nextCkpt!: number;
   jobSeq!: number;
   jobs!: Job[];
@@ -151,6 +155,8 @@ export class DataCenterModel implements DeviceModel {
     this.acc = 0;
     this.points = allPoints();
     this.alarms = new Set();
+    this.pace = { training: sim.pace('training', 'press'), requests: sim.pace('requests', 'energy') };
+    this.phaseRng = rng.fork('phases');
     this._build();
   }
 
@@ -217,6 +223,7 @@ export class DataCenterModel implements DeviceModel {
     this.phase = 'Training';
     this.phaseT = 0;
     this.iterPhase = 0;
+    this.phaseK = 1;
     this.nextCkpt = 60 * SETTINGS_DEFAULTS.checkpointEveryMin * (0.3 + 0.5 * r.next());
     this.jobSeq = 41207;
     this.jobs = [
@@ -233,15 +240,17 @@ export class DataCenterModel implements DeviceModel {
   _phase(p: Phase): void {
     if (p === this.phase) { return; }
     this.phase = p; this.phaseT = 0; this.state = p;
+    this.phaseK = varied(this.phaseRng, 1, this.sim.irregularity(), 0.15);
     const train = this.jobs.find(j => j.kind === 'training');
     if (train) { train.state = p === 'Restarting' ? 'REQUEUED' : p === 'Idle' || p === 'Drained' ? 'CANCELLED' : 'RUNNING'; }
   }
   _workload(dt: number, s: DataCenterSettings): void {
     this.phaseT += dt;
-    this.iterPhase = (this.iterPhase + dt / Math.max(0.5, Number(s.iterationS))) % 1;
+    this.iterPhase = (this.iterPhase + this.pace.training.advance(dt) / Math.max(0.5, Number(s.iterationS))) % 1;
+    this.pace.requests.advance(dt);
     if (this.auto) {
       if (this.phase === 'Training' && this.phaseT >= this.nextCkpt) { this._phase('Checkpoint'); }
-      else if (this.phase === 'Checkpoint' && this.phaseT >= Number(s.checkpointS)) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin) * (0.95 + 0.1 * this.rng.next()); }
+      else if (this.phase === 'Checkpoint' && this.phaseT >= Number(s.checkpointS) * this.phaseK) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin) * (0.95 + 0.1 * this.rng.next()); }
       else if (this.phase === 'Restarting' && this.phaseT >= Number(s.restartS)) { this._phase('Training'); this.nextCkpt = 60 * Number(s.checkpointEveryMin); }
       else if (this.phase === 'Idle' && this.phaseT >= 600) { this._phase('Training'); }
     }
@@ -290,11 +299,11 @@ export class DataCenterModel implements DeviceModel {
       const ld = this.phaseT > Number(s.restartS) - 60;      /* Restarting */
       return [ld ? 0.35 : 0, ld ? 120000 * (this.phaseT - (Number(s.restartS) - 60)) / 60 : 0, 'training'];
     }
-    if (kind === 'finetune') { return [this.finetune.find(f => f.job && f.trays.includes(g.tray))!.job!.util * (0.92 + 0.08 * Math.sin(this.t / 7 + g.i)), 150000, 'finetune']; }
+    if (kind === 'finetune') { return [this.finetune.find(f => f.job && f.trays.includes(g.tray))!.job!.util * (0.92 + 0.08 * Math.sin(this.pace.requests.worked / 7 + g.i)), 150000, 'finetune']; }
     /* inference: diurnal request load, peak mid-afternoon, plus bursts */
     const day = 0.5 + 0.5 * Math.sin(2 * Math.PI * (tod - 9 * 3600) / 86400);
     const u = (Number(s.inferenceTroughPct) + (Number(s.inferencePeakPct) - Number(s.inferenceTroughPct)) * day) / 100;
-    return [clamp(u + 0.06 * Math.sin(this.t / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
+    return [clamp(u + 0.06 * Math.sin(this.pace.requests.worked / 13 + g.i * 0.7), 0.05, 1), 142000, 'inference'];
   }
   /* the jobs Slurm shows: one that runs has nodes (a training job without racks, a fine-tune on a rack now training or drained has none) */
   _jobs(): Job[] { const w = { phase: this.phase, jobs: this.jobs, settings: this.settings(), trays: this.trays }; return this.jobs.filter(j => j.state !== 'RUNNING' || hostsOf(w, j).length > 0); }

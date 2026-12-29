@@ -19,9 +19,10 @@ test('INSTANCES splits the environment per controller (the env in install/sim.js
   /* each controller on its own fixed host IP, both on 44818 (the Fuuz ethernetIpPlc driver takes an ip, no port) */
   assert.equal(a.PROTOCOL_PORT, undefined); assert.equal(b.PROTOCOL_PORT, undefined);
   assert.equal(a.BIND_HOST, '198.18.0.31'); assert.equal(b.BIND_HOST, '198.18.0.32');
+  assert.equal(a.NETWORK_PORT, '44831'); assert.equal(b.NETWORK_PORT, '44832');
   assert.equal(a.ADVERTISE_IP, '198.18.0.31'); assert.equal(b.ADVERTISE_IP, '198.18.0.32');
   assert.equal(a.ADVERTISE_HOST, '198.18.0.31'); assert.equal(b.ADVERTISE_HOST, '198.18.0.32');
-  assert.deepEqual(sim.ports, [7031, 7032, 44818]);
+  assert.deepEqual(sim.ports, [7031, 7032, 44818, 44831, 44832]);
   assert.equal(a.STATE_FILE, path.join('d', 'l83e', 'config.json'));
   assert.equal(b.STATE_FILE, path.join('d', 'l330er', 'config.json'));
   assert.throws(() => instanceEnvs({ INSTANCES: 'a,b', UI_PORT: '1' }), /B_UI_PORT/);
@@ -97,6 +98,25 @@ test('BIND_HOST: both controllers on the same port, each on its own address; Lis
     for (const p of started) { await p.close(); }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('NETWORK_PORT: the controller also answers there, goes off with the power, and a taken port stops the start', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'enip-network-'));
+  const networkPort = await freePort();
+  const env = { STATE_FILE: path.join(tmp, 'config.json'), UI_PORT: '0', UI_HOST: '127.0.0.1', PROTOCOL_PORT: '0', BIND_HOST: '127.0.0.1', NETWORK_PORT: String(networkPort) };
+  const opts = { handleSignals: false, udp: false };
+  const answers = async port => { const c = await new RawClient(port).connect(); try { await c.register(); return c.session !== 0; } finally { c.close(); } };
+  const until = async (port, up) => { for (let i = 0; i < 50; i++) { if (await answers(port).catch(() => false) === up) { return; } await new Promise(r => setTimeout(r, 50)); } assert.fail(`${port} is not ${up ? 'up' : 'down'}`); };
+  const [ctx] = await launch(env, opts);
+  try {
+    const own = ctx.server.port;
+    for (const p of [own, networkPort]) { assert.ok(await answers(p)); }
+    await assert.rejects(launch({ ...env, STATE_FILE: path.join(tmp, 'b', 'config.json') }, opts), /EADDRINUSE/);
+    const off = ctx.sim.injectFault({ target: 'device', type: 'powerOff' });
+    for (const p of [own, networkPort]) { await until(p, false); }
+    ctx.sim.clearFault(off.id);
+    for (const p of [own, networkPort]) { await until(p, true); }
+  } finally { await ctx.close(); fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
 test('BIND_HOST that is not an address of this computer: a clear error', async () => {

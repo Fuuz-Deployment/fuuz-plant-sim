@@ -45,6 +45,7 @@ export class MockPlant {
     this.timeFactor = timeFactor;
     this.paused = false;
     this.faultRate = 1;
+    this.irregularity = 1;   /* kept and reported only: the mock's values are not a process */
     this.noise = 1;
     this.simMs = startSimTime;
     this.appliedAt = new Date().toISOString();

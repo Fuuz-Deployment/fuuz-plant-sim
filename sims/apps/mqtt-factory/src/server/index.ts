@@ -14,7 +14,7 @@
  * Sim_HistoricalBurst, Sim_ReconnectStorm, Sim_RetainedFlood, Sim_RetainedClear, Sim_SessionTakeover,
  * Sim_DeviceOffline): write them from the UI or a scenario step and the factory acts.
  */
-import type { Link, Sim, Tag, ValueChange } from '@fuuz-sims/sdk';
+import type { Link, Repeating, Rng, Sim, Tag, ValueChange } from '@fuuz-sims/sdk';
 import { SparkplugNode } from './sparkplug-node.ts';
 import { UnsDevice } from './uns.ts';
 import { VdaAgv } from './vda5050.ts';
@@ -99,15 +99,17 @@ export class Factory {
   readonly datasets = new Map<string, unknown[][]>();   /* device → rows */
   flooded = 0; floodBase = '';   /* topics under <floodBase>/_flood on the broker */
   offlineDevice = '';
-  timer: ReturnType<typeof setInterval> | undefined = undefined;
-  vdaTimer: ReturnType<typeof setInterval> | undefined = undefined;
+  timer: Repeating | undefined = undefined;
+  vdaTimer: Repeating | undefined = undefined;
   alarmTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+  readonly random: Rng;
   _devices: Device[] | null = null;
   busy: Promise<unknown> = Promise.resolve();
   handlers: Handler[] = [];
 
   constructor(sim: Sim, { brokerUrl, bdSeqFile }: FactoryOptions = {}) {
     this.sim = sim;
+    this.random = sim.rng.fork('publish');
     this.bdSeqStore = new BdSeqStore(bdSeqFile || null);
     this.envBroker = brokerUrl || process.env.BROKER_URL || 'mqtt://localhost:1883';
     this._bind();
@@ -201,16 +203,18 @@ export class Factory {
   }
 
   schedule(): void {
-    clearInterval(this.timer); clearInterval(this.vdaTimer);
+    this.timer?.stop(); this.vdaTimer?.stop();
     const iv = Math.max(100, +this.settings().publishIntervalMs || 10000);
     this.timer = this.every(iv, () => this.publish());
-    if (iv > 30000) { this.vdaTimer = this.every(30000, async () => { for (const a of this.vda.values()) { await a.publishState(); } }); }
+    /* VDA 5050 wants a state at least every 30 s: with irregularity on, aim for 15 s, because it can come half as late again */
+    const most = this.sim.irregularity() ? 15000 : 30000;
+    if (iv > most) { this.vdaTimer = this.every(most, async () => { for (const a of this.vda.values()) { await a.publishState(); } }); }
   }
 
   /* run fn in the queue every ms, skipping a turn while the previous one has not finished (a slow link) */
-  every(ms: number, fn: () => Promise<void>): ReturnType<typeof setInterval> {
+  every(ms: number, fn: () => Promise<void>): Repeating {
     let pending = false;
-    return setInterval(() => { if (!pending) { pending = true; void this.serial(fn).then(() => { pending = false; }); } }, ms);
+    return this.sim.every(ms, () => { if (!pending) { pending = true; void this.serial(fn).then(() => { pending = false; }); } }, 'publish');
   }
 
   /* run async work one after another (publish cycles, rebuilds, controls) */
@@ -219,10 +223,14 @@ export class Factory {
   async publish(): Promise<void> {
     const iv = +this.settings().publishIntervalMs || 10000;
     this.sending = this.changed; this.changed = { spb: new Set(), uns: new Set() };   /* a change during the cycle goes in the next one */
+    /* every edge node and device has its own schedule: they do not all send in the same millisecond. A late publish is
+       followed by one sooner than the interval, which is due as well. The queue waits for them, so an alarm sent meanwhile is up to that much later. */
+    const level = this.sim.irregularity(), spread = Math.min(1000, iv * 0.05) * level;
+    const own = async (send: () => Promise<unknown>) => { if (spread) { await sleep(this.random.next() * spread); } await send(); };
     await Promise.all([
-      ...[...this.nodes.values()].map(n => n.data()),
-      ...[...this.uns.values()].map(u => u.publishAll()),
-      ...[...this.vda.values()].filter(a => a.due(iv)).map(a => a.publishState())
+      ...[...this.nodes.values()].map(n => own(() => n.data())),
+      ...[...this.uns.values()].map(u => own(() => u.publishAll())),
+      ...[...this.vda.values()].filter(a => a.due(level ? iv / 2 : iv)).map(a => own(() => a.publishState()))
     ]);
   }
 
@@ -234,7 +242,7 @@ export class Factory {
   }
 
   async stop(): Promise<void> {
-    clearInterval(this.timer); clearInterval(this.vdaTimer); clearTimeout(this.alarmTimer);
+    this.timer?.stop(); this.vdaTimer?.stop(); clearTimeout(this.alarmTimer);
     for (const [ev, fn] of this.handlers) { this.sim.off(ev, fn as (...a: unknown[]) => void); }
     await this.busy;
     await this.stopAll();
@@ -277,6 +285,7 @@ export class Factory {
       }],
       ['device', (e: { changed: string[] }) => {
         if (e.changed.includes('*')) { return; }
+        if (e.changed.includes('irregularity')) { this.schedule(); }
         if (e.changed.includes('name') && !this.settings().groupId) { this.serial(() => this.rebuild('factory renamed: Sparkplug group is now ' + this.groupId())); }
         else if (e.changed.includes('identity')) { this.serial(async () => { for (const n of this.nodes.values()) { await n.birth(); } }); }
       }],

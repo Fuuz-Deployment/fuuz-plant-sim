@@ -23,6 +23,8 @@
  *   DEVICE_NAME   device name on first boot
  *   SEED          random seed on first boot
  *   TIME_FACTOR   time acceleration on first boot
+ *   IRREGULARITY  off, low, normal (the default) or high: how unevenly the machines run and their values arrive
+ *                 (irregular.ts), on first boot and for a saved config from before the setting
  *   SIM_ALLOWED_ORIGINS  extra browser origins allowed to call the API ('*' = any); see api.ts apiSecurity
  *   SIM_API_TOKEN        when set, API writes need this token (x-sim-token or Authorization: Bearer)
  */
@@ -35,6 +37,7 @@ import type { AppInfo, SimulatorOptions } from './engine.ts';
 import { createApi, fuuzSetup, apiSecurity } from './api.ts';
 import type { Api, ApiMeta, Route } from './api.ts';
 import type { SimConfig } from './config.ts';
+import { IRREGULARITY, isIrregularity } from './irregular.ts';
 import { decodeEnv } from './schemas.ts';
 import type { EnvInput } from './schemas.ts';
 
@@ -47,6 +50,8 @@ export { StateModel } from './model.ts';
 export { normalizePosting, validatePostings, postingTags } from './postings.ts';
 export { normalizeConfig, validateConfig, tagsToCsv, csvToTags, TAG_ID } from './config.ts';
 export { Rng, Pink } from './rng.ts';
+export { IRREGULARITY, RHYTHMS, Pace, ScanTiming, isIrregularity, irregularityOf, repeatEvery, varied } from './irregular.ts';
+export type { Equipment, Irregularity, Repeating, Rhythm, RhythmKind } from './irregular.ts';
 export { trustAnyClientCertificate, trustAnyVerdict, ACCEPTED_UNKNOWN } from './opcua-pki.ts';
 export type { ClientCertificateStore } from './opcua-pki.ts';
 
@@ -69,6 +74,9 @@ export type { QueueOptions } from './net.ts';
 export { Clients, ProtocolLog } from './clients.ts';
 export type { ProtocolLog as SimLog, ClientHandle, ClientView, ClientSpec, ClientInfo, ClientEvent, LogEntry, LogInput } from './clients.ts';
 export type { SimEnv, EnvInput } from './schemas.ts';
+
+/* what a simulator starts with; Simulator itself keeps exact time unless its config says otherwise */
+const DEFAULT_IRREGULARITY = 'normal';
 
 const toPath = (p: URL | string): string => (p instanceof URL ? fileURLToPath(p) : p);
 
@@ -166,12 +174,19 @@ export async function startSim(opts: StartSimOptions): Promise<SimContext> {
     if (env.DEVICE_NAME) { device['name'] = env.DEVICE_NAME; }
     if (env.SEED) { device['seed'] = env.SEED; }
     if (env.TIME_FACTOR) { device['timeFactor'] = +env.TIME_FACTOR; }
-    return new Simulator({ ...cfg, device }, opts);
+    return new Simulator(withIrregularity({ ...cfg, device }), opts);
+  };
+
+  const irregularity = env.IRREGULARITY || DEFAULT_IRREGULARITY;
+  if (!isIrregularity(irregularity)) { throw new Error('IRREGULARITY must be one of ' + Object.keys(IRREGULARITY).join(', ')); }
+  const withIrregularity = (cfg: unknown): unknown => {
+    const c = cfg as { device?: Record<string, unknown> } | null;
+    return c && typeof c === 'object' && c.device && typeof c.device === 'object' && c.device['irregularity'] === undefined ? { ...c, device: { ...c.device, irregularity } } : cfg;
   };
 
   const saved = store.load();
   let restored: Simulator | null = null;
-  if (saved) { try { restored = new Simulator(saved, opts); } catch (e) { store.reject((e as Error).message); } }
+  if (saved) { try { restored = new Simulator(withIrregularity(saved), opts); } catch (e) { store.reject((e as Error).message); } }
   const from = restored ? 'saved config ' + store.file : 'preset ' + preset;
   const sim = restored ?? firstBoot();
   store.saveNow(sim.exportConfig());

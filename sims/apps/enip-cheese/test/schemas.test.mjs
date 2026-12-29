@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addressErrors, cheeseConfigOf, cheeseErrors, decodeBindHost, decodeEnv, decodeVatNumber, DEFAULTS } from '../src/schemas.ts';
+import { addressErrors, cheeseConfigOf, cheeseErrors, decodeEnv, decodeListen, decodeVatNumber, DEFAULTS } from '../src/schemas.ts';
 import { validateAddress, validateSettings } from '../src/main.ts';
 
 const presetsDir = new URL('../presets/', import.meta.url);
@@ -21,12 +21,14 @@ test('env: defaults, ports, and a bad value refused at start', () => {
 });
 
 test('env: BIND_HOST, absent or empty = every address', () => {
-  assert.equal(decodeBindHost({}), undefined);
-  assert.equal(decodeBindHost({ BIND_HOST: '' }), undefined);
-  assert.equal(decodeBindHost({ BIND_HOST: '198.18.0.92' }), '198.18.0.92');
-  assert.equal(decodeBindHost({ BIND_HOST: '127.0.0.1', PROTOCOL_PORT: 'not read here' }), '127.0.0.1');
-  assert.throws(() => decodeBindHost({ BIND_HOST: '198.18.0.92 ' }), /BIND_HOST must be a host name or address/);
-  assert.throws(() => decodeBindHost({ BIND_HOST: '198.18.0.92/24' }), /BIND_HOST/);
+  assert.deepEqual(decodeListen({}), { host: undefined, networkPort: undefined });
+  assert.deepEqual(decodeListen({ BIND_HOST: '' }), { host: undefined, networkPort: undefined });
+  assert.deepEqual(decodeListen({ BIND_HOST: '198.18.0.92' }), { host: '198.18.0.92', networkPort: undefined });
+  assert.deepEqual(decodeListen({ BIND_HOST: '127.0.0.1', PROTOCOL_PORT: 'not read here' }), { host: '127.0.0.1', networkPort: undefined });
+  assert.deepEqual(decodeListen({ NETWORK_PORT: '44892' }), { host: undefined, networkPort: 44892 });
+  assert.throws(() => decodeListen({ NETWORK_PORT: '4489x' }), /NETWORK_PORT must be a TCP port/);
+  assert.throws(() => decodeListen({ BIND_HOST: '198.18.0.92 ' }), /BIND_HOST must be a host name or address/);
+  assert.throws(() => decodeListen({ BIND_HOST: '198.18.0.92/24' }), /BIND_HOST/);
 });
 
 test('settings: every preset passes, and its plant program', () => {

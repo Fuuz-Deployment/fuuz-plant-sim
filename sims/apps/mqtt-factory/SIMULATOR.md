@@ -2,7 +2,7 @@
 
 A factory of 10 devices publishing to an MQTT broker the way real edge equipment does: **Sparkplug
 B 3.0** (one edge node per area gateway), plain-JSON **UNS** topics, and **VDA 5050 2.1** for the
-AGVs. Every metric is published **every 10 seconds** (adjustable). Protocol research:
+AGVs. Every metric is published **about every 10 seconds** (adjustable). Protocol research:
 [PROTOCOL.md](PROTOCOL.md). Acceptance checklist: [ACCEPTANCE.md](ACCEPTANCE.md).
 
 | | |

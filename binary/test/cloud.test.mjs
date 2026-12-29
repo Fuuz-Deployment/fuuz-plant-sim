@@ -45,6 +45,21 @@ test('keys: kojo_<install>_<256 bits>, only the hash is stored (0600), the key i
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('damaged cloud files are kept as .bad and reported, not overwritten', async t => {
+  const home = tmp(), dir = path.join(home, 'cloud'), lines = [], files = ['install.json', 'keys.json', 'cloud.json'];
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  fs.mkdirSync(dir);
+  for (const f of files) { fs.writeFileSync(path.join(dir, f), '{"keys":[{"id":"k_1"'); }
+  const cloud = cloudManager({ home, sims: () => [], port: 0, log: l => lines.push(l) });
+  cloud.issue({ label: 'A', sims: ['x'] });
+  await cloud.setSettings({ hostname: 'abc123.sims.fuuz.app' });
+  for (const f of files) {
+    assert.equal(fs.readFileSync(path.join(dir, f + '.bad'), 'utf8'), '{"keys":[{"id":"k_1"');
+    assert.doesNotThrow(() => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
+    assert.ok(lines.some(l => l.includes(f + '.bad')), f);
+  }
+});
+
 test('keys: validate, wrong, malformed, another install, expiry, revoke', () => {
   const dir = tmp();
   let t = Date.parse('2026-12-20T12:00:00Z');
@@ -528,6 +543,22 @@ test('provider: the cloud manager starts cloudflared with the first exposure and
   await cloud.expose('opcua-food-plant', false);
   assert.equal(cloud.status().provider.state, 'stopped');
   assert.ok(await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }));
+});
+
+test('a tunnel port in use at start: saving another one starts the listener', async t => {
+  const home = tmp(), up = await fakeSim(), busy = net.createServer();
+  await new Promise(r => busy.listen(0, '127.0.0.1', r));
+  const list = [{ id: 'opcua-food-plant', title: 'Food plant', ui: up.port, env: {}, dir: home }];
+  fs.mkdirSync(path.join(home, 'cloud'));
+  fs.writeFileSync(path.join(home, 'cloud', 'cloud.json'), JSON.stringify({ exposed: { 'opcua-food-plant': { pinned: true, writes: [] } }, settings: { port: busy.address().port } }));
+  const cloud = cloudManager({ home, sims: () => list });
+  t.after(async () => { await cloud.shutdown(); await up.close(); busy.close(); fs.rmSync(home, { recursive: true, force: true }); });
+  await cloud.init();
+  assert.equal(cloud.port(), null);
+  await assert.rejects(cloud.setSettings({ port: busy.address().port }), /in use/);
+  const port = await freePort();
+  await cloud.setSettings({ port });
+  assert.equal(cloud.port(), port);
 });
 
 /* ── the hub API ── */

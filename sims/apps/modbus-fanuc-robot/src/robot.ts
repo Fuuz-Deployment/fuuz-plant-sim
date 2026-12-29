@@ -15,7 +15,7 @@
  * Every robot output is written with sim.write(id, v, 'model'); tags missing from a user-edited
  * config are skipped.
  */
-import type { AlarmChange, DeviceModel, Rng, Sim } from '@fuuz-sims/sdk';
+import type { AlarmChange, DeviceModel, Pace, Rng, Sim } from '@fuuz-sims/sdk';
 import { UI, PRG_STATUS, SEVERITY, severityEffect, parseCode } from './fanuc.ts';
 import { settingsOf } from './schemas.ts';
 import type { RobotSettings } from './schemas.ts';
@@ -76,6 +76,7 @@ export class RobotModel implements DeviceModel {
   servoOn: boolean;
   pos: Pose;
   cycleStart: number;
+  pace: Pace;                       /* the cell's process clock: it waits for a part now and then (core irregular.ts) */
   ui: boolean[];
   edge: Array<Edge | null>;
   snackUntil: number;
@@ -97,6 +98,7 @@ export class RobotModel implements DeviceModel {
     this.servoOn = true;
     this.pos = [...P.HOME];
     this.cycleStart = 0;
+    this.pace = this.sim.pace('robot', 'robot');
     this.ui = new Array<boolean>(19).fill(false);                 /* UI[1..18], index = UI number */
     this.edge = new Array<Edge | null>(19).fill(null);                /* { t, acted } per UI while high */
     this.snackUntil = 0;
@@ -136,7 +138,7 @@ export class RobotModel implements DeviceModel {
     if (!this.ready) { return null; }
     if (!this.booted) { this._boot(); }
     this.processInputs();
-    this._advance(dtS);
+    this._advance(this.pace.advance(dtS));
     this._outputs();
     return this.state !== prev ? this.state : null;
   }

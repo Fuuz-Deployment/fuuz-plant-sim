@@ -80,14 +80,14 @@ export class BackfillSink implements Sink {
 }
 
 /*
- * opts: { plantRoot, type, size, seed, faultRate, noise, modes, from, to (ms), chunkHours=6,
+ * opts: { plantRoot, type, size, seed, faultRate, noise, irregularity, modes, from, to (ms), chunkHours=6,
  *         truth=true, qdb, onProgress(status), batchLines=100000 }
  * Returns the final status object.
  */
 export interface BackfillScenario { machine: string; failureMode: string; at: number | string; startP?: number; pfHours?: number | null }
 export interface BackfillOptions {
   plantRoot: string; type: string; size: string; seed: unknown; qdb: string;
-  faultRate?: number; noise?: number; modes?: Record<string, string>; from: number; to: number; chunkHours?: number;
+  faultRate?: number; noise?: number; irregularity?: number; modes?: Record<string, string>; from: number; to: number; chunkHours?: number;
   truth?: boolean; onProgress?: (s: BackfillStatus) => void; batchLines?: number; scenarios?: BackfillScenario[];
 }
 export interface BackfillStatus {
@@ -101,7 +101,7 @@ export async function runBackfill(opts: BackfillOptions): Promise<BackfillStatus
   if (!(to > from)) { throw new Error('backfill needs from < to'); }
   const loaded = loadPlant(plantRoot, type, size);
   const engine = new Engine(loaded.plant, {
-    seed, startMs: from, profile: loaded.profile, faultRate: opts.faultRate ?? 1, noise: opts.noise ?? 1,
+    seed, startMs: from, profile: loaded.profile, faultRate: opts.faultRate ?? 1, noise: opts.noise ?? 1, irregularity: opts.irregularity ?? 0,
     modes: opts.modes || {}, autoMes: true, keepRings: false, seqBase: seqBaseFor(from)
   });
   const sink = new BackfillSink(engine, { truth: opts.truth !== false });

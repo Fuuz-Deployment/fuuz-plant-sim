@@ -15,7 +15,7 @@
  *                 charging, e-stops, protective-field obstacles, localization loss, drive faults, low battery.
  * Time:           simulated seconds (sim.simT, so the core's timeFactor applies), sub-steps of 0.25 s.
  */
-import type { Rng, SettingsEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import type { Pace, Repeating, Rng, SettingsEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
 import { SITE, TYPES, ROBOTS, MISSIONS, nodeById, stationById } from './site.ts';
 import type { LoadType, MissionTemplate, RobotKind, RobotType, SiteNode, StationKind, StopAction } from './site.ts';
 import { CONTROLS, DEFAULT_FLEET } from './fleet-config.ts';
@@ -168,7 +168,7 @@ interface Stats {
 export class FleetRuntime {
   sim: Simulator;
   rng: Rng;
-  timer: NodeJS.Timeout | null;
+  timer: Repeating | null;
   listeners: Set<FleetListener>;
   _last: Map<string, unknown>;
   onValues: (batch: ValueChange[]) => void;
@@ -194,6 +194,7 @@ export class FleetRuntime {
   nextGen!: Record<string, number>;
   demand!: number;
   nextAisle!: number;
+  pace!: Map<string, Pace>;          /* each robot's process clock (core irregular.ts) */
   nextCharger!: number;
   shift!: { serial: number; letter: string | undefined; inShift: number; start: string };
   shiftKey?: number;
@@ -258,6 +259,7 @@ export class FleetRuntime {
       completed: 0, failed: 0, late: 0, distance: 0, energyKwh: 0, trafficWaits: 0,
       mph: new Rate(3600, 110), waitsPh: new Rate(3600, 8), onTime: new Mean(0.95, 0.05), missionS: new Mean(205), queueS: new Mean(45), util: 0.55
     };
+    this.pace = new Map(ROBOTS.map(d => [d.serial, this.sim.pace(d.serial, 'vehicle')]));
     this.robots = ROBOTS.map((d, i) => {
       const T = TYPES[d.type], at = nd(d.home);
       const r: Robot = {
@@ -791,9 +793,9 @@ export class FleetRuntime {
   }
 
   /* ── loop ── */
-  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
+  start(): this { this.lastSim = this.sim.simT; this.timer = this.sim.every(250, () => this.tick()); return this; }
   stop(): void {
-    clearInterval(this.timer ?? undefined); this.timer = null;
+    this.timer?.stop(); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); this.sim.off('settings', this.onSettings);
   }
   tick(): void {
@@ -950,7 +952,8 @@ export class FleetRuntime {
     }
     const seg = r.seg, rem = seg.len - seg.s, N = seg.to;
     const vmax = r.loads.length ? T.speedLoaded : T.speedMax;
-    let target = vmax, waitFor: string | null = null;
+    /* people, turns and floor joints slow a robot down, and now and then it crawls for a moment */
+    let target = vmax * Math.min(1, this.pace.get(r.serial)!.share(dt)), waitFor: string | null = null;
     /* the intersection ahead: lock it within braking distance (+2.5 m), else stop 2.2 m short of it */
     if (!nd(N).station && this.locks.get(N) !== r.serial && rem <= Math.min(4.4, 2.5 + (r.v * r.v) / (2 * T.decel))) {
       if (!this.lock(r, N)) { waitFor = N; target = Math.min(target, Math.sqrt(2 * T.decel * Math.max(0, rem - 2.2))); }

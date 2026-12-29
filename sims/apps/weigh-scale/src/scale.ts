@@ -71,7 +71,7 @@ interface Swing { t0: number; amp: number; tau: number }
 export type Scale = ReturnType<typeof createScale>;
 export type ScaleListener = (ev: ScaleEvent) => void;
 
-export function createScale({ settings, rng = Math.random, start = 0 }: { settings: () => ScaleSettings; rng?: () => number; start?: number }) {
+export function createScale({ settings, rng = Math.random, irregular = () => 0, start = 0 }: { settings: () => ScaleSettings; rng?: () => number; irregular?: () => number; start?: number }) {
   let t = start;                     /* model time, ms */
   let load = 0;                      /* kg on the platform */
   let swings: Swing[] = [];
@@ -87,6 +87,8 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
   let armed = true, produced = false, fillCount = 0, lastProduce: ScaleEvent | null = null;
   /* the feed */
   let phase: FillPhase = 'idle', phaseAt = 0, fill = { targetKg: 0, container: true, autoTare: true, cycles: 1, holdS: 3, fastRateKgS: 0, fineRateKgS: 0 }, cycle = 0, containerOn = false;
+  /* this fill's own feed rate (the material runs up to 12 % faster or slower) and hold (somebody takes the container away, up to half as late again), at normal */
+  let feedK = 1, holdK = 1;
   let inFlight = 0, inFlightRate = 0, fillOutcome: string | null = null;
   const events: ScaleEvent[] = [];
   let seq = 0;
@@ -131,7 +133,7 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
     const dt = STEP_MS / 1000;
     /* the feed */
     if (phase === 'fast' || phase === 'fine') {
-      load += (phase === 'fast' ? fill.fastRateKgS : fill.fineRateKgS) * dt;
+      load += (phase === 'fast' ? fill.fastRateKgS : fill.fineRateKgS) * feedK * dt;
       const net = load - zeroOffset - tare;
       if (phase === 'fast' && net >= fill.targetKg - s.fineFeedKg) { phase = 'fine'; phaseAt = t; event('fine-feed', `fine feed from ${fmtKg(net)} (fine feed setpoint ${fmtKg(s.fineFeedKg)} before the target)`, net); }
       else if (phase === 'fine' && net >= fill.targetKg - s.spillKg) {
@@ -220,7 +222,7 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
         } else if (since > 15) { phase = 'hold'; phaseAt = t; fillOutcome = 'never settled'; event('fill-timeout', `fill #${cycle} never settled`, netKg()); }
         return;
       case 'hold':
-        if (since >= fill.holdS) {
+        if (since >= fill.holdS * holdK) {
           phase = 'unload'; phaseAt = t;
           setLoadKg(0);
           if (fill.autoTare) { tare = 0; }
@@ -239,6 +241,9 @@ export function createScale({ settings, rng = Math.random, start = 0 }: { settin
 
   const beginCycle = () => {
     cycle++;
+    const k = irregular();
+    feedK = k ? 1 + 0.12 * k * (rng() + rng() - 1) : 1;
+    holdK = k ? 1 + 0.5 * k * rng() ** 2 : 1;
     fillOutcome = null;
     rearm('');
     containerOn = false;

@@ -23,7 +23,7 @@ import { lookup } from 'node:dns/promises';
 import { createBufferMonitor } from './buffer.mjs';
 import { UI_HTML } from './ui.mjs';
 import { createProxyStore } from './proxy.mjs';
-import { CHAIN, planDown, planUp, parseChain, parseRequest, parseCloudHosts, isLiteral } from './rules.mjs';
+import { CHAIN, planDown, planUp, planPlcs, parseChain, parseRequest, parseCloudHosts, isLiteral } from './rules.mjs';
 
 /* Resolve CLOUD_HOSTS to addresses (all families). A host that does not resolve is reported, never fatal. */
 export async function resolveCloud(tokens, resolve = h => lookup(h, { all: true })) {
@@ -180,6 +180,16 @@ export function createNetctl({
     });
   }
 
+  /* the PLCs of simulators on another computer (rules.mjs). A failure is logged and does not stop the console */
+  async function forwardPlcs(simsHost) {
+    try {
+      const plan = planPlcs(simsHost);
+      if (!plan.length) { return; }
+      await runPlan(4, plan);
+      log.log?.(`[netctl] the PLC simulators' addresses (198.18.0.x) go to ${simsHost}`);
+    } catch (e) { log.error?.('[netctl] the PLC simulators cannot be reached at SIMS_HOST: ' + e.message); }
+  }
+
   async function status() {
     return {
       state: st.state, mode: st.mode, since: st.since, rules: st.state === 'down' ? await liveRules() : [],
@@ -243,7 +253,7 @@ export function createNetctl({
     });
   }
 
-  return { sync, apply, status, handler, state: st, buffer, proxy };
+  return { sync, apply, forwardPlcs, status, handler, state: st, buffer, proxy };
 }
 
 export async function main() {
@@ -255,6 +265,7 @@ export async function main() {
   try { await n.sync(); } catch (e) { console.error('[netctl] initial sync failed: ' + e.message); }
   console.log(`[netctl] WAN is ${n.state.state}${n.state.mode ? ' (' + n.state.mode + ')' : ''}; ipv6 ${n.state.ipv6}`);
   if (process.env.WAN_RESTORE_ON_START === '1' && n.state.state === 'down') { await n.apply({ state: 'up' }).catch(() => {}); }
+  await n.forwardPlcs(process.env.SIMS_HOST);
   n.buffer.start();
   console.log(n.buffer.file ? '[netctl] store-and-forward queue: ' + n.buffer.file : '[netctl] GATEWAY_DATA_DIR not set: /buffer reports unavailable');
   http.createServer(n.handler).listen(port, '0.0.0.0', () => console.log('[netctl] listening on :' + port + ' (page: /ui)'));

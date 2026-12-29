@@ -31,7 +31,8 @@ function reverse(ip: string | null): Promise<string | null> {
 const ipOf = (remote: unknown): string | null => { const m = String(remote || '').match(/^\[?([0-9a-fA-F:.]+?)\]?(?::\d+)?$/); return m ? m[1]!.replace(/^::ffff:/, '') : null; };
 const gatewayHints = (): string[] => (process.env['FUUZ_GATEWAY_HOSTS'] || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean)
   .concat(process.env['FUUZ_GATEWAY_NAME'] ? [process.env['FUUZ_GATEWAY_NAME'].toLowerCase()] : []);
-export const isGatewayHost = (host: string | null | undefined): boolean => !!host && (/gateway/i.test(host) || gatewayHints().some(h => host.toLowerCase().includes(h)));
+/* Docker Desktop on Windows calls the computer itself gateway.docker.internal, so that name says nothing */
+export const isGatewayHost = (host: string | null | undefined): boolean => !!host && !/\.docker\.internal$/i.test(host) && (/gateway/i.test(host) || gatewayHints().some(h => host.toLowerCase().includes(h)));
 
 export interface ClientInfo { [k: string]: unknown }
 export interface ClientRecord {

@@ -71,7 +71,7 @@ export default function Clients({ state, notify, onError }) {
             ))}
           </Box>
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5, mb: 0 }}>
-            A client counts as a Fuuz gateway when its network name (reverse DNS on the plant network) contains "gateway" or the installed gateway's name.
+            A client counts as the Fuuz gateway when its network name contains "gateway" or the installed gateway's name. Without such a name, any client that reads this simulator counts: a gateway in Docker Desktop shows up as this computer, and one on another machine as that machine.
           </Typography>
         </Card>
       </CardGrid>

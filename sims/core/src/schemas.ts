@@ -2,7 +2,7 @@
  * schemas.ts — Effect Schemas for what comes into the SDK from outside the process:
  *
  *   the environment   what startSim, apiSecurity and fuuzSetup read (PRESET, STATE_FILE, UI_PORT, UI_HOST,
- *                     DEVICE_NAME, SEED, TIME_FACTOR, SIM_ALLOWED_ORIGINS, SIM_API_TOKEN, FUUZ_*): each one
+ *                     DEVICE_NAME, SEED, TIME_FACTOR, IRREGULARITY, SIM_ALLOWED_ORIGINS, SIM_API_TOKEN, FUUZ_*): each one
  *                     unset or a string
  *   request bodies    the top-level shape of the JSON a route reads fields or a list from (api.ts)
  *
@@ -39,6 +39,7 @@ const SimEnv = Schema.Struct({
   DEVICE_NAME: envVar,
   SEED: envVar,
   TIME_FACTOR: envVar,
+  IRREGULARITY: envVar,
   SIM_ALLOWED_ORIGINS: envVar,
   SIM_API_TOKEN: envVar,
   FUUZ_GATEWAY_NAME: envVar,

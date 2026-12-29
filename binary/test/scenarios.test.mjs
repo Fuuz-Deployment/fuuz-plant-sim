@@ -109,6 +109,20 @@ test('what a scenario needs, and whether it can run: installed, running, its ins
   assert.throws(() => instancePort(s7, 's7-315'), /no instance s7-315/);
 });
 
+test('scenarioStore: remove takes only a listed scenario, never a file elsewhere', () => {
+  const home = tmp();
+  try {
+    const st = scenarioStore({ home }), hub = path.join(home, 'hub.json');
+    fs.mkdirSync(st.dir);
+    fs.writeFileSync(hub, '{}');
+    assert.throws(() => st.remove('../hub'), e => e.status === 404);
+    assert.ok(fs.existsSync(hub));
+    assert.throws(() => st.remove('power-outage'), /built in/);
+    fs.writeFileSync(path.join(st.dir, 'My file.json'), '{ nope');
+    assert.deepEqual(st.remove('My file'), { removed: 'My file' }, 'a broken one with any name can go');
+  } finally { fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('scenarioStore: built in plus the user\'s own files; import checked, built-in ids kept, replace, export, remove; a broken file is listed with its errors', () => {
   const home = tmp();
   try {

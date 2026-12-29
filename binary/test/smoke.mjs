@@ -158,6 +158,7 @@ try {
   assert.ok(skill.contents[0].text.length > 1000, 'the skill text is in the executable');
   const { tools } = await m.request('tools/list');
   console.log('mcp: ' + tools.length + ' tools');
+  assert.ok(['check_connection', 'start_simulator', 'simulator_values', 'historian_history'].every(n => tools.some(t => t.name === n)), 'the simulator and historian tools are listed');
   /* Fuuz tenants: added on the page's API, listed and assigned through MCP (no key ever passes) */
   assert.ok(['list_tenants', 'fuuz_packages', 'set_simulator_tenant'].every(n => tools.some(t => t.name === n)), 'the Fuuz tools are listed');
   const addT = body => fetch(CONSOLE + '/api/hub/tenants', { method: 'POST', headers: { 'content-type': 'application/json', origin: CONSOLE }, body: JSON.stringify(body) }).then(r => r.json());

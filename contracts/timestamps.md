@@ -14,7 +14,7 @@ A fresh `POST /plant` starts sim time at the wall clock (rounded up to the step 
 
 ## OPC UA
 - **sourceTimestamp** = the sim time of the sample that produced the value (`engine.ts[i]`). Signals are stamped
-  when they are sampled (every `sampleMs`), Status tags when the WorkUnit publishes them, `Events/Ring` and
+  when they are sampled (every `sampleMs`; with irregularity a little before the grid, below), Status tags when the WorkUnit publishes them, `Events/Ring` and
   `PLC/Facts/Ring` with the sim time of their newest record. A tag with no sample yet carries the plant start time.
 - **serverTimestamp** = the wall clock at the moment the server reads the value.
 - The command mailbox (`PLC/Cmd/Request`) and the roofing watchdog are plain values: node-opcua stamps both
@@ -23,7 +23,11 @@ A fresh `POST /plant` starts sim time at the wall clock (rounded up to the step 
   jumps. It only runs faster or slower from then on; at a factor above 1 source timestamps run ahead of the wall.
 - **Pause**: sim time stops. No samples, so values and source timestamps stay where they were; server timestamps
   keep moving. A monitored item with the default trigger (StatusValue) gets no notifications while paused.
-- **Host lag**: the engine catches up in bounded steps; samples keep their grid timestamps even when they are
+- **Irregularity** (`/params {irregularity}`, on by default): a machine's signals are sampled up to 45 % of a step before
+  the step ends, the same for all of them, and about every 7 minutes none is published for up to 4 s of sim time; the
+  counts go on meanwhile (a slow signal whose sample falls in such a gap waits for its next `sampleMs`). Timestamps never go back. Status tags, events and facts keep the exact step time. At 0 every
+  sample is on the grid.
+- **Host lag**: the engine catches up in bounded steps; samples keep their timestamps even when they are
   published late. More than 60 sim-s × timeFactor behind (the computer slept), sim time jumps to the wall clock, as
   after a restart: `max(wall now, engine time)`, so it never goes back. The skipped time is never simulated: machines
   carry on from the state they were in, and history has a gap.

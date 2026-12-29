@@ -22,7 +22,7 @@
  *
  * Random equipment faults: exponential clocks with the MTBFs in settings.plant (simulated s).
  */
-import type { Rng, SettingsEvent, Simulator, StructureEvent, Tag, TagValue, ValueChange } from '@fuuz-sims/sdk';
+import type { Pace, Repeating, Rng, SettingsEvent, Simulator, StructureEvent, Tag, TagValue, ValueChange } from '@fuuz-sims/sdk';
 import { tid, STATE, STATE_TEXT } from './layout.ts';
 import type { State } from './layout.ts';
 import { MODELS, TRIMS, COLORS, makeVin, pick } from './vin.ts';
@@ -166,7 +166,7 @@ class Rate {
 export class PlantRuntime {
   sim: Simulator;
   rng: Rng;
-  timer: NodeJS.Timeout | null;
+  timer: Repeating | null;
   _last: Map<string, unknown>;
   onValues: (batch: ValueChange[]) => void;
   onReload: (e: StructureEvent) => void;
@@ -189,6 +189,8 @@ export class PlantRuntime {
   andon!: Andon;
   eol!: Eol;
   paintStopLeft!: number;
+  /* each shop's own process clock (core irregular.ts): the presses keep their cycle, people do not */
+  pace!: { press: Pace[]; body: Pace; paint: Pace; ga: Pace; eol: Pace };
 
   constructor(sim: Simulator) {
     this.sim = sim;
@@ -229,6 +231,7 @@ export class PlantRuntime {
   reset(): void {
     const c = this.cfg;
     this.lastSim = this.sim.simT;
+    this.pace = { press: Object.keys(DIES).map(d => this.sim.pace(d, 'press')), body: this.sim.pace('BIW', 'robot'), paint: this.sim.pace('PAINT', 'assembly'), ga: this.sim.pace('GA', 'manual'), eol: this.sim.pace('EOL', 'manual') };
     this.epoch = (c.startTime && Date.parse(c.startTime)) || Date.now();
     this.epoch -= this.sim.simT * 1000;
     this.now = this.sim.simT;
@@ -371,9 +374,9 @@ export class PlantRuntime {
   controlValue(k: string, d: unknown): unknown { const t = this.sim.tags().find(x => x.address?.['plantControl'] === k); return t ? (this.sim.get(t.id) as TagValue).value : d; }
 
   /* ── loop ── */
-  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
+  start(): this { this.lastSim = this.sim.simT; this.timer = this.sim.every(250, () => this.tick()); return this; }
   stop(): void {
-    clearInterval(this.timer ?? undefined); this.timer = null;
+    this.timer?.stop(); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('structure', this.onReload); this.sim.off('settings', this.onSettings);
   }
 
@@ -435,7 +438,7 @@ export class PlantRuntime {
     }
     if (running) {
       const ovr = Math.max(0, Math.min(110, num(this.r(p.dev, 'SpeedOverride', 90), 90))) / 100;
-      p.spm = Math.max(0, die.spm * ovr * (1 + 0.01 * this.rng.normal()));
+      p.spm = Math.max(0, die.spm * ovr * (1 + 0.01 * this.rng.normal())) * this.pace.press[p.n - 1]!.share(dt);
       p.strokeAcc += (p.spm / 60) * dt;
       while (p.strokeAcc >= 1) {
         p.strokeAcc -= 1;
@@ -479,7 +482,7 @@ export class PlantRuntime {
     else { b.state = STATE.RUNNING; running = true; }
 
     if (running) {
-      b.phase += dt;
+      b.phase += this.pace.body.advance(dt);
       const weldWindow = b.cycle * 0.8;
       for (let i = 0; i < this.cells.length; i++) {
         const cell = this.cells[i] as Cell;
@@ -544,7 +547,7 @@ export class PlantRuntime {
       if (p.nextFault <= 0) { p.faultLeft = this.uni(180, 600); this.raise('PAINT_CONVEYOR_FAULT', 'Paint conveyor fault: ' + (this.rng.chance(0.5) ? 'skid transfer jam' : 'oven conveyor drive trip')); running = false; }
     }
     if (running) {
-      p.phase += dt;
+      p.phase += this.pace.paint.advance(dt);
       /* process conditions seen by the bodies in each stage */
       const cond = {
         ED: this.rn('ED', 'Voltage', 300), EDOVEN: this.rn('ED-OVEN', 'Temperature', 180), TCOVEN: this.rn('TC-OVEN', 'Temperature', 140),
@@ -642,7 +645,7 @@ export class PlantRuntime {
     if (running) {
       g.state = !g.pos[0] && !this.paint.pbs.length ? STATE.STARVED : STATE.RUNNING;
       if (g.state === STATE.STARVED) { g.starvedS += dt; }
-      g.phase += dt;
+      g.phase += this.pace.ga.advance(dt);
       if (g.phase >= takt && !a.active.length) {
         const out = g.pos[g.pos.length - 1];
         if (out) { this.eol.queue.push(out); g.completed++; g.lastOff = out; g.jph.add(1); g.oee.count(takt, 1, 1); }
@@ -672,7 +675,7 @@ export class PlantRuntime {
   stepEol(dt: number): void {
     const c = this.cfg;
     const e = this.eol;
-    if (e.pos.some(Boolean) || e.queue.length) { e.phase += dt; }
+    if (e.pos.some(Boolean) || e.queue.length) { e.phase += this.pace.eol.advance(dt); }
     if (e.phase >= c.eolCycleS) {
       e.phase = 0;
       const out = e.pos[3];

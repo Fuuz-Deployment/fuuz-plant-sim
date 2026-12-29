@@ -29,8 +29,8 @@ the gateway's `plant-floor` network (the simulators publish to it at `mqtt://loc
 Where the simulators and the Docker engine run matters. With Docker Desktop (Windows or macOS) and the simulators on the
 same computer, `host.docker.internal` reaches them. On Linux, `host-gateway` is the Docker host, so run them there. A
 Docker engine installed inside WSL (no Docker Desktop) is a Linux host of its own: `host-gateway` is the WSL VM, not
-Windows, so either run the Linux build of fuuz-sim inside WSL, or point `host.docker.internal` at Windows
-(`172.x.x.1` of the WSL switch) and allow the simulators' ports (4862 for the coil line, say) in Windows Firewall from that subnet.
+Windows, so either run the Linux build of fuuz-sim inside WSL, or set `SIMS_HOST` to Windows' address
+(`172.x.x.1` of the WSL switch) before `up -d` and allow the simulators' ports (4862 for the coil line, say) in Windows Firewall from that subnet.
 
 The plant-sim engine ([sim/](../../sim), port 4850) has no Fuuz package. `node tools/engine-e2e.mjs --exe <fuuz-sim>
 [--cycles 3]` checks that a gateway can read it: each cycle starts the executable in a fresh home, applies every plant

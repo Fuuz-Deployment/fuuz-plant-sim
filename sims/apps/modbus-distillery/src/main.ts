@@ -17,6 +17,7 @@ import { DistilleryModel } from './distillery.ts';
 import { validateAddress, TABLES } from './map.ts';
 import { REGISTER_TYPES } from './encoding.ts';
 import { decodeEnv, settingsErrors } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const { protocolPort: PROTOCOL_PORT, advertiseHost: ADVERTISE, advertisePort: ADVERTISE_PORT } = decodeEnv(process.env);
@@ -74,6 +75,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateSettings,
     modelFactory: (cfg, rng, sim) => new DistilleryModel(cfg, rng, sim),
     meta,
+    equipment,
     ...overrides
   });
   const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? PROTOCOL_PORT, host: overrides.protocolHost });

@@ -30,7 +30,8 @@ import http from 'node:http';
 import path from 'node:path';
 import { pipeline } from 'node:stream';
 import crypto from 'node:crypto';
-import { keyStore, installIdentity, secretFile, bearer, writePrivate, KEY_RE } from './cloud-keys.mjs';
+import { keyStore, installIdentity, secretFile, bearer, KEY_RE } from './cloud-keys.mjs';
+import { readJson, writeJson } from './files.mjs';
 import { allow, refusal, describeFaces, facesFor, examplePath } from './cloud-routes.mjs';
 import { LocalProvider, CloudflaredProvider } from './cloud-tunnel.mjs';
 
@@ -93,13 +94,12 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
   const dir = path.join(home, 'cloud');
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const L = { ...LIMITS, ...limits };
-  const ident = installIdentity(dir);
-  const keys = keyStore(dir, { installId: ident.installId, now });
+  const ident = installIdentity(dir, { log });
+  const keys = keyStore(dir, { installId: ident.installId, now, log });
   const token = secretFile(path.join(dir, 'connector-token'));
   const stateFile = path.join(dir, 'cloud.json');
-  const readState = () => { try { return JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch { return {}; } };
-  let state = { exposed: {}, settings: {}, ...readState() };
-  const save = () => writePrivate(stateFile, JSON.stringify(state, null, 2));
+  let state = { exposed: {}, settings: {}, ...readJson(stateFile, log) };
+  const save = () => writeJson(stateFile, state);
   const settings = () => ({ provider: 'local', cloudflaredPath: null, hostname: null, port: port ?? DEFAULT_CLOUD_PORT, ...state.settings, ...(port != null ? { port } : {}) });
 
   const providers = {
@@ -357,7 +357,8 @@ export function cloudManager({ home, sims, log = () => {}, runtime = { command: 
         cur.port = n;
       }
       if (patch.token) { token.set(patch.token); } else if (patch.removeToken) { token.set(''); }
-      const restart = server && (cur.port !== state.settings.port || cur.provider !== state.settings.provider || 'token' in patch || 'cloudflaredPath' in patch);
+      /* with something exposed but no listener (its port was in use), every save tries again */
+      const restart = Object.keys(state.exposed).length && (!server || cur.port !== state.settings.port || cur.provider !== state.settings.provider || 'token' in patch || 'cloudflaredPath' in patch);
       state.settings = cur; save();
       if (restart) { await Promise.all(Object.values(providers).map(x => x.stop())); await stopListener(); await reconcile(); }
       return api.status();

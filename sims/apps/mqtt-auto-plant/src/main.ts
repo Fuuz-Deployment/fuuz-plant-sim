@@ -17,6 +17,7 @@ import type { AutoFactory } from './server/index.ts';
 import { decodeEnv } from './server/schemas.ts';
 import { PlantRuntime } from './plant.ts';
 import { PLANT_CONTROLS } from './layout.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const BROKER = decodeEnv(process.env).brokerUrl;
@@ -72,6 +73,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
+    equipment,
     ...overrides
   });
   const plant = new PlantRuntime(ctx.sim).start();

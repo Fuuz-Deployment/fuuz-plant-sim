@@ -335,6 +335,16 @@ To turn it off: empty the name, and run `tailscale serve reset`, which removes e
 - **Tools**: the plant tools, the scenario tools (Scenarios above) and the Fuuz tools (`src/fuuz-tools.mjs`):
   `list_tenants`, `fuuz_packages` and `set_simulator_tenant`. The last two groups ask the running Kōjō (`--hub-port`,
   default 4880), which holds the API keys, so no key reaches the assistant.
+- **Simulator tools** (`src/sim-tools.mjs`): `check_connection` answers "why does my data not arrive?": it follows the
+  path from a simulator (or the plant engine) to Fuuz, says where it stops and how to fix it, and looks only at Kōjō's
+  own simulators, ports, broker, gateway, tunnel and tenants. `list_simulators`, `start_simulator` and
+  `stop_simulator`; `install_simulator`, which installs nothing until it is called with `confirmed`, after the user
+  agreed; `simulator_values` and `simulator_log` for any running simulator.
+- **Historian tools** (`src/historian-tools.mjs`), read-only: `historian_status`, `historian_tags`,
+  `historian_history` (one tag over a time range, with statistics), `historian_latest`, `historian_events` and
+  `historian_query` (one read-only SQL statement). They find the running Plant historian simulator through Kōjō and
+  use only InfluxDB's `query_sql` route, which refuses anything that writes. Ask, for example, "show the vibration of
+  BIW-CV03 for the last 2 hours".
 
 ## Cloud tunnel (phase 1)
 A Fuuz **cloud** connector (an HTTP connection with a Bearer Token field) can read the HTTP simulators running in
@@ -541,7 +551,8 @@ release stays a draft until then.
 
 ## The gateway
 The Fuuz Gateway runs in Docker (`sims-gateway`, the setup wizard's step 2). A gateway installed as a Windows
-application or service, or one on another computer, can read this computer's OPC UA endpoint instead.
+application or service, or one on another computer, can read the simulators too: `SIMS_HOST` in the gateway's compose file
+is the address of the computer with the simulators.
 
 ### Windows Firewall
 On Windows, run the gateway in Docker Desktop. Its connections reach Kōjō from 127.0.0.1, so no firewall rule is needed
@@ -550,7 +561,7 @@ On Windows, run the gateway in Docker Desktop. Its connections reach Kōjō from
 A Docker Engine installed inside WSL does not work out of the box. Its connections come from the WSL address, which
 Windows treats as another computer on a Public network, so it drops them silently. Use Docker Desktop there, everything
 in Docker (`kojo.compose.yml`), or the Linux build of fuuz-sim inside WSL. A rule alone is not enough: the gateway's
-`host.docker.internal` must also point at Windows' own WSL address (`ip route show default` in WSL shows it), and the rule
+`host.docker.internal` must also point at Windows' own WSL address (`SIMS_HOST`; `ip route show default` in WSL shows it), and the rule
 needs `-Profile Any`, the exe's real path (not one through a mounted folder) and the WSL range as remote address.
 
 On macOS, if the firewall is on, allow incoming connections for `fuuz-sim` when asked.

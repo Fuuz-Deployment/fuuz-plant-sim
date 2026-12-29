@@ -1,7 +1,7 @@
 /*
  * schemas.ts — Effect Schemas for everything the cheese plant itself takes in from outside the process:
  *
- *   env              PROTOCOL_PORT, ADVERTISE_HOST, ADVERTISE_PORT (read once at start), BIND_HOST (read by main())
+ *   env              PROTOCOL_PORT, ADVERTISE_HOST, ADVERTISE_PORT (read once at start), BIND_HOST, NETWORK_PORT (read by main())
  *   settings         the plant program, Protocol settings → cheese (validateSettings in main.ts adds these to the
  *                    controller checks of @fuuz-sims/enip-logix)
  *   tag addresses    the address block's shape (the Logix tag path, type and access rules stay in @fuuz-sims/enip-logix)
@@ -41,10 +41,11 @@ const Env = Schema.Struct({
   ADVERTISE_PORT: Schema.optionalKey(Schema.String.check(Schema.makeFilter(isPort, msg('ADVERTISE_PORT must be a TCP port 0-65535'))))
 });
 const decodeEnvResult = Schema.decodeUnknownResult(Env, OPTIONS);
-const BindHost = Schema.Struct({
-  BIND_HOST: Schema.optionalKey(Schema.String.check(Schema.makeFilter(isHost, msg('BIND_HOST must be a host name or address'))))
+const Listen = Schema.Struct({
+  BIND_HOST: Schema.optionalKey(Schema.String.check(Schema.makeFilter(isHost, msg('BIND_HOST must be a host name or address')))),
+  NETWORK_PORT: Schema.optionalKey(Schema.String.check(Schema.makeFilter(isPort, msg('NETWORK_PORT must be a TCP port 0-65535'))))
 });
-const decodeBindHostResult = Schema.decodeUnknownResult(BindHost, OPTIONS);
+const decodeListenResult = Schema.decodeUnknownResult(Listen, OPTIONS);
 
 function given(env: Readonly<Record<string, string | undefined>>, keys: readonly string[]): Record<string, string> {
   const out: Record<string, string> = {};
@@ -68,11 +69,12 @@ export function decodeEnv(env: Readonly<Record<string, string | undefined>>): Ch
   return { protocolPort, advertiseHost: e.ADVERTISE_HOST || 'localhost', advertisePort: +(e.ADVERTISE_PORT || protocolPort) };
 }
 
-/* BIND_HOST: the address EtherNet/IP listens on (absent or '' = every address); throws on a bad value */
-export function decodeBindHost(env: Readonly<Record<string, string | undefined>>): string | undefined {
-  const r = decodeBindHostResult(given(env, ['BIND_HOST']));
+/* where EtherNet/IP listens: BIND_HOST (absent or '' = every address) and NETWORK_PORT, a second TCP port on every
+   address for a gateway on another computer (absent, '' or 0 = none); throws on a bad value */
+export function decodeListen(env: Readonly<Record<string, string | undefined>>): { host: string | undefined; networkPort: number | undefined } {
+  const r = decodeListenResult(given(env, ['BIND_HOST', 'NETWORK_PORT']));
   if (Result.isFailure(r)) { throw new Error(messages(r).join('; ')); }
-  return r.success.BIND_HOST || undefined;
+  return { host: r.success.BIND_HOST || undefined, networkPort: +(r.success.NETWORK_PORT || 0) || undefined };
 }
 
 /* ── settings: the plant program (settings.cheese) ── */

@@ -1,13 +1,15 @@
 # The sims gateway console (formerly netctl)
 
 The console runs beside the shared sims gateway ([../install/docker-compose.yml](../install/docker-compose.yml), project
-`fuuz-sims-gateway`) at `http://localhost:4860/ui`. It does three things:
+`fuuz-sims-gateway`) at `http://localhost:4860/ui`. It does four things:
 
 1. **Fuuz connection**: where the gateway reaches Fuuz. *Direct* (the default) is right for the standard Fuuz cloud:
    pair the gateway to `acme.fuuz.app` and it calls `api.acme.fuuz.app`. *Through the proxy* is for a self-hosted or
    development Fuuz whose API is not at `api.<the address you sign in to>`, e.g. a developer box on a tailnet.
 2. **WAN cut / restore** for the store-and-forward lessons (below).
 3. **The store-and-forward queue**, live.
+4. **The PLC simulators on another computer**: with `SIMS_HOST` set, at start it sends 198.18.0.31, .32 and .92 port 44818 to
+   ports 44831, 44832 and 44892 of that computer (chain `PSIM_PLC` in the nat table). Its log says so, or why not.
 
 ## Fuuz connection (`GET /proxy`, `PUT /proxy`)
 

@@ -8,7 +8,7 @@
  *   - LastStopReason follows the state; ShiftStart is set at start-up.
  * Everything else continuous (speeds, times, temperatures) is a core generator in the preset.
  */
-import type { AlarmChange, Simulator, StateEvent, ValueChange } from '@fuuz-sims/sdk';
+import type { AlarmChange, Repeating, Simulator, StateEvent, ValueChange } from '@fuuz-sims/sdk';
 
 const STOP_REASON: Record<string, number> = { Idle: 1, Starved: 2, Blocked: 3, Fault: 4, Stopped: 5 };
 const INTERLOCKS = ['ESTOP', 'GUARD_OPEN'];
@@ -25,11 +25,11 @@ export class LineModel {
   onStructure: () => void;
   lastT: number;
   parts = new Map<string, number>();   /* counter id → the part of a count not yet whole */
-  timer: NodeJS.Timeout;
+  timer: Repeating;
 
   constructor(sim: Simulator) {
     this.sim = sim;
-    this.lastT = sim.simT;
+    this.lastT = this.worked();
     this.onValues = batch => {
       for (const v of batch) {
         if (!v.source || v.source === 'model' || !v.value) { continue; }
@@ -49,9 +49,11 @@ export class LineModel {
     sim.on('state', this.onState);
     sim.on('structure', this.onStructure);
     this.init();
-    this.timer = setInterval(() => this.count(), 250);
-    this.timer.unref();
+    this.timer = sim.every(250, () => this.count()).unref();
   }
+
+  /* the line's process clock, the one its tags run on (equipment.ts) */
+  worked(): number { return this.sim.worked('line', 'packaging'); }
 
   has(id: string): boolean { return !!this.sim.tag(id); }
 
@@ -87,8 +89,8 @@ export class LineModel {
   }
 
   count(): void {
-    const dt = this.sim.simT - this.lastT;
-    this.lastT = this.sim.simT;
+    const now = this.worked(), dt = now - this.lastT;
+    this.lastT = now;
     const speed = Number(this.sim.get('Speed')?.value);
     if (!this.sim.isRunning() || this.sim.model.state !== 'Running' || !(dt > 0) || !(speed > 1)) { return; }   /* 1 ppm: the noise of a zero setpoint */
     for (const [id, { n, wrap }] of Object.entries(PER_PACK)) {
@@ -115,7 +117,7 @@ export class LineModel {
   }
 
   close(): void {
-    clearInterval(this.timer);
+    this.timer.stop();
     this.sim.off('values', this.onValues); this.sim.off('alarm', this.onAlarm); this.sim.off('state', this.onState); this.sim.off('structure', this.onStructure);
   }
 }

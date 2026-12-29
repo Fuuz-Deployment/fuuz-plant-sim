@@ -4,6 +4,7 @@
  *
  * Environment (besides the core's UI_PORT, PRESET, STATE_FILE, DEVICE_NAME, SEED, TIME_FACTOR):
  *   PROTOCOL_PORT  EtherNet/IP port, TCP and UDP (default 44818)     BIND_HOST  the address it listens on (default all)
+ *   NETWORK_PORT   a second TCP port, on every address, for a gateway on another computer (default none)
  *   LISTIDENTITY_PORT / ADVERTISE_IP  what ListIdentity reports      ADVERTISE_HOST / ADVERTISE_PORT  the Device page endpoint
  * main(overrides) takes overrides.env instead of process.env; src/launch.ts runs several controllers in one process.
  * The env, settings and tag addresses are decoded by Effect Schemas (src/schemas.ts).
@@ -19,6 +20,7 @@ import { LineModel, ROLES } from './line.ts';
 import { buildImage, ACCESS_NAMES } from './logix/image.ts';
 import { CONTROLS, TYPES, addressErrors, decodeEnv, isInternal, mergedSettings, settingsErrors } from './schemas.ts';
 import type { LogixEnv } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /* the Device page endpoints, from one controller's environment (src/launch.ts runs several in one process) */
@@ -119,6 +121,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     defaultPreset: 'ab-1756-l83e',
     ...validators(),
     meta: { ...meta, endpoints: endpointsFor(env) },
+    equipment,
     ...overrides
   });
   const line = new LineModel(ctx.sim);
@@ -129,7 +132,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   let server: LogixServer;
   try {
     server = await startServer(ctx.sim, {
-      port, host, udp: overrides.udp ?? true,
+      port, host, networkPort: env.networkPort, udp: overrides.udp ?? true,
       advertisePort: env.listIdentityPort, advertiseIp: env.advertiseIp
     });
   } catch (e) {

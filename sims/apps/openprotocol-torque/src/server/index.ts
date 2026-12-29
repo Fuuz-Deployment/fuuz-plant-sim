@@ -24,7 +24,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { keepAlive, requestQueue } from '@fuuz-sims/sdk';
+import { keepAlive, requestQueue, varied } from '@fuuz-sims/sdk';
 import type { ClientHandle, Sim } from '@fuuz-sims/sdk';
 import { frame, split, parseHeader, ERR, SUPPORTED_REVISIONS, error0004, accept0005, start0002, result0061, opTime } from './openprotocol.ts';
 import type { Result0061 } from './openprotocol.ts';
@@ -117,17 +117,17 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
     }
   };
 
+  const rng = sim.rng.fork('tightening');
   /* one tightening: draw the result, write the result tags, push 0061 to every subscriber */
   const tighten = () => {
     const tMin = num('TorqueMin', 18), tMax = num('TorqueMax', 22), tTgt = num('TorqueTarget', 20), sd = num('TorqueSigma', 0.4);
     const aMin = num('AngleMin', 30), aMax = num('AngleMax', 90), aTgt = num('AngleTarget', 60);
-    const gauss = () => { let u = 0, v = 0; while (!u) { u = Math.random(); } while (!v) { v = Math.random(); } return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-    let torque = tTgt + gauss() * sd, angle = aTgt + gauss() * (aMax - aMin) / 8;
-    if (Math.random() < num('NokRate', 0.03)) {
-      const pick = Math.random();
-      if (pick < 0.4) { torque = tMin - 0.5 - Math.random() * 2; angle = aMax + 5 + Math.random() * 20; }   /* stripped / soft joint */
-      else if (pick < 0.8) { torque = tMax + 0.3 + Math.random() * 2; angle = aMin - 3 - Math.random() * 10; } /* cross-thread / hard joint */
-      else { angle = aMax + 2 + Math.random() * 15; }                                                       /* angle out */
+    let torque = tTgt + rng.normal() * sd, angle = aTgt + rng.normal() * (aMax - aMin) / 8;
+    if (rng.next() < num('NokRate', 0.03)) {
+      const pick = rng.next();
+      if (pick < 0.4) { torque = tMin - 0.5 - rng.next() * 2; angle = aMax + 5 + rng.next() * 20; }   /* stripped / soft joint */
+      else if (pick < 0.8) { torque = tMax + 0.3 + rng.next() * 2; angle = aMin - 3 - rng.next() * 10; } /* cross-thread / hard joint */
+      else { angle = aMax + 2 + rng.next() * 15; }                                                       /* angle out */
     }
     torque = Math.round(torque * 100) / 100; angle = Math.max(0, Math.round(angle));
     const tSt = torque < tMin ? 0 : torque > tMax ? 2 : 1, aSt = angle < aMin ? 0 : angle > aMax ? 2 : 1;
@@ -156,17 +156,23 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
 
   /* the tool: tighten every CycleTimeS of simulated time while Running, enabled and powered */
   let nextAt: number | null = null, last = 0;
-  const tick = setInterval(() => {
+  /* a person holds the tool: every cycle differs, and about one in 30 waits a cycle or two for the next part */
+  const gapS = (cycle: number) => {
+    const k = sim.irregularity();
+    if (!k) { return cycle * (0.8 + rng.next() * 0.4); }
+    return varied(rng, cycle, k, 0.22) + (rng.chance(0.03 * k) ? rng.exp(2 * cycle) : 0);
+  };
+  const tick = sim.every(200, () => {
     const d = sim.deviceView(), passed = d.simTimeS - last;
     last = d.simTimeS;
     const can = d.running && d.state === 'Running' && d.link?.powered !== false && val('ToolEnabled', true) !== false;
     if (!can) { nextAt = null; return; }
     const cycle = Math.max(0.5, num('CycleTimeS', 8));
     /* more than 5 s of real time in one tick: the computer slept, and the tool made nothing meanwhile */
-    if (nextAt === null || passed > 5 * Math.max(1, sim.cfg.device.timeFactor)) { nextAt = d.simTimeS + cycle * (0.8 + Math.random() * 0.4); return; }
+    if (nextAt === null || passed > 5 * Math.max(1, sim.cfg.device.timeFactor)) { nextAt = d.simTimeS + gapS(cycle); return; }
     /* under time acceleration several rundowns fall into one tick */
-    while (d.simTimeS >= nextAt) { nextAt += cycle * (0.8 + Math.random() * 0.4); tighten(); }
-  }, 200);
+    while (d.simTimeS >= nextAt) { nextAt += gapS(cycle); tighten(); }
+  });
   /* keep-alive supervision, as the controller does it */
   const watchdog = setInterval(() => {
     const limit = settings().keepAliveTimeoutS * 1000;
@@ -230,6 +236,6 @@ export async function startServer(sim: Sim, { port = 4545, host = '0.0.0.0', idF
   return {
     get port() { return port; },
     tighten,
-    close: async () => { clearInterval(tick); clearInterval(watchdog); sim.off('link', onLink); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
+    close: async () => { tick.stop(); clearInterval(watchdog); sim.off('link', onLink); clearTimeout(retry); await linkWork; clearTimeout(retry); await close(); }
   };
 }

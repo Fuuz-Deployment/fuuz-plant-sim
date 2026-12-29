@@ -75,6 +75,7 @@ test('clients: a reverse-resolved name with "gateway" (or FUUZ_GATEWAY_HOSTS) ma
   assert.equal(isGatewayHost('fuuz-sim-enip-logix-gateway-1.plant-floor'), true);
   assert.equal(isGatewayHost('plant-sim-gateway-1.plant-floor'), true);
   assert.equal(isGatewayHost('opcua-client.plant-floor'), false);
+  assert.equal(isGatewayHost('gateway.docker.internal'), false);
   assert.equal(isGatewayHost(null), false);
   process.env.FUUZ_GATEWAY_HOSTS = 'edge-box';
   try { assert.equal(isGatewayHost('edge-box-7.lan'), true); } finally { delete process.env.FUUZ_GATEWAY_HOSTS; }

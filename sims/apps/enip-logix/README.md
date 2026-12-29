@@ -53,6 +53,9 @@ values the fuuz-sim app uses:
 | `l83e` | `ab-1756-l83e` | 7031 (`UI_PORT`) | 198.18.0.31:44818 (`L83E_BIND_HOST`) | `simsLogixL83e`, `simsLogixL83eSlow` |
 | `l330er` | `ab-5069-l330er` | 7032 | 198.18.0.32:44818 (`L330ER_BIND_HOST`) | none in the package |
 
+Each controller also listens on a TCP port of every address, for a gateway on another computer: 44831
+(`L83E_NETWORK_PORT`) and 44832 (`L330ER_NETWORK_PORT`). See [sims/install](../../install/README.md).
+
 Each controller's `ADVERTISE_IP` (what ListIdentity reports) and `ADVERTISE_HOST` (the address on its Device page)
 are its own address.
 

@@ -9,7 +9,7 @@ const PRESETS = fs.readdirSync(new URL('../presets/', import.meta.url)).filter(f
 const preset = id => JSON.parse(fs.readFileSync(new URL(`../presets/${id}.json`, import.meta.url), 'utf8'));
 
 test('env: defaults, ports, addresses, and a bad value refused at start', () => {
-  const defaults = { protocolPort: 44818, bindHost: undefined, listIdentityPort: 44818, advertiseIp: undefined, advertiseHost: 'localhost', endpointPort: 44818 };
+  const defaults = { protocolPort: 44818, networkPort: undefined, bindHost: undefined, listIdentityPort: 44818, advertiseIp: undefined, advertiseHost: 'localhost', endpointPort: 44818 };
   assert.deepEqual(decodeEnv({}), defaults);
   assert.deepEqual(decodeEnv({ PROTOCOL_PORT: '', BIND_HOST: '', LISTIDENTITY_PORT: '', ADVERTISE_HOST: '', ADVERTISE_PORT: '' }), defaults);
   assert.deepEqual(decodeEnv({ PROTOCOL_PORT: '0' }), { ...defaults, protocolPort: 0, endpointPort: 0 });
@@ -17,6 +17,8 @@ test('env: defaults, ports, addresses, and a bad value refused at start', () => 
   /* the L330ER's environment from install/sim.json (after src/launch.ts strips the L330ER_ prefix) */
   assert.deepEqual(decodeEnv({ BIND_HOST: '198.18.0.32', ADVERTISE_IP: '198.18.0.32', ADVERTISE_HOST: '198.18.0.32', LISTIDENTITY_PORT: '44818', OTHER: 'x' }),
     { ...defaults, bindHost: '198.18.0.32', advertiseIp: '198.18.0.32', advertiseHost: '198.18.0.32' });
+  assert.equal(decodeEnv({ NETWORK_PORT: '44831' }).networkPort, 44831);
+  assert.throws(() => decodeEnv({ NETWORK_PORT: 'x' }), /NETWORK_PORT must be a TCP port 0-65535/);
   assert.equal(decodeEnv({ ADVERTISE_IP: '' }).advertiseIp, '');
   assert.throws(() => decodeEnv({ PROTOCOL_PORT: 'abc' }), /^Error: PROTOCOL_PORT must be a TCP port 0-65535$/);
   assert.throws(() => decodeEnv({ PROTOCOL_PORT: '70000' }), /PROTOCOL_PORT/);

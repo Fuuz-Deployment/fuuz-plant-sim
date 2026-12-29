@@ -49,8 +49,7 @@ if (!EXE || !fs.existsSync(EXE)) { console.error('usage: engine-e2e.mjs --exe <f
 const COMPOSE = fs.readFileSync(path.join(SIMS, 'gateway', 'install', 'docker-compose.yml'), 'utf8');
 const GW_DNS = /dns:\s*\[([\d.]+)\]/.exec(COMPOSE)?.[1];
 const HOST_IP = opt('--host-ip');   /* where host.docker.internal points instead of host-gateway (an engine in WSL on Windows) */
-const GW_HOSTS0 = [...(/extra_hosts:\s*\[([^\]]*)\]/.exec(COMPOSE)?.[1] || '').matchAll(/"([^"]+)"/g)].map(m => m[1]);
-const GW_HOSTS = HOST_IP ? GW_HOSTS0.map(h => h.replace(/host-gateway$/, HOST_IP)) : GW_HOSTS0;
+const GW_HOSTS = [...(/extra_hosts:\s*\[([^\]]*)\]/.exec(COMPOSE)?.[1] || '').matchAll(/"([^"]+)"/g)].map(m => m[1].replace(/\$\{SIMS_HOST:-(.*)\}$/, (_, host) => HOST_IP || host));
 
 const portFree = port => new Promise(res => {
   const s = net.connect({ port, host: '127.0.0.1' });

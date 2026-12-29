@@ -15,21 +15,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { readJson, writePrivate } from './files.mjs';
 
 export const KEY_RE = /^kojo_([a-z0-9]{8})_([A-Za-z0-9_-]{43})$/;
 export const DEFAULT_DAYS = 90;
 export const DEFAULT_OVERLAP_HOURS = 24;
 const DAY = 86400000;
-
-/* write a file only this user can read, atomically */
-export function writePrivate(file, text) {
-  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  const tmp = file + '.tmp-' + process.pid;
-  fs.writeFileSync(tmp, text, { mode: 0o600 });
-  fs.chmodSync(tmp, 0o600);
-  fs.renameSync(tmp, file);
-  try { fs.chmodSync(file, 0o600); } catch { /* Windows: the user's own profile folder */ }
-}
 
 /* one secret in a user-only file: has / get / set ('' removes it); never returned to the page */
 export function secretFile(file) {
@@ -47,12 +38,10 @@ export function secretFile(file) {
 }
 
 /* this install: { installId, publicKey } (the private key stays in the file) */
-export function installIdentity(dir) {
+export function installIdentity(dir, { log } = {}) {
   const f = path.join(dir, 'install.json');
-  try {
-    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
-    if (/^[a-z0-9]{8}$/.test(j.installId) && j.publicKey) { return { installId: j.installId, publicKey: j.publicKey, file: f }; }
-  } catch { /* first start */ }
+  const j = readJson(f, log);
+  if (/^[a-z0-9]{8}$/.test(j.installId) && j.publicKey) { return { installId: j.installId, publicKey: j.publicKey, file: f }; }
   const installId = crypto.randomBytes(5).toString('hex').slice(0, 8);
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
   const pub = publicKey.export({ type: 'spki', format: 'pem' });
@@ -72,15 +61,11 @@ const publicKey = r => ({ id: r.id, label: r.label, hint: r.hint, sims: r.sims, 
 /*
  * the key store. now() is injectable for the expiry tests. flushMs: how often use counts are saved.
  */
-export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 10000 } = {}) {
+export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 10000, log } = {}) {
   const file = path.join(dir, 'keys.json');
-  let recs = null, dirty = false, timer = null;
-  const load = () => {
-    if (recs) { return recs; }
-    try { recs = JSON.parse(fs.readFileSync(file, 'utf8')).keys || []; } catch { recs = []; }
-    return recs;
-  };
-  const save = () => { dirty = false; clearTimeout(timer); timer = null; writePrivate(file, JSON.stringify({ keys: load() }, null, 2)); };
+  const { keys } = readJson(file, log), recs = Array.isArray(keys) ? keys : [];
+  let dirty = false, timer = null;
+  const save = () => { dirty = false; clearTimeout(timer); timer = null; writePrivate(file, JSON.stringify({ keys: recs }, null, 2)); };
   const later = () => { dirty = true; if (!timer) { timer = setTimeout(save, flushMs); timer.unref?.(); } };
   const iso = t => new Date(t).toISOString();
 
@@ -101,29 +86,29 @@ export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 100
 
   return {
     file,
-    list: () => load().map(publicKey),
-    get: id => { const r = load().find(x => x.id === id); return r ? publicKey(r) : null; },
+    list: () => recs.map(publicKey),
+    get: id => { const r = recs.find(x => x.id === id); return r ? publicKey(r) : null; },
     /* { key (shown once), record } */
     issue(opts) {
       const { key, rec } = make(opts);
-      load().push(rec); save();
+      recs.push(rec); save();
       return { key, record: publicKey(rec) };
     },
     revoke(id) {
-      const r = load().find(x => x.id === id);
+      const r = recs.find(x => x.id === id);
       if (!r) { throw bad('no key ' + id, 404); }
       if (!r.revoked) { r.revoked = iso(now()); save(); }
       return publicKey(r);
     },
     /* a new key with the same label and scope; the old one works until the overlap ends */
     rotate(id, { overlapHours = DEFAULT_OVERLAP_HOURS, days = DEFAULT_DAYS } = {}) {
-      const old = load().find(x => x.id === id);
+      const old = recs.find(x => x.id === id);
       if (!old) { throw bad('no key ' + id, 404); }
       if (old.revoked) { throw bad('that key is revoked: issue a new one', 409); }
       const h = Number(overlapHours);
       if (!(h >= 0 && h <= 24 * 30)) { throw bad('the overlap is 0 to 720 hours'); }
       const { key, rec } = make({ label: old.label, sims: old.sims, access: old.access, days, rotatedFrom: old.id });
-      load().push(rec);
+      recs.push(rec);
       old.rotatedTo = rec.id;
       const end = now() + h * 3600000;
       old.retireAt = iso(Math.min(end, Date.parse(old.expires)));
@@ -140,7 +125,7 @@ export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 100
       const m = KEY_RE.exec(s);
       const h = sha256(s);
       let found = null;
-      for (const r of load()) {
+      for (const r of recs) {
         const stored = /^[0-9a-f]{64}$/.test(r.hash || '') ? Buffer.from(r.hash, 'hex') : ZERO;
         if (crypto.timingSafeEqual(h, stored) && m) { found = r; }
       }
@@ -155,7 +140,7 @@ export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 100
     },
     /* a request made with this key: last use and count, saved now and then */
     touch(id) {
-      const r = load().find(x => x.id === id);
+      const r = recs.find(x => x.id === id);
       if (r) { r.lastUsed = iso(now()); r.requests = (r.requests || 0) + 1; later(); }
     },
     close() { if (dirty) { save(); } clearTimeout(timer); timer = null; }

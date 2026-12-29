@@ -31,7 +31,7 @@ export interface Sink {
   command(m: Machine, rec: CmdRec): void;
 }
 export interface EngineOptions {
-  seed?: unknown; startMs?: number; faultRate?: number; noise?: number; modes?: Record<string, string>; autoMes?: boolean;
+  seed?: unknown; startMs?: number; faultRate?: number; noise?: number; irregularity?: number; modes?: Record<string, string>; autoMes?: boolean;
   sink?: Sink | null; keepRings?: boolean; seqBase?: number; resumeSeqs?: ResumeSeqs | null; profile?: Profile | null;
   randomSensorFaults?: boolean; wallNow?: (() => number) | null;
 }
@@ -72,7 +72,7 @@ export class Engine {
   opts: EngineOptions;
   seed: string;
   rng: Rng;
-  tun: { faultRate: number; noise: number };
+  tun: { faultRate: number; noise: number; irregularity: number };
   autoMes: boolean;
   sink: Sink | null;
   keepRings: boolean;
@@ -117,8 +117,8 @@ export class Engine {
   manualSensor: unknown[];
   /*
    * plant: resolvePlant() result. opts:
-   *   seed, startMs, faultRate=1, noise=1, modes={code:mode}, autoMes=false, sink=null,
-   *   keepRings=true, seqBase, resumeSeqs, profile (for line coupling), randomSensorFaults=true
+   *   seed, startMs, faultRate=1, noise=1, irregularity=0 (exact time; the live sim follows the device's setting), modes={code:mode},
+   *   autoMes=false, sink=null, keepRings=true, seqBase, resumeSeqs, profile (for line coupling), randomSensorFaults=true
    */
   constructor(plant: ResolvedPlant, opts: EngineOptions = {}) {
     this.plant = plant;
@@ -127,7 +127,7 @@ export class Engine {
     this.opts = opts;
     this.seed = String(opts.seed ?? 1);
     this.rng = new Rng(this.seed, plant.plantType + '/' + plant.size);
-    this.tun = { faultRate: opts.faultRate ?? 1, noise: opts.noise ?? 1 };
+    this.tun = { faultRate: opts.faultRate ?? 1, noise: opts.noise ?? 1, irregularity: opts.irregularity ?? 0 };
     this.autoMes = !!opts.autoMes;
     this.sink = opts.sink || null;
     this.keepRings = opts.keepRings !== false;
@@ -233,6 +233,7 @@ export class Engine {
     if (this.lines.length) { this._buffersAfter(dt); }
     for (let k = 0; k < ms.length; k++) { ms[k]!._refreshCtx(t); }
     if (this.randomSensorFaults) { this._sensorProcess(t, dt); }
+    for (let k = 0; k < ms.length; k++) { ms[k]!.scanAt(t); }
     let nu = 0;
     const upd = this.updated;
     for (let b = 0; b < this.buckets.length; b++) {
@@ -241,7 +242,8 @@ export class Engine {
       const sigs = bk.signals;
       for (let k = 0; k < sigs.length; k++) {
         const s = sigs[k]!;
-        this._publish(s, s.sample(), t);
+        const v = s.sample();   /* also in a gap: counters and lags go on */
+        if (!s.machine.silent) { this._publish(s, v, s.machine.sampledAt); }
         upd[nu++] = s;
       }
     }

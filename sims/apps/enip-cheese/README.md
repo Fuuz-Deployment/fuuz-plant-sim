@@ -22,6 +22,9 @@ testing (RFC 2544) that home and office networks don't use, so it can't clash wi
 `plant-floor` network (172.30.0.0/24). The Fuuz gateway runs in Docker and reaches it through the host, like any
 address of the computer.
 
+The controller also listens on TCP port 44892 of every address (`NETWORK_PORT`), for a gateway on another computer. See
+[sims/install](../../install/README.md).
+
 The address goes on the computer's own loopback interface, not on a network adapter. Adding it needs administrator
 rights. To run the simulator from source, add it once:
 
@@ -49,5 +52,5 @@ For development, demos and training, not for production use.
 
 This folder holds the simulator's source and tests. See [SIMULATOR.md](SIMULATOR.md) for the device, its protocol
 and how to run it from source. `install/sim.json` tells the fuuz-sim app its ports, the environment it starts it
-with (`BIND_HOST`, `ADVERTISE_IP` and `ADVERTISE_HOST` all 198.18.0.92) and its Fuuz package. Each suite release
+with (`BIND_HOST`, `ADVERTISE_IP` and `ADVERTISE_HOST` all 198.18.0.92, `NETWORK_PORT` 44892) and its Fuuz package. Each suite release
 ships it. It is built on the suite's shared core ([sims/core](../../core)).

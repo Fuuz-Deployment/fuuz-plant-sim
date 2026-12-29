@@ -82,6 +82,8 @@ export interface ServerOptions {
   port?: number | undefined;
   /* default '0.0.0.0' (every address) */
   host?: string | undefined;
+  /* a second TCP port, on every address, for a gateway on another computer (which cannot reach host 198.18.0.x) */
+  networkPort?: number | undefined;
   udp?: boolean | undefined;
   /* the port ListIdentity reports: default LISTIDENTITY_PORT or 44818 */
   advertisePort?: number | undefined;
@@ -93,9 +95,10 @@ export interface LogixServer { ctl: Controller; readonly port: number; connectio
 /* process.env's defaults, decoded only when an option is left out */
 const envDefaults = () => decodeEnv(process.env);
 
-export async function startServer(sim: Simulator, { port = envDefaults().protocolPort, host = '0.0.0.0', udp = true, advertisePort = envDefaults().listIdentityPort, advertiseIp = envDefaults().advertiseIp }: ServerOptions = {}): Promise<LogixServer> {
+export async function startServer(sim: Simulator, { port = envDefaults().protocolPort, host = '0.0.0.0', networkPort, udp = true, advertisePort = envDefaults().listIdentityPort, advertiseIp = envDefaults().advertiseIp }: ServerOptions = {}): Promise<LogixServer> {
   const ctl = new Controller(sim);
-  let tcp: net.Server | null = null, udpSock: dgram.Socket | null = null;
+  const tcp: net.Server[] = [];                          /* its open listeners: port, and networkPort */
+  let udpSock: dgram.Socket | null = null;
   const socks = new Map<net.Socket, Session>();          /* socket -> { client, session, conns:Set } */
   const conns = new Map<number, Connection>();           /* O→T connection id -> connection */
 
@@ -360,12 +363,16 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
   }
 
   /* ── listeners, power and link ── */
-  const listenTcp = (): Promise<void> => new Promise<void>((res, rej) => {
+  const listenOn = (p: number, h: string): Promise<number> => new Promise((res, rej) => {
     const srv = net.createServer(onConnection);
-    tcp = srv;
-    srv.once('error', e => { tcp = null; rej(e); });
-    srv.listen(port, host, () => { port = (srv.address() as AddressInfo).port; res(); });
+    srv.once('error', rej);
+    srv.listen(p, h, () => { tcp.push(srv); res((srv.address() as AddressInfo).port); });
   });
+  /* both ports or neither, so a failed start leaves nothing open */
+  const listenTcp = async (): Promise<void> => {
+    port = await listenOn(port, host);
+    if (networkPort) { try { await listenOn(networkPort, '0.0.0.0'); } catch (e) { await close(); throw e; } }
+  };
   /* The error when the port is taken. Never with reuseAddr: Windows then gives a port that another program holds, and
      that program gets the messages. */
   const bindUdp = (): Promise<Error | null> => new Promise(res => {
@@ -387,19 +394,17 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
       port = 0;
     }
   };
-  const close = (): Promise<void> => new Promise<void>(res => {
+  const close = async (): Promise<void> => {
     for (const s of socks.keys()) { s.destroy(); }
     conns.clear();
     if (udpSock) { try { udpSock.close(); } catch { /* */ } udpSock = null; }
-    if (!tcp) { res(); return; }
-    const t = tcp; tcp = null;
-    t.close(() => res());
-  });
+    await Promise.all(tcp.splice(0).map(t => new Promise(res => t.close(res))));
+  };
 
   const applyLink = async (): Promise<void> => {
     const l = sim.link();
-    if (!l.powered) { if (tcp) { await close(); log('info', null, 'power off: EtherNet/IP port closed'); } return; }
-    if (!tcp) { await listen(); log('info', null, `power on: listening on ${port}`); }
+    if (!l.powered) { if (tcp.length) { await close(); log('info', null, 'power off: EtherNet/IP port closed'); } return; }
+    if (!tcp.length) { await listen(); log('info', null, `power on: listening on ${port}`); }
     if (!l.up) { for (const s of socks.keys()) { s.destroy(); } }
   };
   /* link changes one at a time; a port taken while the power was off is tried again until it is free */
@@ -427,7 +432,7 @@ export async function startServer(sim: Simulator, { port = envDefaults().protoco
   sweep.unref?.();
 
   if (sim.link().powered) { await listen(); }
-  console.log(`[${sim.app.id}] EtherNet/IP (CIP, Logix tag services) on tcp/udp ${host === '0.0.0.0' ? '*' : host}:${port}, controller slot ${ctl.effectiveSlot()}`);
+  console.log(`[${sim.app.id}] EtherNet/IP (CIP, Logix tag services) on tcp/udp ${host === '0.0.0.0' ? '*' : host}:${port}${networkPort ? ` and tcp *:${networkPort}` : ''}, controller slot ${ctl.effectiveSlot()}`);
 
   return {
     ctl,

@@ -98,7 +98,8 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
   const { sim } = ctx;
   const settings = (): ScaleSettings => normalizeSettings((sim.cfg.settings || {}) as Record<string, unknown>, D);
   const apply = (patch: Partial<ScaleSettings>) => { sim.setSettings(patch); };
-  const scale = createScale({ settings, ...(overrides.rng ? { rng: overrides.rng } : {}) });
+  const random = sim.rng.fork('scale');
+  const scale = createScale({ settings, rng: overrides.rng ?? (() => random.next()), irregular: () => sim.irregularity() });
   scale.step(0);
 
   /* tags and the device state follow the scale */
