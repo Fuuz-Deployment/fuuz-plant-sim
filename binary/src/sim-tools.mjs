@@ -6,189 +6,211 @@
  * for its setup wizard, and the simulators' control API (sims/core/API.md). check_connection looks only at Kōjō's own
  * simulators, their ports on this computer, its gateway, broker, tunnel and tenants: it never scans a network.
  */
-import net from 'node:net';
-import { READ, obj, str, int, fail, isUp, callJson, hubCall } from './hub-call.mjs';
+import { canConnect } from './hub.mjs';
+import { READ, WRITE, obj, str, int, fail, isUp, matcher, callJson, hubCall } from './hub-call.mjs';
 
-const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
 const SIM = str('Simulator id (list_simulators)');
 const ENGINE = 'engine';
+/* the device faults (sims/core/src/faults.ts) that end all data; the others only slow it down or break some of it */
+const STOPPING_FAULTS = ['powerOff', 'commLoss', 'refuse', 'notRunning'];
+/* protocols whose clients stay connected. The rest (HTTP, labels, the scale) connect for each request, so no connection now says nothing */
+const STAYS_CONNECTED = /OPC UA|Modbus|S7comm|EtherNet|Open Protocol/;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const mb = n => Math.round(n / 1e5) / 10;
-const tail = (text, n) => String(text || '').split(/\r?\n/).filter(l => l.trim()).slice(-n);
-/* the end of a log for a summary: what the last start wrote, without stack traces */
-const reason = lines => lines.slice(lines.findLastIndex(l => l.startsWith('--- ')) + 1).filter(l => !/^\s+at /.test(l)).slice(-6).join(' | ').slice(0, 1200);
 
-export const SIM_INSTRUCTIONS = 'Simulators: besides the plant engine, Fuuz Kōjō runs ready-made simulators (OPC UA, Modbus, S7, MQTT, SAP and others). list_simulators shows them; start_simulator and stop_simulator turn one on or off; install_simulator downloads one, only after the user agreed. simulator_values reads the live tags, state, faults and alarms of a running one, simulator_log its log. When data does not reach Fuuz, or the user asks why a dashboard is empty, call check_connection first: it follows the path from the simulator to the gateway and the Fuuz tenant, and says where it stops and how to fix it. Give the user the fix; do not run commands from it unless they ask.';
+export const SIM_INSTRUCTIONS = 'Simulators: besides the plant engine, Fuuz Kōjō runs ready-made simulators (OPC UA, Modbus, S7, MQTT, SAP and others), see list_simulators. Install one only after the user agreed. When data does not reach Fuuz, or a dashboard is empty, call check_connection first: it says where the data stops and how to fix it. Give the user the fix; do not run commands from it unless they ask.';
 
-const connects = (host, port, ms = 800) => new Promise(res => {
-  const s = net.connect({ host, port });
-  const done = v => { clearTimeout(t); s.destroy(); res(v); };
-  const t = setTimeout(() => done(false), ms);
-  s.once('connect', () => done(true)); s.once('error', () => done(false));
-});
+const step = (name, status, detail, fix) => ({ step: name, status, detail, ...(fix ? { fix } : {}) });
+const needText = n => (n.kind === 'broker' ? 'the MQTT broker on port ' + n.port : 'the address ' + n.ip + ' on this computer') + ' (add it: ' + needFix(n) + ')';
+const needFix = n => (n.up || n.add).replaceAll('\n', ' && ');
 
-export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch, connect = connects, pollMs = 1000, waitMs = 45000 } = {}) {
-  const call = hubCall(hub, fetch);
-  const sims = async () => (await call('sims')).sims;
-  const find = (list, id) => list.find(s => s.id === id) || (() => { throw fail('NOT_FOUND', 'no simulator ' + id + ' is installed (list_simulators)'); })();
-  const enc = encodeURIComponent;
-  const logTail = async (id, n) => tail((await call('sims/' + enc(id) + '/log')).text, n);
+/* the gateway on this computer, from the setup wizard's check */
+function gatewayStep({ gateway: g, gatewayInfo: info, commands: cmd }, { readers = 0, tunnel = false } = {}) {
+  const stopped = (detail, fix) => step('gateway', 'broken', detail, fix + '. If your gateway runs on another computer, check it there');
+  if (g.ui.up) { return step('gateway', 'ok', 'the gateway answers at ' + info.uiUrl + ', where you see whether it is paired with the right tenant'); }
+  if (g.container?.running) { return step('gateway', 'warning', 'the gateway container runs, but its page ' + info.uiUrl + ' does not answer: it may still be starting', 'wait a minute; then look at its log: ' + cmd.logs); }
+  if (readers) { return step('gateway', 'unknown', 'no gateway answers on this computer, but something reads the simulator'); }
+  if (tunnel) { return step('gateway', 'unknown', 'no gateway answers on this computer; the cloud tunnel needs none'); }
+  if (!g.docker.installed) { return stopped('Docker is not installed, so the gateway cannot run here', 'install Docker Desktop (Docker Engine on Linux) and follow Setup in Fuuz Kōjō, or use the cloud tunnel'); }
+  if (/permission denied/i.test(g.docker.error)) { return stopped('no gateway answers at ' + info.uiUrl + ', and Fuuz Kōjō may not ask Docker why (permission denied)', 'add this user to the docker group, sign in again, and start Fuuz Kōjō again'); }
+  if (!g.docker.running) { return stopped('Docker is not running, so the gateway is not either', 'start Docker and wait until it is running'); }
+  if (!g.network) { return stopped('the Docker network ' + info.network + ' does not exist', cmd.network + ' && ' + cmd.up); }
+  if (g.container.status === 'missing') { return stopped('the gateway is not set up on this computer', 'in the folder with its docker-compose.yml (Setup in Fuuz Kōjō has the file): ' + cmd.up); }
+  return stopped('the gateway is ' + g.container.status, info.inDocker ? 'docker compose -f kojo.compose.yml up -d' : cmd.up + ' ; its log says why it stopped: ' + cmd.logs);
+}
+
+function tunnelStep({ listener, provider: p, base, totals }, readers) {
+  const page = 'see the Cloud page of Fuuz Kōjō';
+  if (!listener.running) { return step('cloud tunnel', readers ? 'warning' : 'broken', 'the simulator is exposed, but the tunnel listener does not run', page); }
+  if (!p.public || !p.connected) { return step('cloud tunnel', readers ? 'warning' : 'broken', 'the simulator is exposed, but Fuuz cloud cannot reach it: ' + (p.error || p.note || 'the tunnel is ' + p.state), page); }
+  return step('cloud tunnel', 'ok', 'the tunnel is connected at ' + base + ' (' + totals.ok + ' requests answered, ' + totals.refused + ' refused)');
+}
+
+/* Kōjō uses the API key only to look at the tenant; a paired gateway sends data without it, so nothing here is broken */
+function tenantStep(t) {
+  if (!t) { return step('Fuuz tenant', 'warning', 'no Fuuz tenant is connected in Fuuz Kōjō, so the package cannot be checked', 'add the tenant in Fuuz Kōjō (Tenants), with an API key'); }
+  if (t.status.connected) { return step('Fuuz tenant', 'ok', t.name + ' (' + t.host + ') answers'); }
+  if (t.status.error) { return step('Fuuz tenant', 'warning', t.status.error + '. Only Fuuz Kōjō\'s package check needs this; a paired gateway sends data without it', 'check the API key, the host and the API URL on the Tenants page'); }
+  if (t.hasApiKey) { return step('Fuuz tenant', 'unknown', t.name + ' has not answered yet: check again'); }
+  return step('Fuuz tenant', 'unknown', 'no API key for ' + t.name + ', so Fuuz Kōjō cannot check its packages', 'optional: save an API key on the Tenants page');
+}
+
+function packageStep({ package: name, packageVersion, installUrl, packageManagementUrl, status: p }, tenant) {
+  const what = name + ' ' + packageVersion, how = 'install it from ' + installUrl + ' in ' + (packageManagementUrl || 'Package Management') + ', then restart the gateway';
+  if (p.state === 'failed') { return step('Fuuz package', 'broken', 'the last installation of ' + what + ' failed: ' + p.error, 'see Package Management in Fuuz, fix it and install again'); }
+  if (p.state === 'not-installed') { return step('Fuuz package', 'broken', what + ' is not installed in ' + tenant.name, how); }
+  if (p.state === 'installing') { return step('Fuuz package', 'warning', what + ' is being installed', 'wait until it is done, then restart the gateway'); }
+  if (p.updateAvailable) { return step('Fuuz package', 'warning', name + ' ' + p.installed + ' is installed; the simulator ships ' + p.expected, how); }
+  if (p.state === 'installed') { return step('Fuuz package', 'ok', name + ' ' + p.installed + ' is installed'); }
+  return step('Fuuz package', 'unknown', 'cannot see whether ' + what + ' is installed');
+}
+
+/* pages: one per instance, { id, clients, failed, protocol }; who reads each of them now */
+function readingStep(pages, { publisher, tunnel, restart }) {
+  const readers = pages.reduce((n, p) => n + p.clients, 0), unread = pages.filter(p => !p.clients).map(p => p.id);
+  if (readers && unread.length) { return step('reading', 'warning', 'nothing reads ' + unread.join(', ') + ' now; ' + pages.filter(p => p.clients).map(p => p.id).join(', ') + ' is read', 'if Fuuz should read all of them, check their devices in Fuuz'); }
+  if (readers) { return step('reading', 'ok', readers + ' connection' + (readers === 1 ? ' reads' : 's read') + ' it now (the gateway, or another client)'); }
+  if (publisher) { return step('reading', 'unknown', 'it publishes to the MQTT broker, and Fuuz reads it there, so the simulator cannot see who reads it'); }
+  if (pages.every(p => p.failed)) { return step('reading', 'unknown', 'it does not report who reads it'); }
+  if (tunnel || !pages.some(p => STAYS_CONNECTED.test(p.protocol))) { return step('reading', 'unknown', 'no connection at this moment; its clients connect only while they ask'); }
+  return step('reading', 'broken', 'nothing reads it now', 'restart the gateway, which loads new devices only when it starts (' + restart + '). If that does not help: is the gateway paired with this tenant, is the simulator\'s device in Fuuz enabled and on this gateway, and does this computer\'s firewall allow the simulator\'s port?');
+}
+
+function verdict(title, steps, readers) {
+  const at = steps.find(x => x.status === 'broken');
+  if (at) { return { works: false, stopsAt: at.step, summary: title + ': ' + at.detail, fix: at.fix }; }
+  const summary = readers ? 'something reads it, and nothing Fuuz Kōjō can see is broken. If a dashboard is still empty, check the Plant Simulators role and that the gateway is paired with this tenant'
+    : 'nothing Fuuz Kōjō can see is broken, but it cannot see whether the data arrives: look at the dashboard in Fuuz';
+  return { works: readers ? true : null, stopsAt: null, summary: title + ': ' + summary, fix: steps.find(x => x.status === 'warning')?.fix || null };
+}
+
+export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch, connect = canConnect, pollMs = 1000, waitMs = 45000 } = {}) {
+  const call = hubCall(hub, fetch), enc = encodeURIComponent;
+  /* the defaults are for an app that still runs the version before an update */
+  const sims = async (query = '') => (await call('sims' + query)).sims.map(s => ({ hosts: ['127.0.0.1'], instances: [], ...s }));
+  const find = (list, id) => { const s = list.find(x => x.id === id); if (!s) { throw fail('NOT_FOUND', 'no simulator ' + id + ' is installed (list_simulators)'); } return s; };
+  const logLines = async id => (await call('sims/' + enc(id) + '/log')).text.split(/\r?\n/).filter(l => l.trim());
+  /* the end of what the last start wrote, without stack traces, for a message */
+  async function logEnd(id) {
+    const lines = await logLines(id).catch(() => []);
+    const end = lines.slice(lines.findLastIndex(l => l.startsWith('--- ')) + 1).filter(l => !/^\s+at /.test(l)).slice(-6).join(' | ').slice(0, 1200);
+    return end ? '. Its log ends with: ' + end : '';
+  }
+  /* look(late) until it returns something; late: the time is up, so it must */
+  async function poll(look) {
+    for (const end = Date.now() + waitMs; ;) {
+      const r = await look(Date.now() > end);
+      if (r) { return r; }
+      await sleep(pollMs);
+    }
+  }
+  /* its ports that something listens on (open), or nothing does */
+  async function portsWhere(s, open) {
+    const up = await Promise.all(s.ports.map(async p => (await Promise.all(s.hosts.map(h => connect(h, p)))).some(Boolean)));
+    return s.ports.filter((_, i) => up[i] === open);
+  }
 
   /* a running simulator's control API: (path) → JSON */
-  const simApi = (s, instance) => {
+  function simApi(s, instance) {
     if (!isUp(s)) { throw fail('NOT_RUNNING', s.title + ' is ' + s.state + ': start it with start_simulator'); }
-    const many = s.instances || [], one = instance && many.find(i => i.id === instance);
-    if (instance && !one) { throw fail('NOT_FOUND', s.id + (many.length ? ' has the instances ' + many.map(i => i.id).join(', ') : ' has no instances') + ', not ' + instance); }
-    const base = 'http://127.0.0.1:' + (one ? one.ui : s.ui);
+    const one = s.instances.find(i => i.id === instance);
+    if (instance && !one) { throw fail('NOT_FOUND', s.id + (s.instances.length ? ' has the instances ' + s.instances.map(i => i.id).join(', ') : ' has no instances') + ', not ' + instance); }
+    const base = 'http://127.0.0.1:' + (one || s).ui;
     return p => callJson(fetch, base + p, s.title + ' does not answer at ' + base, { timeoutMs: 8000 });
-  };
+  }
 
+  const missing = s => s.setupNeeds.filter(n => !n.ok);
   const brief = s => ({
-    id: s.id, title: s.title, state: s.state, version: s.version || undefined, page: s.uiUrl, ports: s.ports, ...(s.instances?.length ? { instances: s.instances.map(i => i.id) } : {}),
-    ...(s.error ? { error: s.error } : {}), ...(s.clashes?.length ? { sharesPorts: s.clashes.map(c => c.port + ' with ' + c.with.join(', ')) } : {}),
-    ...(s.setupNeeds?.some(n => !n.ok) ? { needsFirst: s.setupNeeds.filter(n => !n.ok).map(needText) } : {}), tenant: s.tenant?.name
+    id: s.id, title: s.title, state: s.state, version: s.version || undefined, page: s.ui ? s.uiUrl : undefined, ports: s.ports, ...(s.instances.length ? { instances: s.instances.map(i => i.id) } : {}),
+    ...(s.error ? { error: s.error } : {}), ...(s.clashes.length ? { sharesPorts: s.clashes.map(c => c.port + ' with ' + c.with.join(', ')) } : {}),
+    ...(missing(s).length ? { needsFirst: missing(s).map(needText) } : {}), tenant: s.tenant?.name
   });
-  const needText = n => (n.kind === 'broker' ? 'the MQTT broker on port ' + n.port + ' (start it: ' + n.up.replace('\n', ' && ') + ')' : n.kind === 'loopback' ? 'the address ' + n.ip + ' on this computer (add it: ' + n.add + ')' : n.kind);
 
   /* ── check_connection ── */
 
-  const step = (name, status, detail, fix) => ({ step: name, status, detail, ...(fix ? { fix } : {}) });
-
-  /* the gateway on this computer, from the setup wizard's check */
-  function gatewayStep(setup, tenant, { readers, tunnel }) {
-    const g = setup.gateway, info = setup.gatewayInfo, cmd = setup.commands || {};
-    const other = tenant?.gateway && tenant.gateway !== info?.name;
-    if (!g) { return step('gateway', 'unknown', 'Fuuz Kōjō could not check the gateway'); }
-    const up = g.container?.running;
-    if (up && g.ui?.up !== false) { return step('gateway', 'ok', 'the gateway ' + info.name + ' is running' + (g.container.health ? ' (' + g.container.health + ')' : '') + '. Whether it is paired with the right tenant shows only on its page: ' + info.uiUrl); }
-    if (up) { return step('gateway', 'warning', 'the gateway container runs, but its page ' + info.uiUrl + ' does not answer: it may still be starting', 'wait a minute; then look at its log: ' + cmd.logs); }
-    if (tunnel) { return step('gateway', 'unknown', 'no gateway runs on this computer; the simulator is exposed through the cloud tunnel, which needs none'); }
-    if (other) { return step('gateway', 'unknown', 'the tenant uses the gateway ' + tenant.gateway + ', which is not the one Fuuz Kōjō can check on this computer'); }
-    if (readers) { return step('gateway', 'unknown', 'the gateway Fuuz Kōjō knows does not run on this computer, but something else reads the simulator'); }
-    const [detail, fix] = !g.docker.installed ? ['Docker is not installed, so the gateway cannot run here', 'install Docker Desktop (Docker Engine on Linux), then follow Setup in Fuuz Kōjō; or use a gateway on another computer, or the cloud tunnel']
-      : !g.docker.running ? ['Docker is not running, so the gateway is not either' + (g.docker.error ? ' (' + g.docker.error + ')' : ''), 'start Docker Desktop and wait until it says it is running']
-        : g.network === false ? ['the Docker network ' + info.network + ' does not exist', cmd.network + ' and then ' + cmd.up]
-          : g.container?.status === 'missing' ? ['the gateway is not set up on this computer', 'in the folder with its docker-compose.yml: ' + cmd.up + ' (Setup in Fuuz Kōjō has the file)']
-            : ['the gateway is ' + (g.container?.status || 'not running'), info.inDocker ? 'docker compose -f kojo.compose.yml up -d' : cmd.up + ' ; its log says why it stopped: ' + cmd.logs];
-    return step('gateway', 'broken', detail, fix);
+  async function stoppedStep(s) {
+    const start = 'start_simulator ' + s.id, needs = missing(s).map(needText).join(' and ');
+    if (s.state === 'starting' || s.state === 'preparing') { return step('simulator', 'warning', 'it is ' + s.state, 'wait a minute and check again'); }
+    if (s.error) { return step('simulator', 'broken', s.error, 'do what the message says, or install it again (install_simulator)'); }
+    const taken = await portsWhere(s, true), others = s.clashes.filter(c => taken.includes(c.port)).flatMap(c => c.with);
+    if (taken.length) { return step('simulator', 'broken', 'it is ' + s.state + ', and another program uses its port ' + taken.join(', ') + (others.length ? ' (possibly ' + [...new Set(others)].join(', ') + ')' : ''), 'stop that program, then ' + start); }
+    const why = s.state === 'failed' ? 'it stopped with an error' + await logEnd(s.id) : 'it is stopped';
+    return step('simulator', 'broken', why, s.privileged?.message || (needs ? 'it needs ' + needs + '; then ' : s.state === 'failed' ? 'fix what the log says, then ' : '') + start);
   }
 
-  function tunnelStep(cloud) {
-    if (!cloud.listener?.running) { return step('cloud tunnel', 'broken', 'the simulator is exposed, but the tunnel listener does not run', 'turn it off and on again on the Cloud page of Fuuz Kōjō'); }
-    const p = cloud.provider || {};
-    if (!p.public) { return step('cloud tunnel', 'warning', 'the simulator is exposed, but the tunnel is ' + (p.state || 'off') + ' and not public, so Fuuz cloud cannot reach it' + (p.note ? ': ' + p.note : ''), 'only if a Fuuz cloud connector should read it: set the tunnel up on the Cloud page of Fuuz Kōjō'); }
-    return step('cloud tunnel', 'ok', 'the tunnel answers at ' + (p.url || cloud.base) + ' (' + cloud.totals.ok + ' requests answered, ' + cloud.totals.refused + ' refused)');
+  /* what one instance says of itself; failed: it does not answer like a simulator */
+  async function readPage(s, id) {
+    const api = simApi(s, id), soft = p => api(p).catch(() => null);
+    const [status, device, faults, meta] = await Promise.all(['/api/fuuz/status', '/api/device', '/api/faults', '/api/meta'].map(soft));
+    return { id: id || s.id, clients: status?.clients || 0, publisher: !!status?.publisher, failed: !status, device, faults: faults?.active.filter(f => f.target === 'device') || [], protocol: meta?.app?.protocol };
   }
 
-  /* the tenant and the simulator's package in it. Kōjō uses the API key only to look; the gateway does not need it */
-  function tenantSteps(s, tenant) {
-    if (!tenant) { return [step('Fuuz tenant', 'warning', 'no Fuuz tenant is connected in Fuuz Kōjō, so the package cannot be checked', 'add the tenant in Fuuz Kōjō (Tenants), with an API key')]; }
-    const st = tenant.status || {}, out = [];
-    if (st.connected) { out.push(step('Fuuz tenant', 'ok', tenant.name + ' (' + tenant.host + ') answers')); }
-    else if (st.error) { out.push(step('Fuuz tenant', 'warning', st.error + '. Fuuz Kōjō uses this key only to check packages: a paired gateway sends data without it', /refused the API key/.test(st.error) ? 'make a new API key in Fuuz and save it on the Tenants page' : 'check the host, the API URL and the internet connection on the Tenants page')); }
-    else { out.push(step('Fuuz tenant', 'unknown', tenant.name + ': ' + (tenant.hasApiKey ? 'not read yet, ask again' : 'no API key, so Fuuz Kōjō cannot check its packages'), tenant.hasApiKey ? undefined : 'optional: save an API key on the Tenants page')); }
-    const f = s.fuuz, p = f?.status || {};
-    if (!f?.package) { return out; }
-    const name = f.package + ' ' + (f.packageVersion || ''), how = 'install it from ' + f.installUrl + ' in ' + (f.packageManagementUrl || 'Package Management') + ', then restart the gateway';
-    out.push(p.state === 'installed' ? (p.updateAvailable ? step('Fuuz package', 'warning', f.package + ' ' + p.installed + ' is installed; the simulator ships ' + p.expected, how) : step('Fuuz package', 'ok', f.package + ' ' + p.installed + ' is installed'))
-      : p.state === 'failed' ? step('Fuuz package', 'broken', 'the last installation of ' + name + ' failed: ' + p.error, 'see Package Management in Fuuz, fix it and install again')
-        : p.state === 'installing' ? step('Fuuz package', 'warning', name + ' is being installed', 'wait until it is done, then restart the gateway')
-          : p.state === 'not-installed' ? step('Fuuz package', 'broken', name + ' is not installed in ' + tenant.name, how)
-            : step('Fuuz package', 'unknown', 'cannot see whether ' + name + ' is installed in ' + tenant.name));
-    return out;
+  function simulationStep(s, pages) {
+    if (pages.every(p => !p.device)) { return s.state === 'running-elsewhere' ? step('simulation', 'warning', 'something answers on its page port, but not like a simulator: another program may have the port') : step('simulation', 'unknown', 'it does not report its state'); }
+    const at = p => (pages.length > 1 ? p.id + ': ' : ''), name = f => 'the fault ' + f.type + ' is active on the device';
+    const stops = pages.flatMap(p => [...p.faults.filter(f => STOPPING_FAULTS.includes(f.type)).map(f => at(p) + name(f)), ...(p.device?.running === false && !p.faults.length ? [at(p) + 'the controller is stopped'] : [])]);
+    const slows = pages.flatMap(p => p.faults.map(f => at(p) + name(f)));
+    const fix = 'clear it or set it to run on the simulator\'s page ' + s.uiUrl + ', or stop the scenario that caused it (scenario_runs, stop_scenario)';
+    if (stops.length) { return step('simulation', 'broken', stops.join('; '), fix); }
+    if (slows.length) { return step('simulation', 'warning', slows.join('; ') + ', which disturbs the data but does not stop it', fix); }
+    return step('simulation', 'ok', 'it produces data and no device fault is active');
   }
 
-  const verdict = (title, steps, readers) => {
-    const at = steps.find(x => x.status === 'broken'), warn = steps.filter(x => x.status === 'warning');
-    return at ? { works: false, stopsAt: at.step, summary: title + ': ' + at.detail, fix: at.fix || null }
-      : { works: readers ? true : null, stopsAt: null, summary: title + ': ' + (readers ? 'something reads it, and nothing Fuuz Kōjō can see is broken. If a dashboard is still empty, check the Plant Simulators role and that the gateway is paired with this tenant' : 'nothing Fuuz Kōjō can see is broken, but it cannot see whether the data arrives: look at the dashboard in Fuuz'), fix: warn.find(x => x.fix)?.fix || null };
-  };
-
-  const readingStep = (readers, publisher, setup) => {
-    if (readers) { return step('reading', 'ok', readers + ' connection' + (readers === 1 ? ' reads' : 's read') + ' it now (the gateway, or another client)'); }
-    if (publisher) { return step('reading', 'unknown', 'it publishes to the MQTT broker, and Fuuz reads it there, so the simulator cannot see who reads it'); }
-    return step('reading', 'broken', 'nothing reads it now', 'restart the gateway, which loads new devices only when it starts (' + (setup.commands?.restart || 'restart its container') + '). If that does not help: is the gateway paired with this tenant, is the simulator\'s device in Fuuz enabled and on this gateway, and does this computer\'s firewall allow the simulator\'s port?');
-  };
+  async function runningSteps(s, pages, readers) {
+    const steps = [step('simulator', 'ok', 'it runs (' + s.uiUrl + ')')], needs = missing(s);
+    if (needs.length) { steps.push(step('needs', 'broken', 'it needs ' + needs.map(needText).join(' and '), needs.map(needFix).join(' && '))); }
+    steps.push(simulationStep(s, pages));
+    if (readers) { return steps; } /* a connected client shows that the ports work; some devices take one client only, so leave them alone */
+    let shut = await portsWhere(s, false);
+    if (shut.length) { await sleep(3 * pollMs); shut = await portsWhere(s, false); } /* its page answers a moment before its other ports */
+    steps.push(shut.length ? step('ports', 'broken', 'nothing listens on port ' + shut.join(', '), 'if it has just started, wait a minute and check again. Otherwise look at simulator_log ' + s.id + ', then stop_simulator and start_simulator') : step('ports', 'ok', 'it listens on ' + s.ports.join(', ')));
+    if (s.portsMoved.length) { steps.push(step('moved ports', 'warning', s.portsMoved.map(m => 'port ' + m.from + ' was moved to ' + m.to).join(', ') + ' in Fuuz Kōjō', 'its device in Fuuz must use the new port')); }
+    return steps;
+  }
 
   async function checkSim(s, { setup, tenants, cloud }) {
-    const steps = [], tenant = tenants.find(t => t.id === s.tenant?.id) || null;
-    const tunnel = !!cloud?.sims?.find(x => x.id === s.id)?.exposed;
-    const missing = (s.setupNeeds || []).filter(n => !n.ok);
-    let readers = 0, publisher = (s.needs || []).includes('broker'), blind = false;
-    if (!isUp(s)) {
-      const hosts = s.hosts || ['127.0.0.1'], taken = [];
-      if (s.state === 'stopped' || s.state === 'failed') { for (const p of s.ports) { if ((await Promise.all(hosts.map(h => connect(h, p)))).some(Boolean)) { taken.push(p); } } }
-      const why = s.state === 'failed' ? reason(await logTail(s.id, 40).catch(() => [])) : '';
-      const shares = (s.clashes || []).filter(c => taken.includes(c.port)).flatMap(c => c.with);
-      steps.push(taken.length ? step('simulator', 'broken', 'it is ' + s.state + ', and another program uses its port ' + taken.join(', ') + (shares.length ? ' (possibly ' + [...new Set(shares)].join(', ') + ')' : ''), 'stop that program, then start_simulator ' + s.id)
-        : step('simulator', s.state === 'starting' || s.state === 'preparing' ? 'warning' : 'broken', s.error || (s.state === 'failed' ? 'it stopped with an error' : 'it is ' + s.state) + (why ? '. Its log ends with: ' + why : ''),
-          s.privileged?.message || (missing.length ? 'it needs ' + missing.map(needText).join(' and ') + '; then start_simulator ' + s.id : s.state === 'failed' ? 'fix what the log says, then start_simulator ' + s.id : s.error ? 'install it again (install_simulator)' : /ing$/.test(s.state) ? 'wait a minute and check again' : 'start_simulator ' + s.id)));
-    } else {
-      steps.push(step('simulator', 'ok', 'it runs (' + s.uiUrl + ')'));
-      if (missing.length) { steps.push(step('needs', 'broken', 'it needs ' + missing.map(needText).join(' and '), missing.map(n => n.up || n.add).filter(Boolean).join('\n'))); }
-      const pages = s.instances?.length ? s.instances : [{ id: null, ui: s.ui }];
-      const seen = await Promise.all(pages.map(async i => {
-        const api = simApi(s, i.id), at = i.id ? i.id + ': ' : '', soft = p => api(p).catch(e => ({ failed: e.message }));
-        const [status, device, faults] = await Promise.all([soft('/api/fuuz/status'), soft('/api/device'), soft('/api/faults')]);
-        return { at, status, device, faults };
-      }));
-      readers = seen.reduce((n, x) => n + (Number(x.status.clients) || 0), 0);
-      publisher ||= seen.some(x => x.status.publisher);
-      blind = seen.every(x => x.status.failed);
-      const bad = seen.flatMap(({ at, device, faults }) => [
-        ...(faults.active || []).filter(f => f.target === 'device').map(f => at + 'the fault ' + f.type + ' is active on the device'),
-        ...(device.running === false ? [at + 'the controller is stopped (state ' + device.state + ')'] : [])
-      ]);
-      steps.push(bad.length ? step('simulation', 'broken', bad.join('; '), 'clear the fault or set it to run on the simulator\'s page ' + s.uiUrl + ', or stop the scenario that caused it (scenario_runs, stop_scenario)')
-        : seen.every(x => x.device.failed) ? step('simulation', 'unknown', 'it does not report its state') : step('simulation', 'ok', 'it produces data and no device fault is active'));
-      /* a client that is connected shows that the ports work; some devices take one client only, so they are not disturbed */
-      if (!readers) {
-        const shut = (await Promise.all(s.ports.map(async p => ((await Promise.all((s.hosts || ['127.0.0.1']).map(h => connect(h, p)))).some(Boolean) ? null : p)))).filter(Boolean);
-        steps.push(shut.length ? step('ports', 'broken', 'nothing listens on port ' + shut.join(', '), 'look at simulator_log ' + s.id + ', then stop_simulator and start_simulator') : step('ports', 'ok', 'it listens on ' + s.ports.join(', ')));
-      }
-    }
-    steps.push(gatewayStep(setup, tenant, { readers, tunnel }));
-    if (tunnel) { steps.push(tunnelStep(cloud)); }
-    steps.push(...tenantSteps(s, tenant));
-    if (isUp(s)) { steps.push(tunnel && !readers ? step('reading', 'unknown', 'nothing is connected now; a cloud connector connects only while it asks') : blind ? step('reading', 'unknown', 'this simulator does not report who reads it') : readingStep(readers, publisher, setup)); }
+    const up = isUp(s), tenant = tenants.find(t => t.id === s.tenant?.id), tunnel = !!cloud?.sims.find(x => x.id === s.id)?.exposed;
+    const pages = up ? await Promise.all((s.instances.length ? s.instances : [{}]).map(i => readPage(s, i.id))) : [];
+    const readers = pages.reduce((n, p) => n + p.clients, 0), publisher = s.needs.includes('broker') || pages.some(p => p.publisher);
+    const steps = [
+      ...(up ? await runningSteps(s, pages, readers) : [await stoppedStep(s)]),
+      gatewayStep(setup, { readers, tunnel }), ...(tunnel ? [tunnelStep(cloud, readers)] : []),
+      tenantStep(tenant), ...(tenant && s.fuuz?.package ? [packageStep(s.fuuz, tenant)] : []),
+      ...(up ? [readingStep(pages, { publisher, tunnel, restart: setup.commands.restart })] : [])
+    ];
     return { simulator: s.id, ...verdict(s.title, steps, readers), steps };
   }
 
-  async function checkEngine(info, { setup, tenants }) {
-    const e = info.engine || {}, steps = [];
-    let sessions = 0;
-    if (!e.running) { steps.push(step('plant engine', 'broken', 'it does not run: ' + e.error, 'another program may use its port; start Fuuz Kōjō again, with --opcua-port or --api-port to move it')); }
-    else if (!e.plant) { steps.push(step('plant engine', 'broken', 'it runs, but no plant is started', 'start_plant')); }
-    else {
-      const o = await callJson(fetch, e.api + '/opcua', 'the engine\'s API does not answer');
-      sessions = o.sessions || 0;
-      steps.push(step('plant engine', 'ok', 'it runs ' + e.plant.type + ' (size ' + e.plant.size + ')'), o.listening ? step('ports', 'ok', 'OPC UA listens at ' + e.opcua) : step('ports', 'broken', 'its OPC UA server does not listen', 'start Fuuz Kōjō again'));
-    }
-    steps.push(gatewayStep(setup, tenants.find(t => t.active) || null, { readers: sessions }));
-    if (e.plant) { steps.push(sessions ? readingStep(sessions, false, setup) : step('reading', 'broken', 'no OPC UA client is connected', 'point an OPC UA connection of the gateway at ' + e.opcua + ' (from a gateway in Docker: host.docker.internal instead of the host name)')); }
-    return { simulator: ENGINE, ...verdict('Plant engine', steps, sessions), steps };
+  function engineSteps(e) {
+    if (!e.running) { return [step('plant engine', 'broken', 'it does not run: ' + e.error, 'another program may use its port; start Fuuz Kōjō again, with --opcua-port or --api-port to move it')]; }
+    if (!e.plant) { return [step('plant engine', 'broken', 'it runs, but no plant is started', 'start_plant')]; }
+    return [step('plant engine', 'ok', 'it runs ' + e.plant.type + ' (size ' + e.plant.size + ')')];
+  }
+  async function checkEngine({ engine: e }, { setup }) {
+    const steps = engineSteps(e), o = e.plant ? await callJson(fetch, e.api + '/opcua', '').catch(() => null) : null, readers = o?.sessions || 0;
+    if (e.plant) { steps.push(o?.listening ? step('ports', 'ok', 'OPC UA listens at ' + e.opcua) : step('ports', 'broken', 'its OPC UA server does not listen', 'start Fuuz Kōjō again')); }
+    steps.push(gatewayStep(setup, { readers }));
+    if (e.plant) { steps.push(readers ? step('reading', 'ok', readers + ' OPC UA client' + (readers === 1 ? ' is' : 's are') + ' connected') : step('reading', 'broken', 'no OPC UA client is connected', 'point an OPC UA connection of the gateway at ' + e.opcua + ' (from a gateway in Docker: host.docker.internal instead of the host name)')); }
+    return { simulator: ENGINE, ...verdict('Plant engine', steps, readers), steps };
   }
 
   /* ── the tools ── */
   return {
     check_connection: {
-      description: 'Why does data not arrive in Fuuz? Follows the path of a simulator\'s data and says where it stops and how to fix it: the simulator runs, what it needs (MQTT broker, addresses), no fault stops it, its ports listen, the gateway and Docker run, the cloud tunnel if it uses one, the Fuuz tenant answers, its package is installed, something reads it. Without simulator: a short answer for everything that runs or failed. Checks only Fuuz Kōjō\'s own connections and changes nothing.',
+      description: 'Why does data not arrive in Fuuz? Follows a simulator\'s data step by step to the gateway and the Fuuz tenant, and says where it stops and how to fix it. Without simulator: a short answer for everything that runs or failed. Checks only Fuuz Kōjō\'s own connections and changes nothing.',
       inputSchema: obj({ simulator: str('Simulator id (list_simulators), or engine for the plant engine') }), annotations: { ...READ, openWorldHint: true },
       run: async a => {
         /* refresh: what the user just changed counts, not an answer of a minute ago */
-        const [{ sims: list }, setup, cloud, info] = await Promise.all([call('sims?refresh=1'), call('setup?refresh=1'), call('cloud').catch(() => null), call('info')]);
+        const [list, setup, cloud, info] = await Promise.all([sims('?refresh=1'), call('setup?refresh=1'), call('cloud').catch(() => null), call('info')]);
         const { tenants } = await call('tenants'); /* after the refresh, which read them again */
         const all = { setup, tenants, cloud };
         if (a.simulator === ENGINE) { return checkEngine(info, all); }
         if (a.simulator) { return checkSim(find(list, a.simulator), all); }
         const picked = list.filter(s => s.state !== 'stopped');
-        const results = await Promise.all([...picked.map(s => checkSim(s, all)), ...(info.engine?.plant || !info.engine?.running ? [checkEngine(info, all)] : [])]);
-        const steps = [gatewayStep(setup, tenants.find(t => t.active) || null, {})];
-        return {
-          gateway: steps[0], stopped: list.length - picked.length,
-          ...(results.length ? {} : { note: 'No simulator and no plant runs, so there is no data to send: start_simulator or start_plant.' }),
-          checked: results.map(({ steps: _, ...r }) => r), more: 'check_connection with a simulator shows every step'
-        };
+        const results = await Promise.all([...picked.map(s => checkSim(s, all)), ...(info.engine.plant || !info.engine.running ? [checkEngine(info, all)] : [])]);
+        const out = { stopped: list.length - picked.length, checked: results.map(({ steps, ...r }) => r) };
+        return results.length ? { ...out, more: 'check_connection with a simulator shows every step' }
+          : { ...out, note: 'No simulator and no plant runs, so there is no data to send: start_simulator or start_plant.', gateway: gatewayStep(setup) };
       }
     },
     list_simulators: {
@@ -210,13 +232,13 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
         const before = find(await sims(), a.simulator);
         if (isUp(before)) { return { ...brief(before), note: 'it was already running' }; }
         const r = await call('sims/' + enc(a.simulator) + '/start', { body: {}, timeoutMs: 60000 });
-        for (const end = Date.now() + waitMs; ;) {
-          const s = find(await sims(), a.simulator);
-          if (isUp(s)) { return brief(s); }
-          if (s.state === 'failed' || s.state === 'stopped') { throw fail('FAILED', s.title + ' did not start' + (brief(s).needsFirst ? '. It needs ' + brief(s).needsFirst.join(' and ') : '') + '. Its log ends with: ' + reason(await logTail(a.simulator, 40).catch(() => []))); }
-          if (Date.now() > end) { return { ...brief(s), note: r.preparing ? 'Fuuz Kōjō prepares it first (' + r.needs.join(', ') + '), which takes some minutes: look again with list_simulators' : 'it is still starting: look again with list_simulators' }; }
-          await sleep(pollMs);
-        }
+        return poll(async late => {
+          const s = find(await sims(), a.simulator), now = brief(s);
+          if (isUp(s)) { return now; }
+          /* a checkout that is being prepared is stopped for a moment before it starts */
+          if (s.state === 'failed' || (s.state === 'stopped' && !r.preparing)) { throw fail('FAILED', s.title + ' did not start' + (now.needsFirst ? '. It needs ' + now.needsFirst.join(' and ') : '') + await logEnd(s.id)); }
+          return late && { ...now, note: r.preparing ? 'Fuuz Kōjō prepares it first (' + r.needs.join(', ') + '), which takes some minutes: look again with list_simulators' : 'it is still starting: look again with list_simulators' };
+        });
       }
     },
     stop_simulator: {
@@ -236,23 +258,23 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
         const entry = async () => {
           const r = await call('release'), e = r.sims.find(x => x.id === a.simulator);
           if (!e) { throw fail(r.error ? 'FAILED' : 'NOT_FOUND', r.error || 'the release has no simulator ' + a.simulator + ' (list_simulators with available)'); }
-          return { e, r };
+          return { ...e, source: r.source.label };
         };
-        const { e, r } = await entry();
-        if (e.job?.active) { return { installing: e.id, stage: e.job.stage, note: 'look again with list_simulators' }; }
-        if (e.installed && !e.update) { return { installed: true, id: e.id, version: e.installed.version, note: e.installed.from === 'suite' ? 'it runs from a source checkout' : 'the newest version is installed already' }; }
-        const what = { id: e.id, title: e.title, version: e.version, downloadMB: mb(e.size), source: r.source?.label, ...(e.installed ? { updates: e.installed.version } : {}), ...(e.needs?.length ? { needs: e.needs } : {}) };
-        if (!a.confirmed) { return { installed: false, askTheUser: 'Nothing is installed yet. Ask the user whether to ' + (e.installed ? 'update' : 'install') + ' this simulator' + (e.installed ? ' (it restarts if it runs)' : '') + ', then call again with confirmed.', would: what }; }
+        const e = await entry(), broken = !!(await sims()).find(s => s.id === e.id)?.error;
+        if (e.job?.active) { return { installed: false, id: e.id, stage: e.job.stage, note: 'it is being installed: look again with list_simulators' }; }
+        if (e.installed?.from === 'suite') { return { installed: true, id: e.id, note: 'it runs from a source checkout' }; }
+        if (e.installed && !e.update && !broken) { return { installed: true, id: e.id, version: e.installed.version, note: 'the newest version is installed already' }; }
+        const what = { id: e.id, title: e.title, version: e.version, downloadMB: mb(e.size), source: e.source, ...(e.installed ? { replaces: e.installed.version } : {}), ...(e.needs.length ? { needs: e.needs } : {}) };
+        if (!a.confirmed) { return { installed: false, askTheUser: 'Nothing is installed yet. Ask the user whether to ' + (e.installed ? 'replace the installed version of this simulator (it restarts if it runs)' : 'install this simulator') + ', then call again with confirmed.', would: what }; }
         await call('release/' + enc(e.id) + '/install', { body: {} });
-        for (const end = Date.now() + waitMs; ;) {
-          const { job } = (await entry()).e;
+        return poll(async late => {
+          const { job } = await entry();
           if (job && !job.active) {
-            if (job.stage !== 'done' || job.error) { throw fail('FAILED', e.title + ': ' + (job.error || 'not installed')); }
+            if (job.error) { throw fail('FAILED', e.title + ': ' + job.error); }
             return { installed: true, ...what, next: 'start_simulator' };
           }
-          if (Date.now() > end) { return { installed: false, ...what, stage: job?.stage || 'starting', note: 'it goes on in the background: look again with list_simulators' }; }
-          await sleep(pollMs);
-        }
+          return late && { installed: false, ...what, stage: job?.stage, note: 'it goes on in the background: look again with list_simulators' };
+        });
       }
     },
     simulator_values: {
@@ -263,13 +285,12 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
         if (s.id === 'historian') { throw fail('USAGE', 'the historian has no live tags of its own: use historian_latest or historian_history'); }
         const api = simApi(s, a.instance);
         const [device, tags, faults, alarms] = await Promise.all([api('/api/device'), api('/api/tags'), api('/api/faults'), api('/api/alarms')]);
-        const words = (a.search || '').toLowerCase().split(/\s+/).filter(Boolean), limit = a.limit || 60;
-        const hits = tags.filter(t => words.every(w => [t.id, t.name, t.description].join(' ').toLowerCase().includes(w)));
+        const has = matcher(a.search), limit = a.limit || 60, hits = tags.filter(t => has(t.id, t.name, t.description));
         const short = v => (typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : Array.isArray(v) && v.length > 20 ? [...v.slice(0, 20), '…'] : v);
         return {
-          simulator: s.id, ...(s.instances?.length ? { instance: a.instance || s.instances[0].id, instances: s.instances.map(i => i.id) } : {}),
+          simulator: s.id, ...(s.instances.length ? { instance: a.instance || s.instances[0].id, instances: s.instances.map(i => i.id) } : {}),
           device: device.name, state: device.state, running: device.running, reachable: device.link?.up,
-          faults: faults.active, alarms: (alarms.active || []).slice(0, 50), tags: tags.length, matching: hits.length,
+          faults: faults.active, alarms: alarms.active.slice(0, 50), tags: tags.length, matching: hits.length,
           values: hits.slice(0, limit).map(t => ({ id: t.id, ...(t.name && t.name !== t.id ? { name: t.name } : {}), value: short(t.value), ...(t.unit ? { unit: t.unit } : {}), ...(t.quality === 'good' ? {} : { quality: t.quality }), ...(t.writable ? { writable: true } : {}) })),
           ...(hits.length > limit ? { note: 'only the first ' + limit + ': use search or a higher limit' } : {})
         };
@@ -284,9 +305,9 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
         const s = find(await sims(), a.simulator);
         if (a.protocol) {
           const log = await simApi(s, a.instance)('/api/log');
-          return { simulator: s.id, state: s.state, lines: (Array.isArray(log) ? log : log.entries || []).map(x => new Date(x.at).toISOString() + ' ' + [x.dir, x.client, x.summary].filter(Boolean).join(' ')).filter(has).slice(-n) };
+          return { simulator: s.id, state: s.state, lines: log.map(x => new Date(x.at).toISOString() + ' ' + [x.dir, x.client, x.summary].filter(Boolean).join(' ')).filter(has).slice(-n) };
         }
-        return { simulator: s.id, state: s.state, ...(s.lastExit ? { lastExit: s.lastExit } : {}), lines: tail((await call('sims/' + enc(s.id) + '/log')).text, Infinity).filter(has).slice(-n) };
+        return { simulator: s.id, state: s.state, ...(s.lastExit ? { lastExit: s.lastExit } : {}), lines: (await logLines(s.id)).filter(has).slice(-n) };
       }
     }
   };

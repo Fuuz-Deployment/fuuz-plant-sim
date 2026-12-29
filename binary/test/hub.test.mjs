@@ -24,6 +24,17 @@ function makeSim(dir, simJson, { pkg = { scripts: { start: 'node src/main.mjs' }
 }
 const freePort = () => new Promise(r => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); }); });
 
+test('SimManager.list: a simulator whose sim.json is damaged is listed with its error, beside the others', async () => {
+  const root = tmp(), home = tmp();
+  try {
+    makeSim(path.join(root, 'good'), { id: 'good', ui: await freePort() });
+    makeSim(path.join(root, 'bad'), {});
+    fs.writeFileSync(path.join(root, 'bad', 'install', 'sim.json'), '{ broken');
+    const list = await new SimManager({ home, roots: [root], runtime: { command: process.execPath, args: [] } }).list();
+    assert.deepEqual(list.map(s => [s.id, s.state, s.needs, !!s.error]).sort(), [['bad', 'stopped', [], true], ['good', 'stopped', [], false]]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); }
+});
+
 test('startCommand: `node <file> args` from scripts.start, else main', () => {
   assert.deepEqual(startCommand({ scripts: { start: 'node src/main.mjs --x 1' } }), ['src/main.mjs', '--x', '1']);
   assert.deepEqual(startCommand({ scripts: { start: 'node "src/main.mjs"' } }), ['src/main.mjs']);
