@@ -332,7 +332,7 @@ const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 const sims = () => D.sims?.sims || [];
 const settings = () => D.info?.settings || {};
 /* each simulator keeps its own port, under the same name */
-const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
+const tailscaleCommands = () => [[443, D.info?.about?.ports?.console || 4880], ...sims().filter(s => s.ui).map(s => [s.ui, s.ui])].map(([p, to]) => 'tailscale serve --bg --https=' + p + ' http://localhost:' + to).join('\n');
 /* tenants with their status ({ connected, reason, error, at }) from /api/hub/tenants */
 const tenants = () => D.tenants?.tenants || settings().tenants || [];
 const tenantById = id => tenants().find(t => t.id === id) || null;

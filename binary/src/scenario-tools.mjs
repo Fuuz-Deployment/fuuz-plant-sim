@@ -11,7 +11,7 @@ export const SCENARIO_INSTRUCTIONS = 'Scenarios: Fuuz Kōjō has ready-made demo
 
 export function scenarioTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch } = {}) {
   const call = hubCall(hub, fetch);
-  const post = (p, body = {}) => call(p, { body });
+  const post = (p, body = {}) => call(p, { body, timeoutMs: 300000 }); /* stopping a scenario puts everything back first */
   const brief = r => ({ runId: r.runId, scenario: r.scenario, name: r.name, state: r.state, startedAt: r.startedAt, endedAt: r.endedAt, elapsedS: r.elapsedS, durationS: r.durationS, errors: r.errors,
     steps: r.steps.map(s => ({ at: s.at, sim: s.sim, instance: s.instance, action: s.action, label: s.label, status: s.status, result: s.result || null, error: s.error || null })), restored: r.restored, log: r.log.slice(-40) });
   return {

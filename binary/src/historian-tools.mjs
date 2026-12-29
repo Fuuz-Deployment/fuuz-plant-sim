@@ -48,10 +48,12 @@ export const autoInterval = rangeMs => STEPS.find(s => rangeMs / spanMs(s) <= PO
 
 /* the one statement historian_query may send, answering at most n rows; a query with a LIMIT of its own keeps it, inside */
 export function readOnlySql(sql, n) {
-  const q = sql.replace(/^(\s|--.*(\n|$)|\/\*[\s\S]*?\*\/)+/, '').replace(/[;\s]+$/, '');
+  /* without its comments, but with -- and /* inside quotes left alone */
+  const bare = sql.replace(/'[^']*'|"[^"]*"|--.*|\/\*[\s\S]*?\*\//g, m => (/^['"]/.test(m) ? m : ' '));
+  const q = bare.trim().replace(/[;\s]+$/, '');
   if (!/^(select|with|show|explain|describe)\b/i.test(q)) { throw fail('USAGE', 'only one read-only statement: SELECT, WITH, SHOW, EXPLAIN or DESCRIBE'); }
   if (!/^(select|with)\b/i.test(q)) { return q; }
-  return /\blimit\b[^)']*$/i.test(q.replace(/--.*$/gm, '')) ? 'SELECT * FROM (' + q + '\n) AS q LIMIT ' + n : q + '\nLIMIT ' + n;
+  return /\blimit\b[^)']*$/i.test(q) ? 'SELECT * FROM (' + q + '\n) AS q LIMIT ' + n : q + '\nLIMIT ' + n;
 }
 
 export function historianTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch } = {}) {
@@ -115,7 +117,10 @@ export function historianTools({ hub = 'http://localhost:4880', fetch = globalTh
   };
 
   /* what a table holds, of everything or of some rows */
-  const coverage = async (h, db, table, cond = '1 = 1') => { const [r] = await query(h, db, 'SELECT count(*) AS n, min(time) AS a, max(time) AS b FROM ' + table + ' WHERE ' + cond); return { rows: r.n, from: utc(r.a) || null, to: utc(r.b) || null }; };
+  async function coverage(h, db, table, cond = '1 = 1') {
+    const [r] = await query(h, db, 'SELECT count(*) AS n, min(time) AS a, max(time) AS b FROM ' + table + ' WHERE ' + cond);
+    return { rows: r.n, from: utc(r.a) || null, to: utc(r.b) || null };
+  }
 
   /* why a tag has no samples in a range: they are from another time, or there is no such tag */
   async function noSamples(h, { tag, site, data }, kinds, asked) {
@@ -174,7 +179,7 @@ export function historianTools({ hub = 'http://localhost:4880', fetch = globalTh
       run: async a => {
         const { from, to, asked } = range(a, UNIT.d);
         const iv = a.interval?.trim();
-        if (iv && iv !== 'none' && (!/^[1-9]\d{0,5}[smhd]$/.test(iv))) { throw fail('USAGE', 'interval must look like 10s, 5m, 1h or 1d, or be none: ' + a.interval); }
+        if (iv && iv !== 'none' && !/^[1-9]\d{0,5}[smhd]$/.test(iv)) { throw fail('USAGE', 'interval must look like 10s, 5m, 1h or 1d, or be none: ' + a.interval); }
         const h = await locate();
         const stats = "SELECT site, asset, count(value) AS samples, avg(value) AS avg, min(value) AS min, max(value) AS max, stddev(value) AS stddev, sum(CASE WHEN quality <> 'GOOD' THEN 1 ELSE 0 END) AS not_good, max(unit) AS unit, min(time) AS first, max(time) AS last FROM ";
         const kinds = kindsOf(h, a);
@@ -215,7 +220,7 @@ export function historianTools({ hub = 'http://localhost:4880', fetch = globalTh
           return (await query(h, TABLES[k].db, 'SELECT DISTINCT ON (site, asset, tag) time, site, asset, tag, value, unit, quality FROM ' + TABLES[k].table + ' WHERE ' + cond + ' ORDER BY site, asset, tag, time DESC')).map(r => ({ data: k, ...clean(r) }));
         }));
         const values = rows.flat(), missing = a.tags ? listed(a.tags).filter(t => !values.some(v => v.tag === t)) : [];
-        return { count: values.length, values, ...(missing.length ? { noValue: missing, note: 'a raw tag needs a value in the last 2 minutes; historian_history shows older ones' } : {}) };
+        return { count: values.length, values, ...(missing.length ? { noValue: missing, ...(kinds.includes('raw') ? { note: 'a raw tag needs a value in the last ' + RAW_FRESH_MS / 60000 + ' minutes; historian_history shows older ones' } : {}) } : {}) };
       }
     },
     historian_events: {

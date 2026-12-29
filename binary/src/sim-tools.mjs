@@ -22,7 +22,8 @@ export const SIM_INSTRUCTIONS = 'Simulators: besides the plant engine, Fuuz Kōj
 
 const step = (name, status, detail, fix) => ({ step: name, status, detail, ...(fix ? { fix } : {}) });
 const needText = n => (n.kind === 'broker' ? 'the MQTT broker on port ' + n.port : 'the address ' + n.ip + ' on this computer') + ' (add it: ' + needFix(n) + ')';
-const needFix = n => (n.up || n.add).replaceAll('\n', ' && ');
+/* joined with ; so that a network that exists already does not stop the rest, and Windows PowerShell 5 takes it */
+const needFix = n => (n.up || n.add).replaceAll('\n', ' ; ') + (n.up && n.file ? ', in the folder with ' + n.file + ' (Setup in Fuuz Kōjō has the file)' : '');
 
 /* the gateway on this computer, from the setup wizard's check */
 function gatewayStep({ gateway: g, gatewayInfo: info, commands: cmd }, { readers = 0, tunnel = false } = {}) {
@@ -34,15 +35,16 @@ function gatewayStep({ gateway: g, gatewayInfo: info, commands: cmd }, { readers
   if (!g.docker.installed) { return stopped('Docker is not installed, so the gateway cannot run here', 'install Docker Desktop (Docker Engine on Linux) and follow Setup in Fuuz Kōjō, or use the cloud tunnel'); }
   if (/permission denied/i.test(g.docker.error)) { return stopped('no gateway answers at ' + info.uiUrl + ', and Fuuz Kōjō may not ask Docker why (permission denied)', 'add this user to the docker group, sign in again, and start Fuuz Kōjō again'); }
   if (!g.docker.running) { return stopped('Docker is not running, so the gateway is not either', 'start Docker and wait until it is running'); }
-  if (!g.network) { return stopped('the Docker network ' + info.network + ' does not exist', cmd.network + ' && ' + cmd.up); }
+  if (!g.network) { return stopped('the Docker network ' + info.network + ' does not exist', cmd.network + ' ; ' + cmd.up); }
   if (g.container.status === 'missing') { return stopped('the gateway is not set up on this computer', 'in the folder with its docker-compose.yml (Setup in Fuuz Kōjō has the file): ' + cmd.up); }
   return stopped('the gateway is ' + g.container.status, info.inDocker ? 'docker compose -f kojo.compose.yml up -d' : cmd.up + ' ; its log says why it stopped: ' + cmd.logs);
 }
 
-function tunnelStep({ listener, provider: p, base, totals }, readers) {
-  const page = 'see the Cloud page of Fuuz Kōjō';
-  if (!listener.running) { return step('cloud tunnel', readers ? 'warning' : 'broken', 'the simulator is exposed, but the tunnel listener does not run', page); }
-  if (!p.public || !p.connected) { return step('cloud tunnel', readers ? 'warning' : 'broken', 'the simulator is exposed, but Fuuz cloud cannot reach it: ' + (p.error || p.note || 'the tunnel is ' + p.state), page); }
+/* never broken: a gateway may read the simulator without the tunnel */
+function tunnelStep({ listener, provider: p, base, totals }) {
+  const page = 'if Fuuz should read it through the tunnel, see the Cloud page of Fuuz Kōjō';
+  if (!listener.running) { return step('cloud tunnel', 'warning', 'the simulator is exposed, but the tunnel listener does not run', page); }
+  if (!p.public || !p.connected || !base) { return step('cloud tunnel', 'warning', 'the simulator is exposed, but Fuuz cloud cannot reach it: ' + (p.error || p.note || (base ? 'the tunnel is ' + p.state : 'it has no public address')), page); }
   return step('cloud tunnel', 'ok', 'the tunnel is connected at ' + base + ' (' + totals.ok + ' requests answered, ' + totals.refused + ' refused)');
 }
 
@@ -66,22 +68,24 @@ function packageStep({ package: name, packageVersion, installUrl, packageManagem
 }
 
 /* pages: one per instance, { id, clients, failed, protocol }; who reads each of them now */
-function readingStep(pages, { publisher, tunnel, restart }) {
-  const readers = pages.reduce((n, p) => n + p.clients, 0), unread = pages.filter(p => !p.clients).map(p => p.id);
+function readingStep(pages, { readers, publisher, tunnel, portsMoved, restart }) {
+  const unread = pages.filter(p => !p.clients).map(p => p.id);
   if (readers && unread.length) { return step('reading', 'warning', 'nothing reads ' + unread.join(', ') + ' now; ' + pages.filter(p => p.clients).map(p => p.id).join(', ') + ' is read', 'if Fuuz should read all of them, check their devices in Fuuz'); }
   if (readers) { return step('reading', 'ok', readers + ' connection' + (readers === 1 ? ' reads' : 's read') + ' it now (the gateway, or another client)'); }
   if (publisher) { return step('reading', 'unknown', 'it publishes to the MQTT broker, and Fuuz reads it there, so the simulator cannot see who reads it'); }
   if (pages.every(p => p.failed)) { return step('reading', 'unknown', 'it does not report who reads it'); }
   if (tunnel || !pages.some(p => STAYS_CONNECTED.test(p.protocol))) { return step('reading', 'unknown', 'no connection at this moment; its clients connect only while they ask'); }
+  if (portsMoved.length) { return step('reading', 'broken', 'nothing reads it now, and Fuuz Kōjō moved ' + portsMoved.map(m => 'port ' + m.from + ' to ' + m.to).join(', '), 'set the new port on its device in Fuuz, then restart the gateway (' + restart + ')'); }
   return step('reading', 'broken', 'nothing reads it now', 'restart the gateway, which loads new devices only when it starts (' + restart + '). If that does not help: is the gateway paired with this tenant, is the simulator\'s device in Fuuz enabled and on this gateway, and does this computer\'s firewall allow the simulator\'s port?');
 }
 
 function verdict(title, steps, readers) {
   const at = steps.find(x => x.status === 'broken');
   if (at) { return { works: false, stopsAt: at.step, summary: title + ': ' + at.detail, fix: at.fix }; }
+  const warning = steps.find(x => x.status === 'warning');
   const summary = readers ? 'something reads it, and nothing Fuuz Kōjō can see is broken. If a dashboard is still empty, check the Plant Simulators role and that the gateway is paired with this tenant'
     : 'nothing Fuuz Kōjō can see is broken, but it cannot see whether the data arrives: look at the dashboard in Fuuz';
-  return { works: readers ? true : null, stopsAt: null, summary: title + ': ' + summary, fix: steps.find(x => x.status === 'warning')?.fix || null };
+  return { works: readers ? true : null, stopsAt: null, summary: title + ': ' + summary + (warning ? '. Note: ' + warning.detail : ''), fix: warning?.fix || null };
 }
 
 export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fetch, connect = canConnect, pollMs = 1000, waitMs = 45000 } = {}) {
@@ -142,13 +146,20 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
   async function readPage(s, id) {
     const api = simApi(s, id), soft = p => api(p).catch(() => null);
     const [status, device, faults, meta] = await Promise.all(['/api/fuuz/status', '/api/device', '/api/faults', '/api/meta'].map(soft));
-    return { id: id || s.id, clients: status?.clients || 0, publisher: !!status?.publisher, failed: !status, device, faults: faults?.active.filter(f => f.target === 'device') || [], protocol: meta?.app?.protocol };
+    return { id: id || s.id, clients: status?.clients || 0, publisher: !!status?.publisher, failed: !status, device: typeof device?.running === 'boolean' ? device : null, faults: faults?.active?.filter(f => f.target === 'device') || [], protocol: meta?.app?.protocol };
   }
 
   function simulationStep(s, pages) {
-    if (pages.every(p => !p.device)) { return s.state === 'running-elsewhere' ? step('simulation', 'warning', 'something answers on its page port, but not like a simulator: another program may have the port') : step('simulation', 'unknown', 'it does not report its state'); }
+    if (pages.every(p => !p.device)) {
+      if (s.state === 'running') { return step('simulation', 'unknown', 'it does not report its state'); }
+      return step('simulation', 'warning', 'something answers on its page port, but not like a simulator: another program may have the port');
+    }
     const at = p => (pages.length > 1 ? p.id + ': ' : ''), name = f => 'the fault ' + f.type + ' is active on the device';
-    const stops = pages.flatMap(p => [...p.faults.filter(f => STOPPING_FAULTS.includes(f.type)).map(f => at(p) + name(f)), ...(p.device?.running === false && !p.faults.length ? [at(p) + 'the controller is stopped'] : [])]);
+    const stops = pages.flatMap(p => {
+      const faults = p.faults.filter(f => STOPPING_FAULTS.includes(f.type));
+      if (faults.length) { return faults.map(f => at(p) + name(f)); }
+      return p.device?.running === false ? [at(p) + 'the controller is stopped'] : [];
+    });
     const slows = pages.flatMap(p => p.faults.map(f => at(p) + name(f)));
     const fix = 'clear it or set it to run on the simulator\'s page ' + s.uiUrl + ', or stop the scenario that caused it (scenario_runs, stop_scenario)';
     if (stops.length) { return step('simulation', 'broken', stops.join('; '), fix); }
@@ -158,13 +169,13 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
 
   async function runningSteps(s, pages, readers) {
     const steps = [step('simulator', 'ok', 'it runs (' + s.uiUrl + ')')], needs = missing(s);
-    if (needs.length) { steps.push(step('needs', 'broken', 'it needs ' + needs.map(needText).join(' and '), needs.map(needFix).join(' && '))); }
+    if (needs.length) { steps.push(step('needs', 'broken', 'it needs ' + needs.map(needText).join(' and '), needs.map(needFix).join(' ; '))); }
     steps.push(simulationStep(s, pages));
     if (readers) { return steps; } /* a connected client shows that the ports work; some devices take one client only, so leave them alone */
     let shut = await portsWhere(s, false);
     if (shut.length) { await sleep(3 * pollMs); shut = await portsWhere(s, false); } /* its page answers a moment before its other ports */
-    steps.push(shut.length ? step('ports', 'broken', 'nothing listens on port ' + shut.join(', '), 'if it has just started, wait a minute and check again. Otherwise look at simulator_log ' + s.id + ', then stop_simulator and start_simulator') : step('ports', 'ok', 'it listens on ' + s.ports.join(', ')));
-    if (s.portsMoved.length) { steps.push(step('moved ports', 'warning', s.portsMoved.map(m => 'port ' + m.from + ' was moved to ' + m.to).join(', ') + ' in Fuuz Kōjō', 'its device in Fuuz must use the new port')); }
+    if (shut.length) { steps.push(step('ports', 'broken', 'nothing listens on port ' + shut.join(', '), 'if it has just started, wait a minute and check again. Otherwise look at simulator_log ' + s.id + ', then stop_simulator and start_simulator')); }
+    else { steps.push(step('ports', 'ok', 'it listens on ' + s.ports.join(', '))); }
     return steps;
   }
 
@@ -174,9 +185,9 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
     const readers = pages.reduce((n, p) => n + p.clients, 0), publisher = s.needs.includes('broker') || pages.some(p => p.publisher);
     const steps = [
       ...(up ? await runningSteps(s, pages, readers) : [await stoppedStep(s)]),
-      gatewayStep(setup, { readers, tunnel }), ...(tunnel ? [tunnelStep(cloud, readers)] : []),
+      gatewayStep(setup, { readers, tunnel }), ...(tunnel ? [tunnelStep(cloud)] : []),
       tenantStep(tenant), ...(tenant && s.fuuz?.package ? [packageStep(s.fuuz, tenant)] : []),
-      ...(up ? [readingStep(pages, { publisher, tunnel, restart: setup.commands.restart })] : [])
+      ...(up ? [readingStep(pages, { readers, publisher, tunnel, portsMoved: s.portsMoved, restart: setup.commands.restart })] : [])
     ];
     return { simulator: s.id, ...verdict(s.title, steps, readers), steps };
   }

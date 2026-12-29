@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { simTools } from '../src/sim-tools.mjs';
 import { historianTools, timeOf, autoInterval, readOnlySql } from '../src/historian-tools.mjs';
 
+process.env.TZ = 'America/Detroit'; /* times without a zone are UTC, wherever this runs */
 const PKG = { package: 'Plant Sim Food', packageVersion: '1.2.0', installUrl: 'https://raw/x.fuuz', packageManagementUrl: 'https://acme.fuuz.app/pm', status: { state: 'installed', installed: '1.2.0', expected: '1.2.0', updateAvailable: false } };
 const SIM = { id: 'food', title: 'Food plant', state: 'running', ui: 7011, uiUrl: 'http://localhost:7011', ports: [7011, 4841], hosts: ['127.0.0.1'], instances: [], needs: [], setupNeeds: [], clashes: [], portsMoved: [], tenant: { id: 't', name: 'Acme' }, fuuz: PKG };
 const TENANT = { id: 't', name: 'Acme', host: 'acme.fuuz.app', gateway: null, active: true, hasApiKey: true, status: { connected: true } };
@@ -58,7 +59,7 @@ test('check_connection: says where it stops', async () => {
   await at({ sim: { state: 'stopped', clashes: [{ port: 4841, with: ['mes'] }] }, shut: [7011] }, 'simulator', /another program uses its port 4841 \(possibly mes\)/, /stop that program/);
   const failed = await at({ sim: { state: 'failed' }, shut: [7011, 4841], log: 'old error\n--- start\nError: no disk\n    at main (x.js:1)\n' }, 'simulator', /Its log ends with: Error: no disk$/, /fix what the log says/);
   assert.doesNotMatch(failed.summary, /old error|at main/, 'only the last start, no stack trace');
-  await at({ clients: 0, sim: { needs: ['broker'], setupNeeds: [{ kind: 'broker', ok: false, port: 1883, up: 'BROKER UP' }] } }, 'needs', /MQTT broker on port 1883/, /BROKER UP/);
+  await at({ clients: 0, sim: { needs: ['broker'], setupNeeds: [{ kind: 'broker', ok: false, port: 1883, up: 'NET\nBROKER UP', file: 'broker.yml' }] } }, 'needs', /MQTT broker on port 1883/, /NET ; BROKER UP, in the folder with broker\.yml/);
   await at({ clients: 0, faults: [{ target: 'device', type: 'commLoss' }] }, 'simulation', /commLoss/, /clear it/);
   await at({ clients: 0, device: { running: false } }, 'simulation', /controller is stopped/, /set it to run/);
   await at({ clients: 0, shut: [4841] }, 'ports', /port 4841$/, /simulator_log food/);
@@ -68,6 +69,8 @@ test('check_connection: says where it stops', async () => {
   await at({ clients: 0, gateway: { container: { status: 'exited', running: false }, ui: { up: false } } }, 'gateway', /is exited/, /LOGS/);
   await at({ clients: 0, sim: { fuuz: { ...PKG, status: { state: 'not-installed' } } } }, 'Fuuz package', /not installed in Acme/, /https:\/\/raw\/x\.fuuz/);
   await at({ clients: 0, sim: { fuuz: { ...PKG, status: { state: 'failed', error: 'flow clash' } } } }, 'Fuuz package', /flow clash/, /Package Management/);
+  await at({ clients: 0, sim: { portsMoved: [{ from: 102, to: 4841 }] } }, 'reading', /moved port 102 to 4841/, /set the new port on its device/);
+  await at({ device: { running: false }, faults: [{ target: 'device', type: 'latency' }] }, 'simulation', /controller is stopped/, /set it to run/);
   await at({ clients: 0 }, 'reading', /nothing reads it/, /RESTART/);
 });
 
@@ -83,7 +86,8 @@ test('check_connection: what does not stop the data is no break', async () => {
   const tunnel = await world({ ...off, clients: 0, cloud: cloud(cf) }).check();
   assert.deepEqual([tunnel.stopsAt, tunnel.works, status(tunnel, 'cloud tunnel'), status(tunnel, 'gateway')], [null, null, 'ok', 'unknown']);
   const dead = await world({ clients: 0, cloud: cloud({ ...cf, state: 'failed', connected: false, error: 'bad token' }) }).check();
-  assert.match(dead.stopsAt + ' ' + dead.summary, /cloud tunnel.*bad token/);
+  assert.match(status(dead, 'cloud tunnel') + ' ' + dead.summary, /warning .*bad token/, 'the gateway may read it without the tunnel');
+  assert.match((await world({ clients: 0, cloud: { ...cloud(cf), base: null } }).check()).summary, /no public address/);
   assert.match((await world({ clients: 0, cloud: cloud({ public: false, state: 'running', note: 'Local only' }) }).check()).summary, /Local only/);
   const both = await world({ cloud: cloud(cf, { running: false }) }).check();
   assert.deepEqual([both.works, status(both, 'cloud tunnel')], [true, 'warning'], 'the gateway reads it without the tunnel');
@@ -104,7 +108,7 @@ test('check_connection: polled protocols, faults that only disturb, instances, m
   const two = (await world({ sim: { instances } }).check()).steps.find(s => s.step === 'reading');
   assert.match(two.status + ': ' + two.detail, /warning: nothing reads B now; A is read/);
   assert.equal((await world({ clients: 0, sim: { instances } }).check()).stopsAt, 'reading');
-  assert.equal(status(await world({ clients: 0, sim: { portsMoved: [{ from: 4840, to: 4841 }] } }).check(), 'moved ports'), 'warning');
+  assert.match((await world({ sim: { instances } }).check()).summary, /nothing reads B/, 'also in the short answer');
   const denied = { docker: { installed: true, running: false, error: 'permission denied while trying to connect' }, network: null, container: null };
   assert.equal(status(await world({ gateway: denied }).check(), 'gateway'), 'ok', 'the page answers, whoever may ask Docker');
   assert.match((await world({ clients: 0, gateway: { ...denied, ui: { up: false } } }).check()).fix, /docker group/);
@@ -112,7 +116,9 @@ test('check_connection: polled protocols, faults that only disturb, instances, m
   assert.deepEqual([starting.stopsAt, status(starting, 'simulator')], [null, 'warning']);
   const foreign = world({ sim: { state: 'running-elsewhere' } });
   for (const p of ['fuuz/status', 'device', 'faults', 'meta']) { delete foreign.routes['http://127.0.0.1:7011/api/' + p]; }
-  assert.match((await foreign.check()).steps.find(s => s.step === 'simulation').detail, /not like a simulator/);
+  assert.match((await foreign.check()).summary, /not like a simulator/);
+  for (const p of ['fuuz/status', 'device', 'faults', 'meta']) { foreign.routes['http://127.0.0.1:7011/api/' + p] = () => ({}); }
+  assert.match((await foreign.check()).summary, /not like a simulator/, 'a program that answers JSON to anything');
 });
 
 test('check_connection: the engine, everything at once, and an unknown simulator', async () => {
@@ -141,6 +147,9 @@ test('start_simulator waits until it runs, and says why it does not; stop_simula
   w.next = 'starting';
   w.sims[0].state = 'stopped';
   assert.match((await w.tools.start_simulator.run({ simulator: 'food' })).note, /still starting/);
+  w.onPost = () => { w.sims[0].state = 'stopped'; setTimeout(() => { w.sims[0].state = 'running'; }, 10); return { preparing: true, needs: ['npm ci'] }; };
+  w.sims[0].state = 'stopped';
+  assert.equal((await w.tools.start_simulator.run({ simulator: 'food' })).state, 'running', 'stopped for a moment while it is prepared');
   w.sims[0].state = 'running-elsewhere';
   await assert.rejects(w.tools.stop_simulator.run({ simulator: 'food' }), /outside Fuuz Kōjō/);
 });
@@ -181,11 +190,11 @@ test('simulator_values and simulator_log', async () => {
 
 /* ── the historian ── */
 
-function historian({ state = 'running', answer = q => (q.includes('count(*)') ? [{ n: 0 }] : []) } = {}) {
+function historian({ state = 'running', hfPort = 7127, answer = q => (q.includes('count(*)') ? [{ n: 0 }] : []) } = {}) {
   const sql = [];
   const fetch = async (url, init = {}) => {
     if (url === 'http://h/api/hub/sims') { return Response.json({ sims: state ? [{ id: 'historian', state, ui: 7124 }] : [] }); }
-    if (url === 'http://127.0.0.1:7124/api/status') { return Response.json({ state: 'running', ok: true, influxdb: { url: 'http://localhost:9999', port: 9999 }, hfPort: 7127 }); }
+    if (url === 'http://127.0.0.1:7124/api/status') { return Response.json({ state: 'running', ok: true, influxdb: { url: 'http://localhost:9999', port: 9999 }, hfPort }); }
     if (url === 'http://127.0.0.1:7127/tags') { return Response.json([{ site: 'S', asset: 'CV', tag: 'CV/VibX', unit: 'mm/s', description: 'vibration' }]); }
     assert.equal(url, 'http://127.0.0.1:9999/api/v3/query_sql', 'the moved port, and only the route that cannot write');
     const { db, q } = JSON.parse(init.body);
@@ -207,7 +216,9 @@ test('historian: times, intervals and the read-only guard', () => {
   assert.equal(readOnlySql('SELECT 1;', 5), 'SELECT 1\nLIMIT 5');
   assert.equal(readOnlySql('select a from t limit 9', 5), 'SELECT * FROM (select a from t limit 9\n) AS q LIMIT 5');
   assert.equal(readOnlySql('SHOW TABLES', 5), 'SHOW TABLES');
-  assert.equal(readOnlySql('-- the newest\nSELECT 1 -- no limit', 5), 'SELECT 1 -- no limit\nLIMIT 5');
+  assert.equal(readOnlySql('-- the newest\nSELECT 1 -- no limit', 5), 'SELECT 1\nLIMIT 5');
+  assert.equal(readOnlySql('SELECT 1; -- done', 5), 'SELECT 1\nLIMIT 5');
+  assert.match(readOnlySql("SELECT a FROM t WHERE a = 'x--y' LIMIT 3", 5), /'x--y' LIMIT 3\n\) AS q LIMIT 5$/);
   for (const q of ['DELETE FROM events', 'DROP TABLE events', ' insert into t values (1)', 'COPY (SELECT 1) TO x']) { assert.throws(() => readOnlySql(q, 5), /read-only/); }
 });
 
@@ -219,6 +230,9 @@ test('historian_history: one tag with statistics, quotes escaped; the raw table 
   assert.ok(h.sql.every(q => q.includes("tag = 'CV/O''x'")), h.sql[0]);
   await assert.rejects(historian().t.historian_history.run({ tag: 'CV/VibY' }), /no tag CV\/VibY.*Similar: CV\/VibX/);
   await assert.rejects(historian({ answer: q => (q.includes('stddev') ? [stats, { ...stats, site: 'T' }] : []) }).t.historian_history.run({ tag: 'x' }), /give the site: S CV, T CV/);
+  const old = historian({ hfPort: null, answer: q => (q.includes('count(*)') ? [{ n: 5, a: '2026-12-28T00:00:00', b: '2026-12-29T00:00:00' }] : []) });
+  await assert.rejects(old.t.historian_history.run({ tag: 'x', from: '2026-12-01', to: '2026-12-02' }), e => e.code === 'NO_DATA' && /holds 2026-12-28T00:00:00Z to/.test(e.message));
+  assert.ok(!old.sql.some(q => q.startsWith('historian_raw')), 'no raw table without the 10 Hz feeder');
   await assert.rejects(historian().t.historian_history.run({ tag: 'x', interval: '5 min' }), /interval must look like/);
   await assert.rejects(historian().t.historian_history.run({ tag: 'x', from: '-1h', to: '-2h' }), /from must be before/);
 });
