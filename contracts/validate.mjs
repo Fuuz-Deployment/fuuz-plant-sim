@@ -16,7 +16,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { parse, identifiers, compile } from './lib/expr.mjs';
-import { loadCatalog, resolvePlant, includedKeys, MACHINE_LEVELS, MODULE_LEVELS, STATES } from './lib/resolve.mjs';
+import { loadCatalog, catalogProblems, resolvePlant, includedKeys, MACHINE_LEVELS, MODULE_LEVELS, STATES } from './lib/resolve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
@@ -42,7 +42,12 @@ export function validateAll({ root = ROOT, only = null } = {}) {
   const err = (where, msg) => report.errors.push(where + ': ' + msg);
   const warn = (where, msg) => report.warnings.push(where + ': ' + msg);
   const raw = f => JSON.parse(fs.readFileSync(f, 'utf8'));
-  for (const c of cat.conflicts || []) { err(c.kind + ' ' + c.id, c.file + ' uses an id that ' + c.existing + ' already has: pick another id'); }
+  /* files that did not load, and ids used twice. Checking one plant: only what is wrong with that one */
+  const mine = c => !only || (c.kind === 'profile' && c.id === only);
+  for (const c of (cat.problems || []).filter(mine)) { err(c.kind + ' ' + c.id, c.file + ': ' + c.message); }
+  for (const c of cat.conflicts.filter(x => mine(x) && !cat.problems.some(p => p.file === x.file))) { err(c.kind + ' ' + c.id, c.file + ' uses an id that ' + c.existing + ' already has: pick another id'); }
+  /* checking one plant: of the archetypes, only those it uses */
+  const uses = only ? JSON.stringify(cat.profiles.get(only)?.tree || []) : null;
   const schemaErrors = (v, where) => (v.errors || []).forEach(e => err(where, 'schema ' + (e.instancePath || '/') + ' ' + e.message + (e.params && e.params.additionalProperty ? ' (' + e.params.additionalProperty + ')' : '')));
 
   /* expression check: parses, and every identifier is a known root (and, where checkable, a known name) */
@@ -83,6 +88,7 @@ export function validateAll({ root = ROOT, only = null } = {}) {
 
   /* ── archetypes ── */
   for (const a of cat.archetypes.values()) {
+    if (uses !== null && !uses.includes('"archetype":"' + a.id + '"')) { continue; }
     const where = 'archetype ' + a.id;
     const data = raw(a._file);
     if (!vArch(data)) { schemaErrors(vArch, where); continue; }

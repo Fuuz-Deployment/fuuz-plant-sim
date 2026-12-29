@@ -17,12 +17,14 @@ export default function Plant() {
 }
 
 const SIZE_ORDER = ['S', 'M', 'L'];
+const PROBLEM_KIND = { profile: 'Plant', archetype: 'Machine type', binding: 'Binding', catalogue: 'Plant list' };
 const sizesOf = t => SIZE_ORDER.filter(s => t?.sizes?.[s]);
 
 /* ── catalogue ─────────────────────────────────────────────────────────────────────────────── */
 function Catalog() {
   const { types, plant, go } = useConsole();
   const list = types.data || [];
+  const problems = usePoll(() => sim.plantProblems(), []).data || [];
   return (
     <>
       <div className="page-head">
@@ -33,6 +35,16 @@ function Catalog() {
       </div>
       <ActivePlantPanel />
       <div className="section-title">Plant types</div>
+      {problems.length ? (
+        <div style={{ marginBottom: 16 }}><Banner kind="warn">
+          <div>
+            <b>{problems.length === 1 ? 'One of your own files cannot be used.' : problems.length + ' of your own files cannot be used.'}</b> Correct or remove {problems.length === 1 ? 'it' : 'them'} in your plants folder. Everything else works as usual.
+            <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>
+              {problems.map((p, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}><b>{PROBLEM_KIND[p.kind] || p.kind}{p.id ? ' ' + p.id : ''}</b>: {p.message}{p.file ? <div className="faint mono" style={{ fontSize: 12 }}>{p.file}</div> : null}</li>)}
+            </ul>
+          </div>
+        </Banner></div>
+      ) : null}
       {types.error && !types.data ? <Banner kind="error">{describeError({ message: types.error })}</Banner> : null}
       {!types.data && !types.error ? <div className="type-grid">{[0, 1, 2].map(i => <div key={i} className="card skeleton" style={{ height: 260 }} />)}</div> : null}
       <div className="type-grid">
@@ -51,6 +63,7 @@ function Catalog() {
                 {t.custom ? <Badge kind="custom" title="Your own plant type, from your plants folder">Custom</Badge> : null}
                 {t.bound ? <Badge kind="bound" title="Has a binding to mesIsa95 Equipment codes">Bound</Badge>
                   : <Badge kind="unbound" title="No binding file yet: codes are profile keys">Unbound</Badge>}
+                {t.error ? <Badge kind="proposed" title={t.error}>Needs correcting</Badge> : null}
                 <Badge kind="neutral" title="Unit of work">{t.unitOfWork?.label || t.unitOfWork?.kind}</Badge>
               </div>
               <table className="dense sizes-table" aria-label={t.name + ' sizes'}>
@@ -86,7 +99,8 @@ function ActivePlantPanel() {
   if (!plant) {
     return health.error
       ? <Banner kind="error">{describeError({ message: health.error })}</Banner>
-      : <Banner kind="info">No plant is active. Pick a plant type below and apply it.</Banner>;
+      : health.data?.plantError ? <Banner kind="error">{health.data.plantError}</Banner>
+        : <Banner kind="info">No plant is active. Pick a plant type below and apply it.</Banner>;
   }
   const c = detail.data?.counts;
   return (

@@ -102,7 +102,7 @@ export async function run(argv, io = {}) {
       fetch: io.fetch || globalThis.fetch
     };
     const res = await cmd.run(ctx);
-    if (opts.json) { out(JSON.stringify({ ok: res.exit === undefined || res.exit === EXIT.OK, command: name, data: res.data, ...(res.error ? { error: res.error } : {}) }, null, 2)); }
+    if (opts.json) { out(JSON.stringify({ ok: res.exit === undefined || res.exit === EXIT.OK, command: name, data: res.data, ...(res.error ? { error: res.error } : {}), ...(res.problems ? { problems: res.problems } : {}) }, null, 2)); }
     else { out(res.text ?? JSON.stringify(res.data, null, 2)); }
     return res.exit ?? EXIT.OK;
   } catch (e) {

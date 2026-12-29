@@ -18,6 +18,7 @@ import { parseArgs } from 'node:util';
 import { pathToFileURL } from 'node:url';
 import { PlantOpcua } from '../../sim/src/opcua.mjs';
 import { LiveSim } from '../../sim/src/live.mjs';
+import { plantProblems } from '../../sim/src/plant.mjs';
 import { createApi } from '../../sim/src/api.mjs';
 import { run as runCli, COMMANDS, helpText as cliHelp } from '../../cli/src/cli.mjs';
 import { serveMcp, TOOLS, loadSkills, DEFAULT_SKILLS, PROTOCOL_VERSIONS, MODERN_VERSIONS, SKILLS_EXTENSION } from '../../cli/src/mcp.mjs';
@@ -394,7 +395,7 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
         skills: loadSkills(DEFAULT_SKILLS).map(k => ({ name: k.name, uri: k.uri, description: k.frontmatter.description, body: k.body })) }),
       logs: () => ring.slice(),
       about: () => ({ home, plantsDir, exe: exe || null, node: process.version, platform: process.platform + '-' + process.arch, ports, log: process.platform === 'win32' ? null : path.join(home, 'fuuz-sim.log') }),
-      engine: () => (sim ? { running: true, plant: sim.health().plant || null, opcua: endpointUrl(), api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
+      engine: () => (sim ? { running: true, plant: sim.health().plant || null, plantError: sim.health().plantError || null, problems: plantProblems(roots), opcua: endpointUrl(), api: 'http://localhost:' + ports.api, console: 'http://localhost:' + ports.console + '/console' }
         : { running: false, error: engineError, ports })
     })
   };
@@ -420,6 +421,8 @@ async function serve({ home, runtimeDir, roots, plantsDir, exe, launch, argv }) 
   process.on('SIGTERM', () => stop('SIGTERM'));
   /* Windows: the console window closed */
   process.on('SIGHUP', () => stop('SIGHUP'));
+  /* what started fuuz-sim is gone and nobody reads its output: go on without it. Unhandled, each write's EPIPE would be logged, which writes again, for ever */
+  for (const out of [process.stdout, process.stderr]) { out.on('error', () => {}); }
   process.on('uncaughtException', e => log('[fuuz-sim] uncaught: ' + (e.stack || e.message)));
   process.on('unhandledRejection', e => log('[fuuz-sim] unhandled rejection: ' + (e?.stack || e)));
   /* logs stay small while everything runs for days */

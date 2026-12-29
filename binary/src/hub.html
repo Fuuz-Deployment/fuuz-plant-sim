@@ -427,7 +427,7 @@ function renderShell(r) {
   put($('crumbs'), crumbs.map(([h, l], i) => i === crumbs.length - 1 ? '<span class="cur">' + esc(l) + '</span>' : h ? '<a href="' + h + '">' + esc(l) + '</a>' : esc(l)).join('<span class="s">/</span>'));
 
   const e = D.info?.engine, list = sims(), up = list.filter(isUp).length;
-  $('chip-engine').innerHTML = '<span class="dot ' + (e ? (e.running ? 'on' : 'bad') : '') + '"></span>Engine ' + (e ? (e.running ? (e.plant ? esc(e.plant.type + ' ' + e.plant.size) : 'running') : 'not running') : '…');
+  $('chip-engine').innerHTML = '<span class="dot ' + (e ? (e.running ? 'on' : 'bad') : '') + '"></span>Engine ' + (e ? (e.running ? (e.plantError ? 'plant stopped' : e.plant ? esc(e.plant.type + ' ' + e.plant.size) : 'running') + (e.problems?.length ? ' · ' + e.problems.length + (e.problems.length === 1 ? ' file' : ' files') + ' to correct' : '') : 'not running') : '…');
   $('chip-sims').innerHTML = '<span class="dot ' + (up ? 'on' : '') + '"></span>' + up + ' of ' + list.length + ' simulators running';
   const at = activeTenant(), tone = tenantTone(at), many = tenants().length > 1;
   const tb = $('tenant'), open = $('tmenu').classList.contains('open');
@@ -681,7 +681,10 @@ const RENDER = {
       return cardFrame(r, head, '<h2>OPC UA endpoint for the Fuuz gateway</h2>' + copyBox(e.opcua.replace(/\/\/[^:/]+/, '//host.docker.internal')) + '<p class="sub2">The gateway runs in Docker and reaches this computer by that name.</p><h2>For other OPC UA clients</h2>' + copyBox(e.opcua) + '<h2>Control API</h2>' + copyBox(e.api) +
         '<p class="sub2">The console lists the tag paths of the running plant.</p>');
     }
-    return cardFrame(r, head, '<dl class="kv"><dt>Plant</dt><dd>' + (e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'none yet: <a href="/console#plant" target="_blank" rel="noopener">pick one</a>') + '</dd>' +
+    const bad = e.problems || [];
+    const warn = (e.plantError ? '<p class="lead"><span class="pill err">Stopped</span> ' + esc(e.plantError) + '</p>' : '') + (bad.length ? '<h2>Your own files that cannot be used</h2><p class="lead">Correct or remove them in your plants folder. Everything else works as usual.</p><ul>' +
+      bad.map(p => '<li><b>' + esc(({ profile: 'Plant', archetype: 'Machine type', binding: 'Binding' }[p.kind] || 'Plant list') + (p.id ? ' ' + p.id : '')) + '</b>: ' + esc(p.message) + (p.file ? '<div class="sub2"><code>' + esc(p.file) + '</code></div>' : '') + '</li>').join('') + '</ul>' : '');
+    return cardFrame(r, head, warn + '<dl class="kv"><dt>Plant</dt><dd>' + (e.plant ? esc(e.plant.type) + ' · size ' + esc(e.plant.size) : 'none yet: <a href="/console#plant" target="_blank" rel="noopener">pick one</a>') + '</dd>' +
       '<dt>OPC UA</dt><dd><code>' + esc(e.opcua) + '</code></dd><dt>Control API</dt><dd><code>' + esc(e.api) + '</code></dd><dt>Console</dt><dd><a href="/console" target="_blank" rel="noopener">' + esc(e.console) + '</a></dd></dl>');
   },
 
