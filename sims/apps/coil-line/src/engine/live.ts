@@ -22,6 +22,7 @@ import { Engine, seqBaseFor } from './engine.ts';
 import { loadPlant, previewOf, readState, writeState } from './plant.ts';
 import { IlpQueue, truthLine, commandLine } from './ilp.ts';
 import { iso } from './util.ts';
+import { ScanTiming } from '@fuuz-sims/sdk';
 import { applyDdl } from './backfill.ts';
 import type { BackfillStatus } from './backfill.ts';
 import type { LoadedPlant } from './plant.ts';
@@ -44,8 +45,8 @@ function tunablesOf(body: { timeFactor?: unknown; faultRate?: unknown; noise?: u
   return tun;
 }
 
-/* the sim clock: the core's device.timeFactor / device.run (bridge.ts), or ownClock() */
-export interface Clock { timeFactor(): number; setTimeFactor(x: number): void; paused(): boolean; setPaused(b: boolean): void }
+/* the sim clock and how evenly it runs: the core's device.timeFactor / run / irregularity (bridge.ts), or ownClock() */
+export interface Clock { irregularity(): number; timeFactor(): number; setTimeFactor(x: number): void; paused(): boolean; setPaused(b: boolean): void }
 export interface LiveHooks { onApply?: (engine: Engine, prev: Engine | null) => void; endpointUrl?: () => string | null }
 /* the plant the core config asks for (and the first-boot defaults) */
 export interface Selection { type?: string; size?: string; seed?: unknown; timeFactor?: unknown }
@@ -60,7 +61,7 @@ type PlantBody = Body<'plant'> & { modes?: unknown };
 /* a stand-alone clock (tests, or a LiveSim without the core) */
 export function ownClock(timeFactor: unknown = 1): Clock {
   const c = { tf: clamp(Number(timeFactor) || 1, 0.1, 600), p: false };
-  return { timeFactor: () => c.tf, setTimeFactor: x => { c.tf = x; }, paused: () => c.p, setPaused: b => { c.p = !!b; } };
+  return { irregularity: () => 0, timeFactor: () => c.tf, setTimeFactor: x => { c.tf = x; }, paused: () => c.p, setPaused: b => { c.p = !!b; } };
 }
 
 export class LiveSim {
@@ -73,6 +74,7 @@ export class LiveSim {
   clock: Clock;
   hooks: LiveHooks;
   engine: Engine | null;
+  scan: ScanTiming | null = null;
   loaded: LoadedPlant | null;
   sel: Sel | null;
   tun: { faultRate: number; noise: number };
@@ -144,7 +146,8 @@ export class LiveSim {
     /* bounded catch-up: at most ~40 ms of stepping per call */
     const e = this.engine;
     let steps = 0;
-    while (e.now + e.stepMs <= this.target) {
+    e.tun.irregularity = this.clock.irregularity();
+    while (e.now + e.stepMs + this.scan!.lateBy(e.now, e.stepMs) <= this.target) {   /* values never reach a gateway on the dot */
       e.step(); steps++;
       if ((steps & 63) === 0 && performance.now() - c0 > 40) { break; }
     }
@@ -197,12 +200,13 @@ export class LiveSim {
     const startMs = resumeAt ?? Date.now();
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.ts) */
     const engine = new Engine(loaded.plant, {
-      seed, startMs, profile: loaded.profile, faultRate: this.tun.faultRate, noise: this.tun.noise, modes,
+      seed, startMs, profile: loaded.profile, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.clock.irregularity(), modes,
       autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
     });
     const prev = { engine: this.engine, loaded: this.loaded, sel: this.sel, target: this.target };
     const sel: Sel = { type: loaded.plant.plantType, size, seed, appliedAt: appliedAt || iso(Date.now()), startSimTime: iso(engine.startMs), modes };
     this.engine = engine; this.loaded = loaded; this.sel = sel; this.target = engine.now;
+    this.scan = new ScanTiming(engine.rng.fork('live'), () => this.clock.irregularity());
     /* core tags and the OPC UA address space first: if they cannot be built, the previous plant stays active */
     try { this.hooks.onApply?.(engine, prev.engine); }
     catch (e) {
@@ -365,7 +369,7 @@ export class LiveSim {
     const w = new Worker(new URL('./backfill-worker' + extname(import.meta.url), import.meta.url), {
       workerData: {
         plantRoot: this.root, type: sel.type, size: sel.size, seed: sel.seed,
-        faultRate: this.tun.faultRate, noise: this.tun.noise, modes: Object.fromEntries(e.machines.map(m => [m.code, m.mode])),
+        faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.clock.irregularity(), modes: Object.fromEntries(e.machines.map(m => [m.code, m.mode])),
         from, to, truth: body.truth !== false, chunkHours: body.chunkHours ?? 6, qdb: this.qdbHttp, scenarios: Array.isArray(body.scenarios) ? body.scenarios : []
       }
     });

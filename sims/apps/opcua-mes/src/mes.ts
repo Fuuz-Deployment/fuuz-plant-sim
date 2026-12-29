@@ -13,7 +13,7 @@
  * mesNow() = start epoch + simulated ms, so durations stay consistent under time acceleration
  * (at timeFactor 1 it is real time).
  */
-import type { Rng } from '@fuuz-sims/sdk';
+import type { Pace, Rng } from '@fuuz-sims/sdk';
 import type { SavedJobs } from './schemas.ts';
 
 export const STATE = { NotAllowedToStart: 1, AllowedToStart: 2, Running: 3, Interrupted: 4, Ended: 5, Aborted: 6 } as const;
@@ -93,6 +93,8 @@ export interface MesOptions {
   settings: () => Record<string, unknown>;
   now: () => number;
   startEpoch?: number;
+  /* the process clock of a work center; none = exact */
+  pace?: (wc: string) => Pace;
   onEvent?: (kind: MesEventKind, job: Job | null, info?: MesEventInfo) => void;
 }
 
@@ -112,6 +114,7 @@ export class Mes {
   shift: Shift | null = null;
   shortage = new Set<string>();            /* work center ids with a material shortage */
   dbOffline = false;
+  pace: Map<string, Pace>;                 /* each work center's process clock (core irregular.ts) */
 
   /*
    * cfg = { workCenters: [{ id, name, kind, idealRatePerMin, scrapRate, items: [itemIds], mtbfMin, mttrMin }],
@@ -123,6 +126,7 @@ export class Mes {
     this.cfg = cfg;
     this.rng = opts.rng;
     this.settings = opts.settings;
+    this.pace = new Map(opts.pace ? cfg.workCenters.map(w => [w.id, opts.pace!(w.id)]) : []);
     this.simNow = opts.now;
     this.startEpoch = opts.startEpoch ?? Date.now();
     this.onEvent = opts.onEvent || (() => {});
@@ -386,7 +390,7 @@ export class Mes {
       /* producing */
       w.shift.runS += dt; job.runS += dt;
       const perf = Math.min(1.05, Math.max(0.5, 0.9 + 0.05 * this.rng.normal()));
-      const made = (num(w.idealRatePerMin, 60) / 60) * dt * perf;
+      const made = (num(w.idealRatePerMin, 60) / 60) * (this.pace.get(w.id)?.advance(dt) ?? dt) * perf;
       job._acc = (job._acc || 0) + made;
       const n = Math.floor(job._acc);
       if (n > 0) {

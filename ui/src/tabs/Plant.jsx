@@ -299,13 +299,18 @@ function TreeRow({ n, depth, expandable, expanded, onToggle, summary }) {
   );
 }
 
+/* the simulators' four settings; the API takes any number from 0 to 2 */
+const IRREGULARITY = [[0, 'Off'], [0.5, 'Low'], [1, 'Normal'], [2, 'High']];
+
 /* ── apply ─────────────────────────────────────────────────────────────────────────────────── */
 function ApplyPanel({ id, size, name, counts, isActive }) {
   const { plant, typeName, health, reloadHealth, go } = useConsole();
   const [seed, setSeed] = useState(() => (plant?.seed ?? 20261004));
   const [tf, setTf] = useState(() => health.data?.timeFactor ?? 1);
+  const [irregularity, setIrregularity] = useState('');   /* '' until the running value is known: then it stays as it is */
   const [confirm, setConfirm] = useState(false);
   const [phase, setPhase] = useState({ s: 'idle' });
+  useEffect(() => { sim.params().then(p => setIrregularity(x => (x === '' ? p.irregularity ?? '' : x))).catch(() => {}); }, []);
 
   const seedValid = seed === '' || /^\d{1,10}$/.test(String(seed));
   const tfNum = Number(tf);
@@ -317,6 +322,7 @@ function ApplyPanel({ id, size, name, counts, isActive }) {
     try {
       const body = { type: id, size, timeFactor: tfNum };
       if (seed !== '') { body.seed = Number(seed); }
+      if (irregularity !== '') { body.irregularity = irregularity; }
       const r = await sim.applyPlant(body);
       /* 202: the sim stops the engine and rebuilds the address space; wait until /health says so */
       const until = Date.now() + 30000;
@@ -349,6 +355,14 @@ function ApplyPanel({ id, size, name, counts, isActive }) {
         <div className="field" style={{ flex: '1 1 100px' }}>
           <label htmlFor="tf">Time factor</label>
           <input id="tf" className="input num" type="number" min="0.1" max="600" step="any" value={tf} onChange={e => setTf(e.target.value)} aria-invalid={!tfValid} />
+        </div>
+        <div className="field" style={{ flex: '1 1 140px' }}>
+          <label htmlFor="irregularity">Irregularity</label>
+          <select id="irregularity" className="select" value={String(irregularity)} title="Uneven cycles, short waits and late samples, as on a real line. Off keeps exact time."
+                  onChange={e => setIrregularity(Number(e.target.value))}>
+            {IRREGULARITY.some(([v]) => v === irregularity) ? null : <option value={String(irregularity)}>{irregularity === '' ? 'As it is' : '×' + irregularity}</option>}
+            {IRREGULARITY.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
         </div>
       </div>
       {!seedValid ? <span style={{ color: 'var(--bad)', fontSize: 12 }}>Seed is a whole number (or empty for random).</span> : null}

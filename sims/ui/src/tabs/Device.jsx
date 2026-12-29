@@ -8,6 +8,9 @@ import {
   useAction, fmtDuration, isEnterprise
 } from '../components.jsx';
 
+/* device.irregularity (sims/core/src/irregular.ts) */
+const IRREGULARITY = [['off', 'Off'], ['low', 'Low'], ['normal', 'Normal'], ['high', 'High']].map(([value, label]) => ({ value, label }));
+
 /* a label / value list (endpoint facts, uptime) */
 function Facts({ rows }) {
   return (
@@ -78,14 +81,14 @@ export default function Device({ state, refresh, notify, onError }) {
   const [form, setForm] = useState(null);
   const [groups, setGroups] = useState(state.groups);
 
-  useEffect(() => { setForm({ name: d.name, description: d.description || '', identity: { ...(d.identity || {}) }, updateMs: d.updateMs, timeFactor: d.timeFactor }); }, [d.name, d.description, JSON.stringify(d.identity), d.updateMs, d.timeFactor]);
+  useEffect(() => { setForm({ name: d.name, description: d.description || '', identity: { ...(d.identity || {}) }, updateMs: d.updateMs, timeFactor: d.timeFactor, irregularity: d.irregularity }); }, [d.name, d.description, JSON.stringify(d.identity), d.updateMs, d.timeFactor, d.irregularity]);
   useEffect(() => { setGroups(state.groups); }, [JSON.stringify(state.groups)]);
   if (!form) { return null; }
 
   const idFields = meta.identityFields?.length ? meta.identityFields : Object.keys(form.identity).map(k => ({ key: k, label: k, type: 'text' }));
-  const dirty = form.name !== d.name || form.description !== (d.description || '') || JSON.stringify(form.identity) !== JSON.stringify(d.identity || {}) || +form.updateMs !== d.updateMs || +form.timeFactor !== d.timeFactor;
+  const dirty = form.name !== d.name || form.description !== (d.description || '') || JSON.stringify(form.identity) !== JSON.stringify(d.identity || {}) || +form.updateMs !== d.updateMs || +form.timeFactor !== d.timeFactor || form.irregularity !== d.irregularity;
   const save = () => run(async () => {
-    await api('PUT', '/api/device', { name: form.name, description: form.description, identity: form.identity, updateMs: +form.updateMs, timeFactor: +form.timeFactor });
+    await api('PUT', '/api/device', { name: form.name, description: form.description, identity: form.identity, updateMs: +form.updateMs, timeFactor: +form.timeFactor, irregularity: form.irregularity });
     notify('Device saved');
   });
   const setRun = r => run(async () => { await api('PUT', '/api/device', { run: r }); notify(r === 'run' ? 'Controller running' : 'Controller stopped: values frozen'); });
@@ -155,6 +158,7 @@ export default function Device({ state, refresh, notify, onError }) {
             <FormGrid min={180}>
               <TextIn label="Default update rate (ms)" hint="Tags without their own rate or group" type="number" inputProps={{ min: 50, step: 50 }} value={form.updateMs} onChange={e => setForm({ ...form, updateMs: e.target.value })} />
               <TextIn label="Time acceleration (×)" hint="1 = real time; 60 = a minute per second" type="number" inputProps={{ min: 0.01, step: 'any' }} value={form.timeFactor} onChange={e => setForm({ ...form, timeFactor: e.target.value })} />
+              <SelectIn label="Irregularity" hint="Uneven cycles, short waits, late values, as in a real plant. Off is exact time" value={form.irregularity || 'off'} options={IRREGULARITY} onChange={e => setForm({ ...form, irregularity: e.target.value })} />
             </FormGrid>
             <SectionTitle>Rate groups</SectionTitle>
             <Box role="table" aria-label="Rate groups" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.4fr) 92px 44px 32px', gap: '8px 8px', alignItems: 'center' }}>

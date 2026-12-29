@@ -108,6 +108,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta: { ...meta, endpoints: sim => endpointsFor(e, sim) },
+    equipment: { unit: 'cnc', kind: 'machining' },
     ...overrides
   });
   const dataDir = e.agentDir || (fs.existsSync('/data') ? '/data/agent' : path.join(os.tmpdir(), `mtconnect-cnc-${process.pid}`));

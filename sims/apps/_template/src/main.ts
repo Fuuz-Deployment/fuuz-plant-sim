@@ -46,6 +46,7 @@ export async function main(overrides: MainOverrides = {}): Promise<SimContext & 
     defaultPreset: 'example-device',
     validateAddress,
     meta,
+    equipment: { unit: 'cell', kind: 'process' },   /* its kind of machine; a function of the tag when there are several (core API.md, Irregularity) */
     ...overrides
   });
   const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? PROTOCOL_PORT });

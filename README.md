@@ -39,6 +39,9 @@ It reads `OPCUA_PORT` (4850), `CONTROL_PORT` (4851), `STATE_FILE` (the saved pla
 the OPC UA endpoint advertises, comma list), `QDB_HTTP` (QuestDB's HTTP address, e.g. `http://localhost:9000`, for
 sim_truth and backfill) and `SIM_HOST_LABEL` / `SIM_HOST_DESCRIPTION` (the console's host banner).
 
+Its machines keep time like real ones: cycles run long and short, and samples arrive unevenly. `POST /params
+{"irregularity": 0}` gives exact time, 2 the most ([contracts/control-api.md](contracts/control-api.md)).
+
 The edge stack around it runs in Docker and reaches the engine at `host.docker.internal`:
 ```bash
 cd docker && cp .env.example .env

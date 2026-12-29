@@ -66,6 +66,10 @@ function inRecurring<E extends Recurring>(list: readonly E[] | undefined, m: num
   return null;
 }
 
+/* No two batches take the same time over their steps: how far batch n is ahead of (or behind) the profile at `phase`.
+   It starts and ends on time, so the batches stay on their schedule; 5 % of the cycle at most, in between. */
+const ownTiming = (key: number, n: number, phase: number, cycle: number): number => 0.1 * cycle * (u01(key ^ 0x5bd1e9, n) - 0.5) * Math.sin(Math.PI * phase / cycle);
+
 export function createModel({ catalog, seed = '20261203' }: { catalog: Pick<Catalog, 'tags'>; seed?: string | number }) {
   const S = String(seed);
   const assets = new Map<string, AssetModel>();
@@ -144,17 +148,18 @@ export function createModel({ catalog, seed = '20261203' }: { catalog: Pick<Cata
       v = acc / T.wsum + sigma * wander(T.k1, m) + (sp.jitter ?? sigma * 0.15) * (sigma ? gauss(T.k2, m) : 0);
       if (sp.daily) { v += sp.daily.amp * Math.cos(2 * Math.PI * (mod(localOf(m), 1440) / 60 - sp.daily.peak) / 24); }
     } else if (sp.kind === 'profile') {
-      const phase = mod(localOf(m) - sp.offset, sp.cycle);
+      const at = localOf(m) - sp.offset, phase = mod(at, sp.cycle);
       sigma = sp.noise;
       if (sp.gate && stateAt(T.A, m - phase).state !== 'RUN') {
         const idle = sp.idle ?? [0, 0];
         v = idle[0] + idle[1] * wander(T.k1, m);
       } else {
-        v = interp(sp.points, phase) + sp.noise * (0.7 * wander(T.k1, m) + 0.3 * gauss(T.k2, m));
+        v = interp(sp.points, phase + ownTiming(T.A.k, Math.floor(at / sp.cycle), phase, sp.cycle)) + sp.noise * (0.7 * wander(T.k1, m) + 0.3 * gauss(T.k2, m));
       }
     } else {
-      const p = mod(m + Math.floor(u01(T.k1, 0) * sp.period), sp.period) / sp.period;
-      v = sp.low + (sp.high - sp.low) * (p < 0.5 ? p * 2 : 2 - p * 2) + sp.noise * wander(T.k1, m);
+      const at = m + Math.floor(u01(T.k1, 0) * sp.period), x = mod(at, sp.period), n = Math.floor(at / sp.period);
+      const p = (x + ownTiming(T.k1, n, x, sp.period)) / sp.period;
+      v = sp.low + (sp.high - sp.low) * (1 - 0.12 * u01(T.k2 ^ 0x3c6ef3, n)) * (p < 0.5 ? p * 2 : 2 - p * 2) + sp.noise * wander(T.k1, m);
       sigma = sp.noise;
     }
     const ex = inRecurring(sp.excursions, m);

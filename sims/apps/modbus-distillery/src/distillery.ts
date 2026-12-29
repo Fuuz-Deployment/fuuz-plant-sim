@@ -22,7 +22,7 @@
  * (steam header pressure, cooling water temperature) so tag faults on those propagate.
  */
 
-import type { DeviceModel, ModelConfig, Rng, Sim } from '@fuuz-sims/sdk';
+import type { DeviceModel, ModelConfig, Pace, Rng, Sim } from '@fuuz-sims/sdk';
 import { settingsOf } from './schemas.ts';
 import type { Settings } from './schemas.ts';
 
@@ -129,6 +129,8 @@ export class DistilleryModel implements DeviceModel {
   fill!: Filling;
   wh!: Warehouse;
   bt!: Bottling;
+  /* each area's process clock (core irregular.ts) */
+  pace: { cook: Pace; still: Pace; fill: Pace; bottling: Pace };
   day!: string;
 
   constructor(_cfg: ModelConfig, rng: Rng, sim: Sim) {
@@ -143,6 +145,7 @@ export class DistilleryModel implements DeviceModel {
     this._hbAt = 0; this.hb = 0;
     this.autoAlarms = new Map();        /* alarm id → sim time the model clears it */
     this.active = new Set();
+    this.pace = { cook: sim.pace('cook', 'process'), still: sim.pace('doubler', 'process'), fill: sim.pace('filling', 'manual'), bottling: sim.pace('bottling', 'packaging') };
     this._init();
   }
 
@@ -243,7 +246,7 @@ export class DistilleryModel implements DeviceModel {
     const shift = this._shiftOf();
     if (shift !== this.bt.shift) { this._newShift(shift); }
     this._mill(dt);
-    this._cook(dt);
+    this._cook(this.pace.cook.advance(dt));
     for (const f of this.fv) { this._fermenter(f, dt); }
     this._beerStill(dt);
     this._doubler(dt);
@@ -406,7 +409,7 @@ export class DistilleryModel implements DeviceModel {
     const s = this.settings();
     const hold = this.alarm(ALARM.ESTOP);
     d.since += dt;
-    const steam = !this.steamOK || hold ? 0 : (d.safeTemp > 32 ? 0.6 : 1);
+    const steam = !this.steamOK || hold ? 0 : (d.safeTemp > 32 ? 0.6 : 1) * this.pace.still.share(dt);
     const cw = this.cwTemp;
     d.steam = steam > 0 && d.state >= 2 && d.state <= 5 ? 0.7 * steam : 0;
     const cuts = { heads: this.sp('SP_HeadsCutABV', 74, 60, 80), hearts: this.sp('SP_HeartsCutABV', 63, 40, 75), end: this.sp('SP_TailsEndABV', 10, 1, 40) };
@@ -473,7 +476,8 @@ export class DistilleryModel implements DeviceModel {
     const L = s.barrelGal * L_PER_GAL;
     const proof = this.sp('SP_EntryProof', 120, 100, 140);
     const stop = this.alarm(ALARM.FILL_SCALE) || this.alarm(ALARM.ESTOP);
-    f.since += dt; f.flow = 0;
+    const share = this.pace.fill.share(dt);   /* a person changes the barrels and sets the nozzle */
+    f.since += dt * share; f.flow = 0;
     switch (f.state) {
       case 0:
         if (this.state === 'Production' && !stop && this.on('CMD_FillAuto') && this.sr.lpa >= L * proof / 200) {
@@ -482,7 +486,7 @@ export class DistilleryModel implements DeviceModel {
         break;
       case 1:
         if (stop) { break; }
-        f.flow = 100 * (1 + this.noise(0.01));
+        f.flow = 100 * (1 + this.noise(0.01)) * share;
         f.pct = Math.min(100, f.pct + 100 * f.flow * dt / MIN / L);
         if (f.pct >= 100) { f.state = 2; f.since = 0; }
         break;
@@ -547,7 +551,7 @@ export class DistilleryModel implements DeviceModel {
     if (planned) { b.planned += dt; }
     if (b.state !== 1) { b.bpm = Math.max(0, b.bpm - target * dt / 20); return; }
     b.run += dt;
-    b.bpm = Math.max(0, target * (0.97 + this.noise(0.01)));
+    b.bpm = Math.max(0, target * (0.97 + this.noise(0.01)) * this.pace.bottling.share(dt));
     b.acc += b.bpm * dt / MIN;
     while (b.acc >= 1 && b.dump >= 0.75) {
       b.acc -= 1;

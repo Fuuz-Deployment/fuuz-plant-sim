@@ -65,9 +65,10 @@ test('rename and live tag edits are visible to the client at once', async () => 
 
 test('tag faults reach the wire: quality and stuck', async () => {
   const f = await api('POST', '/api/faults', { target: 'Pressure', type: 'quality', params: { quality: 'bad' } });
-  await new Promise(r => setTimeout(r, 1200));
   const c = client(); await c.ready;
-  assert.match(await c.send('READ Pressure'), / bad$/);
+  /* the next value comes up to half an interval late, or after a short gap */
+  let reply; for (let i = 0; i < 60 && !/ bad$/.test(reply = await c.send('READ Pressure')); i++) { await new Promise(r => setTimeout(r, 100)); }
+  assert.match(reply, / bad$/);
   await api('DELETE', '/api/faults/' + f.id);
   c.close();
 });

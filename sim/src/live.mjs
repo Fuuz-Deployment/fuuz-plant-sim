@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { Engine } from './engine.mjs';
 import { loadPlant, plantProblems, previewOf, readState, writeState } from './plant.mjs';
 import { IlpQueue, truthLine, commandLine } from './ilp.mjs';
+import { ScanTiming } from './irregular.mjs';
 import { iso } from './util.mjs';
 import { applyDdl } from './backfill.mjs';
 
@@ -19,7 +20,7 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const httpError = (status, msg) => Object.assign(new Error(msg), { status });
 
 /* the tunables given in a request body as numbers, clamped to their range; absent or null = not given, not a number = 400 */
-const TUNABLES = [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5]];
+const TUNABLES = [['timeFactor', 0.1, 600], ['faultRate', 0, 5], ['noise', 0, 5], ['irregularity', 0, 2]];
 function tunablesOf(body) {
   const tun = {};
   for (const [k, min, max] of TUNABLES) {
@@ -45,7 +46,7 @@ export class LiveSim {
     this.unresumed = null;           /* the saved selection that could not be resumed: kept, so a corrected plant resumes */
     this.loaded = null;
     this.sel = null;                 /* {type, size, seed, appliedAt, startSimTime} */
-    this.tun = { timeFactor: clamp(Number(defaults.timeFactor) || 1, 0.1, 600), paused: false, faultRate: 1, noise: 1 };
+    this.tun = { timeFactor: clamp(Number(defaults.timeFactor) || 1, 0.1, 600), paused: false, faultRate: 1, noise: 1, irregularity: 1 };
     this.anchorWall = Date.now(); this.anchorSim = Date.now();
     this.lagMs = 0;
     this.listeners = new Set();     /* SSE subscribers: fn(type, data) */
@@ -111,7 +112,7 @@ export class LiveSim {
     /* bounded catch-up: at most ~40 ms of stepping per tick */
     const e = this.engine;
     let steps = 0;
-    while (e.now + e.stepMs <= target) {
+    while (e.now + e.stepMs + this.scan.lateBy(e.now, e.stepMs) <= target) {   /* values never reach a gateway on the dot */
       e.step(); steps++;
       if ((steps & 63) === 0 && performance.now() - c0 > 40) { break; }
     }
@@ -133,7 +134,7 @@ export class LiveSim {
     const st = readState(this.stateFile);
     const d = this.defaults;
     if (st && st.type) {
-      Object.assign(this.tun, { timeFactor: clamp(Number(st.timeFactor) || 1, 0.1, 600), paused: !!st.paused, faultRate: clamp(Number(st.faultRate ?? 1), 0, 5), noise: clamp(Number(st.noise ?? 1), 0, 5) });
+      Object.assign(this.tun, { timeFactor: clamp(Number(st.timeFactor) || 1, 0.1, 600), paused: !!st.paused, faultRate: clamp(Number(st.faultRate ?? 1), 0, 5), noise: clamp(Number(st.noise ?? 1), 0, 5), irregularity: clamp(Number(st.irregularity ?? 1), 0, 2) });
       try {
         const resumeAt = Math.max(Date.now(), (st.simTime || 0) + 1000);
         await this.apply({ type: st.type, size: st.size, seed: st.seed, modes: st.modes || {} }, { resumeAt, resumeSeqs: st.seqs || null, appliedAt: st.appliedAt });
@@ -165,7 +166,7 @@ export class LiveSim {
     let engine;
     try {
       engine = new Engine(loaded.plant, {
-        seed, startMs, profile: loaded.profile, faultRate: tun.faultRate, noise: tun.noise, modes,
+        seed, startMs, profile: loaded.profile, faultRate: tun.faultRate, noise: tun.noise, irregularity: tun.irregularity, modes,
         autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
       });
     } catch (e) { throw httpError(400, 'plant ' + body.type + ' cannot be used: the engine failed on it (' + e.message + ')'); }
@@ -181,6 +182,7 @@ export class LiveSim {
     this._wire(engine);
     this._unwire();
     this.engine = engine;
+    this.scan = new ScanTiming(engine.rng.fork('live'), () => this.tun.irregularity);
     this.plantError = this.unresumed = null;
     this.loaded = loaded;
     this.sel = { type: loaded.plant.plantType, size, seed, appliedAt: appliedAt || iso(Date.now()), startSimTime: iso(engine.startMs), modes };
@@ -207,10 +209,10 @@ export class LiveSim {
     const seqs = e ? Object.fromEntries(Object.entries(e.seqs()).map(([k, v]) => [k, { ...v, clean }])) : null;
     writeState(this.stateFile, this.sel ? {
       type: this.sel.type, size: this.sel.size, seed: this.sel.seed, appliedAt: this.sel.appliedAt, startSimTime: this.sel.startSimTime,
-      timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise,
+      timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity,
       modes: e ? Object.fromEntries(e.machines.map(m => [m.code, m.mode])) : {},
       simTime: e ? e.now : null, seqs
-    } : { ...this.unresumed, timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise });
+    } : { ...this.unresumed, timeFactor: this.tun.timeFactor, paused: this.tun.paused, faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity });
   }
 
   /* ── tunables ── */
@@ -221,7 +223,7 @@ export class LiveSim {
     Object.assign(this.tun, tun);
     if (p.paused !== undefined) { this.tun.paused = !!p.paused; }
     this.reanchor(now);
-    if (this.engine) { this.engine.tun.faultRate = this.tun.faultRate; this.engine.tun.noise = this.tun.noise; }
+    if (this.engine) { const { faultRate, noise, irregularity } = this.tun; Object.assign(this.engine.tun, { faultRate, noise, irregularity }); }
     this.persist();
     return this.params();
   }
@@ -338,7 +340,7 @@ export class LiveSim {
     const w = new Worker(new URL('./backfill-worker.mjs', import.meta.url), {
       workerData: {
         plantRoot: this.root, type: this.sel.type, size: this.sel.size, seed: this.sel.seed,
-        faultRate: this.tun.faultRate, noise: this.tun.noise, modes: Object.fromEntries(e.machines.map(m => [m.code, m.mode])),
+        faultRate: this.tun.faultRate, noise: this.tun.noise, irregularity: this.tun.irregularity, modes: Object.fromEntries(e.machines.map(m => [m.code, m.mode])),
         from, to, truth: body.truth !== false, chunkHours: body.chunkHours ?? 6, qdb: this.qdbHttp, scenarios: Array.isArray(body.scenarios) ? body.scenarios : []
       }
     });

@@ -110,6 +110,8 @@ The plants run to a week, in local time (all three are on US Eastern, modelled a
   02:00–04:00 every night (hot water, no product). The distillery cooks a batch every 8 hours on weekdays,
   ferments in three fermenters on a staggered 78-hour cycle (ABV rising, gravity falling), runs its stills
   Monday 06:00 to Saturday 06:00 and bottles on one day shift.
+- **No two batches alike.** A batch's steps run up to 5 % of its cycle early or late, and a filling and emptying tank
+  peaks up to 12 % lower than its highest level.
 - **Unplanned stops** of a few minutes to an hour, drawn per unit and day, with a reason (`downtime` events);
   a stopped unit's flows and speeds drop to zero and temperatures drift with a first-order lag.
 - **Alarm excursions** on fixed calendar days (every 6 to 15 days per tag, so a day holds only a few; `HISTORY_TTL_HOURS=0` keeps

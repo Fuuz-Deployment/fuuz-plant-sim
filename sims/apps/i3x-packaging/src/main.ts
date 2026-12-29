@@ -14,6 +14,7 @@ import { startServer } from './server/index.ts';
 import type { I3xServer } from './server/index.ts';
 import { validateAddress, validateModel } from './i3x/space.ts';
 import { decodeEnv, settingsErrors } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const ENV = decodeEnv(process.env);
@@ -75,6 +76,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
+    equipment,
     ...overrides
   });
   const server = await startServer(ctx.sim, {

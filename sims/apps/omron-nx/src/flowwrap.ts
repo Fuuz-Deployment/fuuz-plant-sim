@@ -20,7 +20,7 @@
  * status(). The program only runs while the core says the controller runs:
  * PROGRAM mode (device run = stop, or the notRunning fault) and a major fault freeze everything.
  */
-import type { AlarmChange, Simulator, StateEvent, StructureEvent, ValueChange, Value } from '@fuuz-sims/sdk';
+import type { AlarmChange, Repeating, Simulator, StateEvent, StructureEvent, ValueChange, Value } from '@fuuz-sims/sdk';
 import type { ControllerStatus } from './opcua/nodes.ts';
 
 const STATE_CODE: Readonly<Record<string, number>> = { Stopped: 0, Running: 1, Starved: 2, Blocked: 3, Jam: 4, RegFault: 4, FilmSplice: 5 };
@@ -37,6 +37,7 @@ export class FlowWrapper {
   sim: Simulator;
   rng: Rng;
   lastT: number;
+  lastWork: number;                /* the wrapper's process clock, the one its tags run on (main.ts, equipment) */
   acc: number;
   reelM: number;
   weights: number[];
@@ -48,12 +49,14 @@ export class FlowWrapper {
   onAlarm: (e: AlarmChange) => void;
   onState: (e: StateEvent) => void;
   onStructure: (e: StructureEvent) => void;
-  timer: NodeJS.Timeout;
+  timer: Repeating;
 
   constructor(sim: Simulator, { tickMs = 250 }: { tickMs?: number } = {}) {
     this.sim = sim;
-    this.rng = { u: Math.random, n: () => { let u = 0, v = 0; while (!u) { u = Math.random(); } while (!v) { v = Math.random(); } return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); } };
+    const r = sim.rng.fork('flowwrap');
+    this.rng = { u: () => r.next(), n: () => r.normal() };
     this.lastT = sim.simT;
+    this.lastWork = sim.worked('wrapper', 'packaging');
     this.acc = 0;
     this.reelM = REEL_M * 0.62;
     this.weights = [];
@@ -80,8 +83,7 @@ export class FlowWrapper {
     sim.on('structure', this.onStructure);
     this.newShift(Date.now());
     this.alarmTags();
-    this.timer = setInterval(() => { try { this.tick(); } catch (e) { sim.log.add({ dir: 'error', summary: 'program: ' + (e as Error).message }); } }, tickMs);
-    this.timer.unref?.();
+    this.timer = sim.every(tickMs, () => { try { this.tick(); } catch (e) { sim.log.add({ dir: 'error', summary: 'program: ' + (e as Error).message }); } }).unref();
   }
 
   has(id: string): boolean { return !!this.sim.tag(id); }
@@ -195,6 +197,9 @@ export class FlowWrapper {
     const t = sim.simT;
     const dt = Math.max(0, t - this.lastT);
     this.lastT = t;
+    /* how much of dt the wrapper worked: it runs unevenly, with short gaps in the infeed */
+    const worked = sim.worked('wrapper', 'packaging'), share = dt > 0 ? Math.max(0, worked - this.lastWork) / dt : 1;
+    this.lastWork = worked;
     if (!sim.link().running || dt <= 0) { return; }
     if (this.shiftStartOf(Date.now()) !== this.shift.start) { this.newShift(Date.now()); }
     const st = sim.model.state;
@@ -222,7 +227,7 @@ export class FlowWrapper {
 
     /* packs and the checkweigher */
     const sp = this.sp('SP_PackRate', 100);
-    const rate = running ? sp * (0.975 + 0.02 * r.u()) : 0;
+    const rate = running ? sp * (0.975 + 0.02 * r.u()) * share : 0;
     this.set('FW_PackRate', Math.round(rate * 10) / 10);
     this.acc += rate / 60 * dt;
     let n = Math.floor(this.acc);
@@ -291,7 +296,7 @@ export class FlowWrapper {
   }
 
   close(): void {
-    clearInterval(this.timer);
+    this.timer.stop();
     this.sim.off('values', this.onValues); this.sim.off('alarm', this.onAlarm); this.sim.off('state', this.onState); this.sim.off('structure', this.onStructure);
   }
 }

@@ -129,6 +129,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
         ];
       }
     },
+    equipment: { unit: 'wrapper', kind: 'packaging' },
     ...overrides
   });
   simRef = ctx.sim;

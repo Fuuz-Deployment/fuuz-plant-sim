@@ -159,6 +159,7 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
           if (b.modes) { for (const [code, mode] of Object.entries(b.modes)) { const x = sim.machines.find(y => y.code === code); if (x) { x.mode = mode; } } }
           if (b.faultRate !== undefined) { sim.faultRate = Math.max(0, Math.min(5, Number(b.faultRate))); }
           if (b.noise !== undefined) { sim.noise = Math.max(0, Math.min(5, Number(b.noise))); }
+          if (b.irregularity !== undefined) { sim.irregularity = Math.max(0, Math.min(2, Number(b.irregularity))); }
           broadcast('plant', { type: b.type, size: sz, seed: sd });
         }, applyDelayMs);
         return send(202, { type: b.type, size: sz, seed: sd, counts });
@@ -233,8 +234,9 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
         if (b.paused !== undefined) { sim.paused = !!b.paused; }
         if (b.faultRate !== undefined) { sim.faultRate = clamp(b.faultRate, 0, 5); }
         if (b.noise !== undefined) { sim.noise = clamp(b.noise, 0, 5); }
+        if (b.irregularity !== undefined) { sim.irregularity = clamp(b.irregularity, 0, 2); }
       }
-      if (m === 'GET' || m === 'POST') { return send(200, { timeFactor: sim.timeFactor, paused: sim.paused, faultRate: sim.faultRate, noise: sim.noise }); }
+      if (m === 'GET' || m === 'POST') { return send(200, { timeFactor: sim.timeFactor, paused: sim.paused, faultRate: sim.faultRate, noise: sim.noise, irregularity: sim.irregularity }); }
     }
 
     if (m === 'GET' && pathname === '/scenarios') { return send(200, sim.scenarios()); }

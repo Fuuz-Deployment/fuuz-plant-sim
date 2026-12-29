@@ -4,7 +4,7 @@
  * The process stays the source of truth: every value is a pure function of the line's simulated clock,
  * exactly as in the original module. What changes is who owns that clock and where the values go:
  *
- *   clock      processMs advances by the core's simulated time (sim.simT, which already carries the
+ *   clock      processMs advances with the line's pace (core irregular.ts) over simulated time (sim.simT, which carries the
  *              device time factor) but only while the controller runs (sim.isRunning()): run / stop,
  *              the notRunning and powerOff faults freeze the line as they freeze every other simulator.
  *   SimSpeed   is the core's device time factor. A write to the SimSpeed tag (OPC UA client, UI, scenario)
@@ -12,7 +12,7 @@
  *              the Device page is mirrored back into SimSpeed. One knob, two views.
  *   ScenarioFilmLow  a write (client, UI, scenario) switches the low-film story in the world; the tag keeps
  *              the value, and a config reset re-reads it.
- *   SimClock   2026-11-11T11:00Z plus processMs, as before.
+ *   SimClock   2026-11-11T11:00Z plus the exact simulated time the line ran (elapsedMs).
  *   values     every 250 ms of real time the runtime takes one world snapshot and writes each bound tag
  *              with sim.write(id, v, 'model') when it changed (the pattern of the other model-driven apps).
  *              A tag is bound by its address.path: the tag whose path is a process signal's path gets that
@@ -23,7 +23,7 @@
  *   reload     a config reset / import (structure 'reload') restarts the line at its time zero.
  */
 import { coerce } from '@fuuz-sims/sdk';
-import type { DeviceEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import type { DeviceEvent, Pace, Repeating, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
 import { createLine, SIGNAL_BY_PATH, BASE, SIM_SPEED } from './line.ts';
 import type { Line, LineView, SignalValue } from './line.ts';
 
@@ -38,7 +38,7 @@ interface Bound { id: string; read: (v: LineView) => SignalValue }
 export class LineRuntime {
   sim: Simulator;
   publishMs: number;
-  timer: NodeJS.Timeout | null = null;
+  timer: Repeating | null = null;
   _last = new Map<string, unknown>();
   /* set by bind() and reset(), which the constructor calls */
   paths!: Map<string, string>;
@@ -47,7 +47,8 @@ export class LineRuntime {
   filmIds!: string[];
   clockIds!: string[];
   line!: Line;
-  processMs!: number;
+  elapsedMs!: number;                /* exact simulated time, which SimClock shows */
+  pace!: Pace;
   lastSimT!: number;
   onValues: (batch: ValueChange[]) => void;
   onDevice: (e: DeviceEvent) => void;
@@ -93,9 +94,13 @@ export class LineRuntime {
   idsAt(path: string): string[] { return [...this.paths].filter(([, p]) => p === path).map(([id]) => id); }
   pathOf(id: string): string | undefined { return this.paths.get(id); }
 
+  /* the line's own time: it runs a little fast or slow */
+  get processMs(): number { return this.pace.worked * 1000; }
+
   reset(): void {
     this.line = createLine();
-    this.processMs = 0;
+    this.elapsedMs = 0;
+    this.pace = this.sim.pace('line', 'process');
     this.lastSimT = this.sim.simT;
     this._last.clear();
     const film = this.filmIds.map(id => this.sim.get(id)).find(Boolean);
@@ -104,10 +109,10 @@ export class LineRuntime {
     this.publish();
   }
 
-  start(): this { if (!this.timer) { this.lastSimT = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat runtime: ' + (e as Error).message }); } }, this.publishMs); } return this; }
+  start(): this { if (!this.timer) { this.lastSimT = this.sim.simT; this.timer = this.sim.every(this.publishMs, () => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'e-coat runtime: ' + (e as Error).message }); } }); } return this; }
 
   stop(): void {
-    if (this.timer) { clearInterval(this.timer); }
+    this.timer?.stop();
     this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('device', this.onDevice); this.sim.off('structure', this.onStructure);
   }
@@ -116,14 +121,15 @@ export class LineRuntime {
     const dt = this.sim.simT - this.lastSimT;
     this.lastSimT = this.sim.simT;
     if (!this.sim.isRunning() || !(dt > 0)) { return; }   /* stopped: the line freezes with the rest of the device */
-    this.processMs += dt * 1000;
+    this.pace.advance(dt);
+    this.elapsedMs += dt * 1000;
     this.publish();
   }
 
   publish(): void {
     const v = this.line.view(this.processMs);
     for (const b of this.bound) { this.write(b.id, b.read(v)); }
-    const clock = this.line.clock(this.processMs);
+    const clock = this.line.clock(this.elapsedMs);
     for (const id of this.clockIds) { this.write(id, clock); }
   }
 
@@ -161,7 +167,7 @@ export class LineRuntime {
     const c = this.line.world.cycle;
     const w = this.line.view(this.processMs).w;
     return {
-      simClock: this.line.clock(this.processMs), processS: this.processMs / 1000, simSpeed: +this.sim.cfg.device.timeFactor,
+      simClock: this.line.clock(this.elapsedMs), processS: this.processMs / 1000, simSpeed: +this.sim.cfg.device.timeFactor,
       filmLow: this.line.filmLow, running: this.sim.isRunning(),
       cycle: { periodMin: c.period, carriers: c.planned, makespanMin: c.plan.makespan, minuteInCycle: w.t, round: w.round },
       carriersInLine: w.carriersInLine, carriersInOven: w.carriersInOven,
