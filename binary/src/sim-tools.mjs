@@ -7,7 +7,7 @@
  * simulators, their ports on this computer, its gateway, broker, tunnel and tenants: it never scans a network.
  */
 import { canConnect } from './hub.mjs';
-import { READ, WRITE, obj, str, int, fail, isUp, matcher, callJson, hubCall } from './hub-call.mjs';
+import { READ, WRITE, obj, str, int, fail, isUp, short, matcher, callJson, hubCall } from './hub-call.mjs';
 
 const SIM = str('Simulator id (list_simulators)');
 const ENGINE = 'engine';
@@ -282,7 +282,7 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
           const { job } = await entry();
           if (job && !job.active) {
             if (job.error) { throw fail('FAILED', e.title + ': ' + job.error); }
-            return { installed: true, ...what, next: 'start_simulator' };
+            return { installed: true, ...what, ...(job.restart ? {} : { next: 'start_simulator' }) };
           }
           return late && { installed: false, ...what, stage: job?.stage, note: 'it goes on in the background: look again with list_simulators' };
         });
@@ -297,7 +297,6 @@ export function simTools({ hub = 'http://localhost:4880', fetch = globalThis.fet
         const api = simApi(s, a.instance);
         const [device, tags, faults, alarms] = await Promise.all([api('/api/device'), api('/api/tags'), api('/api/faults'), api('/api/alarms')]);
         const has = matcher(a.search), limit = a.limit || 60, hits = tags.filter(t => has(t.id, t.name, t.description));
-        const short = v => (typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : Array.isArray(v) && v.length > 20 ? [...v.slice(0, 20), '…'] : v);
         return {
           simulator: s.id, ...(s.instances.length ? { instance: a.instance || s.instances[0].id, instances: s.instances.map(i => i.id) } : {}),
           device: device.name, state: device.state, running: device.running, reachable: device.link?.up,

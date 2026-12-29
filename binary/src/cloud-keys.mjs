@@ -63,7 +63,7 @@ const publicKey = r => ({ id: r.id, label: r.label, hint: r.hint, sims: r.sims, 
  */
 export function keyStore(dir, { installId, now = () => Date.now(), flushMs = 10000, log } = {}) {
   const file = path.join(dir, 'keys.json');
-  const recs = readJson(file, log).keys || [];
+  const { keys } = readJson(file, log), recs = Array.isArray(keys) ? keys : [];
   let dirty = false, timer = null;
   const save = () => { dirty = false; clearTimeout(timer); timer = null; writePrivate(file, JSON.stringify({ keys: recs }, null, 2)); };
   const later = () => { dirty = true; if (!timer) { timer = setTimeout(save, flushMs); timer.unref?.(); } };

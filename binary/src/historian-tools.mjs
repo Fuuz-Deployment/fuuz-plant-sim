@@ -4,13 +4,13 @@
  * port), ask the historian's own page where its InfluxDB is, and query that.
  *
  * Read-only: the only InfluxDB route used is POST /api/v3/query_sql, which plans one statement and refuses
- * INSERT, DELETE, COPY, SET and every CREATE / DROP; historian_query also refuses them before they are sent.
+ * INSERT, DELETE, COPY, SET and every CREATE / DROP; historian_query sends one statement that reads, or nothing.
  *
  * Two kinds of data (sims/apps/historian/src/schema.ts):
  *   history   database historian, table tag_history: 1-minute samples, a day by default (and events)
  *   raw       database historian_raw, table tag_raw: 10 Hz edge data (vibration, bearing temperature, ...), 4 hours
  */
-import { READ, obj, str, int, fail, isUp, matcher, callJson, hubCall } from './hub-call.mjs';
+import { READ, obj, str, int, fail, isUp, short, matcher, callJson, hubCall } from './hub-call.mjs';
 
 const TABLES = { history: { db: 'historian', table: 'tag_history' }, raw: { db: 'historian_raw', table: 'tag_raw' } };
 const DATABASES = ['historian', 'historian_catalog', 'historian_raw'];
@@ -51,7 +51,7 @@ export function readOnlySql(sql, n) {
   /* without its comments, but with -- and /* inside quotes left alone */
   const bare = sql.replace(/'[^']*'|"[^"]*"|--.*|\/\*[\s\S]*?\*\//g, m => (/^['"]/.test(m) ? m : ' '));
   const q = bare.trim().replace(/[;\s]+$/, '');
-  if (!/^(select|with|show|explain|describe)\b/i.test(q)) { throw fail('USAGE', 'only one read-only statement: SELECT, WITH, SHOW, EXPLAIN or DESCRIBE'); }
+  if (!/^(explain\s+((analyze|verbose)\s+)*)?(select|with|show|describe)\b/i.test(q) || q.replace(/'[^']*'|"[^"]*"/g, '').includes(';')) { throw fail('USAGE', 'only one read-only statement: SELECT, WITH, SHOW, EXPLAIN or DESCRIBE'); }
   if (!/^(select|with)\b/i.test(q)) { return q; }
   return /\blimit\b[^)']*$/i.test(q) ? 'SELECT * FROM (' + q + '\n) AS q LIMIT ' + n : q + '\nLIMIT ' + n;
 }
@@ -242,7 +242,7 @@ export function historianTools({ hub = 'http://localhost:4880', fetch = globalTh
       run: async a => {
         const limit = a.limit || 200, q = readOnlySql(a.sql, limit + 1);
         const rows = await query(await locate(), a.database || 'historian', q);
-        return { database: a.database || 'historian', count: Math.min(rows.length, limit), rows: rows.slice(0, limit).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, utc(v)]))), ...(rows.length > limit ? { note: 'only the first ' + limit + ' rows: there are more' } : {}) };
+        return { database: a.database || 'historian', count: Math.min(rows.length, limit), rows: rows.slice(0, limit).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, short(utc(v))]))), ...(rows.length > limit ? { note: 'only the first ' + limit + ' rows: there are more' } : {}) };
       }
     }
   };

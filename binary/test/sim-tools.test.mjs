@@ -216,10 +216,11 @@ test('historian: times, intervals and the read-only guard', () => {
   assert.equal(readOnlySql('SELECT 1;', 5), 'SELECT 1\nLIMIT 5');
   assert.equal(readOnlySql('select a from t limit 9', 5), 'SELECT * FROM (select a from t limit 9\n) AS q LIMIT 5');
   assert.equal(readOnlySql('SHOW TABLES', 5), 'SHOW TABLES');
+  assert.equal(readOnlySql("EXPLAIN ANALYZE SELECT 'a;b'", 5), "EXPLAIN ANALYZE SELECT 'a;b'");
   assert.equal(readOnlySql('-- the newest\nSELECT 1 -- no limit', 5), 'SELECT 1\nLIMIT 5');
   assert.equal(readOnlySql('SELECT 1; -- done', 5), 'SELECT 1\nLIMIT 5');
   assert.match(readOnlySql("SELECT a FROM t WHERE a = 'x--y' LIMIT 3", 5), /'x--y' LIMIT 3\n\) AS q LIMIT 5$/);
-  for (const q of ['DELETE FROM events', 'DROP TABLE events', ' insert into t values (1)', 'COPY (SELECT 1) TO x']) { assert.throws(() => readOnlySql(q, 5), /read-only/); }
+  for (const q of ['DELETE FROM events', 'DROP TABLE events', ' insert into t values (1)', 'COPY (SELECT 1) TO x', 'select 1; drop table x', 'explain analyze insert into t select 1']) { assert.throws(() => readOnlySql(q, 5), /read-only/); }
 });
 
 test('historian_history: one tag with statistics, quotes escaped; the raw table when history has none; clear errors', async () => {
@@ -241,8 +242,8 @@ test('historian: not installed, stopped, a query InfluxDB refuses, rows cut at t
   await assert.rejects(historian({ state: null }).t.historian_status.run({}), e => e.code === 'NOT_INSTALLED');
   await assert.rejects(historian({ state: 'stopped' }).t.historian_status.run({}), /start_simulator/);
   await assert.rejects(historian({ answer: () => 'Schema error: No field named x' }).t.historian_query.run({ sql: 'SELECT x' }), /No field named x/);
-  const r = await historian({ answer: () => [{ n: 1 }, { n: 2 }, { n: 3 }] }).t.historian_query.run({ sql: 'SELECT n', limit: 2 });
-  assert.deepEqual([r.count, r.rows.length], [2, 2]);
+  const r = await historian({ answer: () => [{ n: 1, all: 'x'.repeat(5000) }, { n: 2 }, { n: 3 }] }).t.historian_query.run({ sql: 'SELECT n', limit: 2 });
+  assert.deepEqual([r.count, r.rows.length, r.rows[0].all.length], [2, 2, 201]);
   assert.match(r.note, /first 2/);
   assert.deepEqual((await historian().t.historian_tags.run({ search: 'cv vibration' })).tags.map(t => t.tag), ['CV/VibX']);
 });

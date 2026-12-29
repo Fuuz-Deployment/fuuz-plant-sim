@@ -7,6 +7,9 @@ export const int = (description, minimum, maximum) => ({ type: 'integer', descri
 export const fail = (code, message) => Object.assign(new Error(message), { code });
 export const isUp = s => s.state === 'running' || s.state === 'running-elsewhere';
 
+/* a value short enough for an answer */
+export const short = v => (typeof v === 'string' && v.length > 200 ? v.slice(0, 200) + '…' : Array.isArray(v) && v.length > 20 ? [...v.slice(0, 20), '…'] : v);
+
 /* search text → does a thing described by these fields have every word of it */
 export function matcher(search = '') {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
