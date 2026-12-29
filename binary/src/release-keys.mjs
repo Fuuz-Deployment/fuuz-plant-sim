@@ -5,5 +5,5 @@
  * change, releases are signed with the old and the new key (sims/install/README.md).
  */
 export const RELEASE_KEYS = [
-  'MCowBQYDK2VwAyEAUhMmifUyvfBVGG3Ef5/hZ4ZlMQbNnRd3edqbJzTkm1c=',
+  'MCowBQYDK2VwAyEAgJVlqwSWNBfEGKn3vnH/+2lWOb1rTq7uv5WMikT5YZI=',
 ];
