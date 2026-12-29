@@ -4,7 +4,7 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
-import { plantTypes, loadPlant, previewOf, tagsCsv } from './plant.mjs';
+import { plantTypes, plantProblems, loadPlant, previewOf, tagsCsv } from './plant.mjs';
 import { hostInfo } from './host.mjs';
 
 const STARTED_AT = Date.now();
@@ -56,6 +56,7 @@ export function createApi(sim) {
   /* OPC UA server: sessions, subscriptions, monitored items, nodes, last address-space sync, rejected writes */
   route('GET', '/opcua', () => sim.opcuaStatus());
   route('GET', '/plant-types', () => plantTypes(sim.root).types);
+  route('GET', '/plant-problems', () => plantProblems(sim.root));
   route('GET', '/plant-types/:id/preview', ({ params, q }) => {
     const { plant } = loadPlant(sim.root, params.id, q.get('size') || 'M');
     return previewOf(plant, { tags: q.get('tags') === '1' || q.get('tags') === 'true' });

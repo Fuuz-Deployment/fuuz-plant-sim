@@ -111,3 +111,22 @@ test('health says so when the engine no longer steps (its tick fails), with the 
   assert.equal(s.health().ok, true);
   await s.shutdown();
 });
+
+test('a plant that breaks the engine while it runs is stopped and said so; the process goes on and another plant starts', async () => {
+  fs.rmSync(stateFile, { force: true });
+  const s = mk({ type: 'example', size: 'S', seed: 3, timeFactor: 600 });
+  await s.startup();
+  assert.equal(s.health().plantError, undefined);
+  s.engine.step = () => { throw new TypeError('x is not a function'); };
+  s.anchorWall -= 60000;
+  s.tick();
+  assert.equal(s.engine, null);
+  assert.match(s.health().plantError, /Plant example \(size S\) was stopped: .*x is not a function/);
+  assert.equal(s.health().plant, null);
+  assert.deepEqual(s.state().machines, []);
+  s.tick();
+  assert.equal(readState(stateFile).type, undefined, 'a restart does not start it again');
+  await s.apply({ type: 'example', size: 'S' });
+  assert.equal(s.health().plantError, undefined);
+  await s.shutdown();
+});

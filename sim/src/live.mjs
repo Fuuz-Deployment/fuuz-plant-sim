@@ -9,7 +9,7 @@
 import { Worker } from 'node:worker_threads';
 import { randomUUID } from 'node:crypto';
 import { Engine } from './engine.mjs';
-import { loadPlant, previewOf, readState, writeState } from './plant.mjs';
+import { loadPlant, plantProblems, previewOf, readState, writeState } from './plant.mjs';
 import { IlpQueue, truthLine, commandLine } from './ilp.mjs';
 import { iso } from './util.mjs';
 import { applyDdl } from './backfill.mjs';
@@ -41,6 +41,7 @@ export class LiveSim {
     this.log = log;
     this.tickMs = tickMs;
     this.engine = null;
+    this.plantError = null;          /* why the last plant is not running (tick, startup) */
     this.loaded = null;
     this.sel = null;                 /* {type, size, seed, appliedAt, startSimTime} */
     this.tun = { timeFactor: clamp(Number(defaults.timeFactor) || 1, 0.1, 600), paused: false, faultRate: 1, noise: 1 };
@@ -86,8 +87,24 @@ export class LiveSim {
     }
   }
 
+  /* a plant whose definition breaks the engine while it runs is stopped, never the process: the dashboard and the
+     simulators run in it too. health().plantError says why, until a plant is started. */
   tick() {
     if (!this.engine) { return; }
+    try { this._tick(); }
+    catch (e) {
+      const { type, size } = this.sel;
+      this.plantError = 'Plant ' + type + ' (size ' + size + ') was stopped: its definition broke the engine (' + e.message + '). Validate it, correct it and start it again.';
+      this.log('[sim] ' + this.plantError + '\n' + e.stack);
+      this.engine.listeners = { event: [], fact: [], command: [], truth: [], warn: [] };
+      this.engine = null; this.loaded = null; this.sel = null; this.lagMs = 0;
+      try { this.opcua?.clear(); } catch (x) { this.log('[opcua] could not clear the address space: ' + x.message); }
+      this.persist();
+      this.emit('plant', { type: null, size: null, seed: null });
+    }
+  }
+
+  _tick() {
     const c0 = performance.now();
     const target = this.simNow();
     /* bounded catch-up: at most ~40 ms of stepping per tick */
@@ -111,6 +128,7 @@ export class LiveSim {
 
   /* ── plant selection ── */
   async startup() {
+    for (const p of plantProblems(this.root)) { this.log('[sim] plant file skipped or not usable: ' + (p.file || '') + ': ' + p.message); }
     const st = readState(this.stateFile);
     const d = this.defaults;
     if (st && st.type) {
@@ -120,7 +138,7 @@ export class LiveSim {
         await this.apply({ type: st.type, size: st.size, seed: st.seed, modes: st.modes || {} }, { resumeAt, resumeSeqs: st.seqs || null, appliedAt: st.appliedAt });
         this.log('[sim] resumed ' + st.type + '/' + st.size + ' seed ' + st.seed + ' from ' + this.stateFile);
         return;
-      } catch (e) { this.log('[sim] could not resume ' + st.type + ': ' + e.message); }
+      } catch (e) { this.plantError = 'Not resumed: ' + e.message; this.log('[sim] ' + this.plantError); }
     }
     if (d.type) {
       try { await this.apply({ type: d.type, size: d.size || 'S', seed: d.seed ?? 1, timeFactor: d.timeFactor }); this.log('[sim] started default plant ' + d.type + '/' + (d.size || 'S')); }
@@ -144,10 +162,12 @@ export class LiveSim {
     Object.assign(this.tun, tun);
     const startMs = resumeAt ?? Date.now();
     /* seqs: time-based for a fresh apply; persisted (+ margin after a crash) when resuming (machine.mjs) */
-    const engine = new Engine(loaded.plant, {
+    let engine;
+    try { engine = new Engine(loaded.plant, {
       seed, startMs, profile: loaded.profile, faultRate: this.tun.faultRate, noise: this.tun.noise, modes,
       autoMes: this.autoMes, keepRings: true, resumeSeqs: resumeSeqs || null, wallNow: () => Date.now()
-    });
+    }); }
+    catch (e) { throw httpError(400, 'plant ' + body.type + ' cannot run: its definition breaks the engine (' + e.message + '). Validate it to see what to correct.'); }
     /* address space first: if it cannot be built, the previous plant stays active and served */
     if (this.opcua) {
       try { this.opcua.build(engine); }
@@ -159,6 +179,7 @@ export class LiveSim {
     this._wire(engine);
     if (this.engine) { this.engine.listeners = { event: [], fact: [], command: [], truth: [], warn: [] }; }
     this.engine = engine;
+    this.plantError = null;
     this.loaded = loaded;
     this.sel = { type: loaded.plant.plantType, size, seed, appliedAt: appliedAt || iso(Date.now()), startSimTime: iso(engine.startMs), modes };
     this.reanchor(engine.now);
@@ -211,7 +232,7 @@ export class LiveSim {
       plant: this.sel ? { type: this.sel.type, size: this.sel.size, seed: this.sel.seed } : null,
       simTime: iso(this.engine ? this.engine.now : this.simNow()), timeFactor: this.tun.timeFactor, paused: this.tun.paused,
       lagMs: Math.round(lagMs), engineCpuPct: elapsed > 0 ? Math.round(this.tickCpuMs / 10 / elapsed * 10) / 10 : 0,
-      questdb: this.ilp.status()
+      questdb: this.ilp.status(), ...(this.plantError ? { plantError: this.plantError } : {})
     };
   }
 

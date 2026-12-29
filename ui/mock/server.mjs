@@ -121,6 +121,7 @@ export function createMock({ plantType = process.env.MOCK_PLANT || 'steel-proces
       }));
     }
 
+    if (m === 'GET' && seg[0] === 'plant-problems') { return send(200, []); }
     if (seg[0] === 'plant-types') {
       if (m === 'GET' && seg.length === 1) {
         return send(200, [...catalog.types.values()].map(t => {

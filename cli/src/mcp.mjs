@@ -78,7 +78,7 @@ export const TOOLS = {
   },
   list_plant_types: {
     command: 'types', annotations: READ, inputSchema: obj({}),
-    description: 'Every plant type with machine and tag counts per size. custom: true marks plants the user built; the rest ship with the simulator and are read-only.',
+    description: 'Every plant type with machine and tag counts per size. custom: true marks plants the user built; the rest ship with the simulator and are read-only. problems (also in list_archetypes and validate_plant), when there are any, lists the user\'s own files that cannot be used, with what is wrong: tell the user.',
     ctx: () => ({})
   },
   get_plant: {
@@ -231,7 +231,7 @@ export async function callTool(name, args, base) {
     const clean = Object.fromEntries(Object.entries(opts).filter(([, v]) => v !== undefined && v !== null && v !== ''));
     const res = await COMMANDS[command].run({ ...base, mcp: true, args: pos, opts: clean, input });
     const ok = res.exit === undefined || res.exit === EXIT.OK;
-    return { ok, command, data: res.data, ...(res.error ? { error: res.error } : {}) };
+    return { ok, command, data: res.data, ...(res.error ? { error: res.error } : {}), ...(res.problems ? { problems: res.problems } : {}) };
   } catch (e) {
     const err = e instanceof CliError ? e : new CliError('INTERNAL', EXIT.IO, e.message);
     return { ok: false, command, error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } };
