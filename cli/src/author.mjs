@@ -26,7 +26,12 @@ const SCHEMAS = { archetype: 'archetype.schema.json', profile: 'profile.schema.j
 const { maxSessions } = OPCUA_LIMITS;
 /* contracts/profile.md: "S should be small (it is the first gateway test)". */
 export const S_TAG_ADVICE = 150;
-const ID_RE = /^[a-z][a-zA-Z0-9-]*$/;
+const ID_RE = /^[a-z][a-zA-Z0-9-]*$/; /* safe as a file name; validation says the rest */
+/* a new document's id, as contracts/profile.schema.json and archetype.schema.json want it */
+const NEW_ID = {
+  plant: { re: /^[a-z][a-z0-9-]*$/, rule: 'start with a lower-case letter and use lower-case letters, digits and -' },
+  archetype: { re: /^[a-z][a-zA-Z0-9]*$/, rule: 'start with a lower-case letter and use letters and digits' }
+};
 
 const readJson = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const strip = o => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('_')));
@@ -299,7 +304,7 @@ export async function scaffold(ctx) {
   const { args, opts } = ctx;
   const [what, id] = args;
   if (!['plant', 'archetype'].includes(what) || !id) { throw usageError('new plant <id> [--from <plantType>] [--name "..."]  |  new archetype <id> --from <archetype>'); }
-  if (!ID_RE.test(id)) { throw usageError('id must start with a lower-case letter and use letters, digits and -: ' + id); }
+  if (!NEW_ID[what].re.test(id)) { throw usageError('the id of a new ' + what + ' must ' + NEW_ID[what].rule + ': ' + id); }
   const cat = catalog(ctx);
   if (what === 'plant') {
     guardShipped(ctx, cat.profiles.get(id), 'plant', id);
