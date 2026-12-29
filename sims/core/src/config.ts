@@ -3,7 +3,8 @@
  *
  * config = {
  *   schemaVersion: 1, preset: '<preset id>',
- *   device:  { name, description, identity: {…app}, updateMs, timeFactor, seed, run: 'run'|'stop' },
+ *   device:  { name, description, identity: {…app}, updateMs, timeFactor, seed, run: 'run'|'stop',
+ *              irregularity?: 'off'|'low'|'normal'|'high' },    (irregular.ts; absent = off, startSim sets 'normal')
  *   model:   { initial, states: {…} }                         (model.ts)
  *   groups:  [ { id, name, updateMs } ]                       (rate groups)
  *   tags:    [ tag ]
@@ -33,6 +34,8 @@ import type { Scenario } from './scenarios.ts';
 import { validatePostings } from './postings.ts';
 import type { PostingDef } from './postings.ts';
 import type { ModelConfig } from './model.ts';
+import { IRREGULARITY, isIrregularity } from './irregular.ts';
+import type { Irregularity } from './irregular.ts';
 
 export const TAG_ID = /^[A-Za-z_][A-Za-z0-9_]*$/;
 export const MIN_UPDATE_MS = 50;
@@ -70,6 +73,7 @@ export interface DeviceConfig {
   timeFactor: number;
   seed: string | number;
   run: 'run' | 'stop';
+  irregularity?: Irregularity;
   [k: string]: unknown;
 }
 export interface AlarmAck { tag?: string; allTag?: string; [k: string]: unknown }
@@ -177,6 +181,7 @@ export function validateConfig(cfg: Partial<SimConfig>, { validateAddress, valid
   if (!isRate(d.updateMs)) { add('device.updateMs', ['updateMs must be >= ' + MIN_UPDATE_MS]); }
   if (!(+(d.timeFactor as number) > 0 && +(d.timeFactor as number) < Infinity)) { add('device.timeFactor', ['timeFactor must be > 0']); }
   if (!['run', 'stop'].includes(d.run as string)) { add('device.run', ['run must be "run" or "stop"']); }
+  if (d.irregularity !== undefined && !isIrregularity(d.irregularity)) { add('device.irregularity', ['irregularity must be one of ' + Object.keys(IRREGULARITY).join(', ')]); }
   if (validateIdentity) { add('device.identity', validateIdentity(d.identity || {}) || []); }
   if (validateSettings) { add('settings', validateSettings(cfg.settings || {}, cfg) || []); }
 

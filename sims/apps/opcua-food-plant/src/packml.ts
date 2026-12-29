@@ -15,7 +15,7 @@
  * simulated seconds, as "state complete" (SC) from the machine.
  */
 import { EventEmitter } from 'node:events';
-import type { AlarmChange, Rng, SettingsEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
+import type { AlarmChange, Repeating, Rng, SettingsEvent, Simulator, StructureEvent, ValueChange } from '@fuuz-sims/sdk';
 import type { PackMLMachineDef, PackMLSettings } from './schemas.ts';
 
 export const STATES = {
@@ -118,7 +118,7 @@ export class PackMLMachine extends EventEmitter {
     return null;
   }
 
-  tick(dtS: number, plantProducing: boolean, autoRun: boolean, actingS: number): void {
+  tick(dtS: number, plantProducing: boolean, autoRun: boolean, actingS: number, workS = dtS): void {
     this.since += dtS;
     const next = ACTING[this.state];
     if (next && this.since >= actingS) { this.enter(next); return; }
@@ -132,7 +132,7 @@ export class PackMLMachine extends EventEmitter {
     }
     if (this.state === 'Execute') {
       const sp = this.speedSetpoint;
-      this.curSpeed = Math.max(0, sp * (1 + 0.01 * this.rt.rng.normal()));
+      this.curSpeed = Math.max(0, sp * (1 + 0.01 * this.rt.rng.normal())) * (dtS > 0 ? workS / dtS : 1);
       this.acc += (this.curSpeed / 60) * dtS;
       const n = Math.floor(this.acc);
       if (n > 0) {
@@ -162,7 +162,8 @@ export class PackMLRuntime extends EventEmitter {
   rng: Rng;
   machines = new Map<string, PackMLMachine>();
   lastSim: number;
-  timer: NodeJS.Timeout | null = null;
+  timer: Repeating | null = null;
+  lastWork: number;                     /* the packaging line's process clock, the one its tags run on (equipment.ts) */
   _last = new Map<string, unknown>();   /* tagId -> last written value (write only on change) */
   onValues: (batch: ValueChange[]) => void;
   onAlarm: (e: AlarmChange) => void;
@@ -174,6 +175,7 @@ export class PackMLRuntime extends EventEmitter {
     this.sim = sim;
     this.rng = sim.rng.fork('packml');
     this.lastSim = sim.simT;
+    this.lastWork = sim.worked('line', 'packaging');
     this.load();
     this.onValues = batch => {
       for (const v of batch) {
@@ -219,18 +221,20 @@ export class PackMLRuntime extends EventEmitter {
     this.emit('reload');
   }
 
-  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => this.tick(), 250); return this; }
+  start(): this { this.lastSim = this.sim.simT; this.timer = this.sim.every(250, () => this.tick()); return this; }
   stop(): void {
-    clearInterval(this.timer ?? undefined); this.timer = null;
+    this.timer?.stop(); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('alarm', this.onAlarm); this.sim.off('settings', this.onSettings); this.sim.off('structure', this.onReload);
   }
 
   tick(): void {
     const dt = this.sim.simT - this.lastSim;
     this.lastSim = this.sim.simT;
+    const worked = this.sim.worked('line', 'packaging'), work = Math.max(0, worked - this.lastWork);
+    this.lastWork = worked;
     if (!this.sim.isRunning() || dt <= 0) { return; }
     const producing = this.sim.model.state === 'Production';
-    for (const m of this.machines.values()) { m.tick(dt, producing, this.cfg.autoRun !== false, Math.max(0.1, +(this.cfg.actingS as number) || 3)); }
+    for (const m of this.machines.values()) { m.tick(dt, producing, this.cfg.autoRun !== false, Math.max(0.1, +(this.cfg.actingS as number) || 3), work); }
   }
 
   write(id: string, value: unknown, force = false): void {

@@ -18,7 +18,7 @@ clock at a time factor above 1.
 | GET | `/plant-problems` | | the files of the user's own plants folder that cannot be used, and their plants with a size that cannot run: `[{kind:'profile'\|'archetype'\|'binding'\|'catalogue', id, file, message}]`, `[]` when there are none. Such a file never hides the others. |
 | GET | `/plant-types/:id/preview` | `?size=M&tags=0` | `{plantType, size, enterprise, site, counts, nodes:[{key,code,status,level,name,path,parentCode}], machines:[{code,name,archetype,archetypeName,mode,process:{type},modules:[{code,name,archetype}],failureModes:[{id,name,category,moduleCode}]}], tags?}` |
 | GET | `/plant` | | the active plant: `{type, size, seed, appliedAt, startSimTime, counts, nodes, machines}` (same shapes as preview) or `null` |
-| POST | `/plant` | `{type, size, seed?, timeFactor?, faultRate?, noise?, modes?:{<code>:'autonomous'\|'mesDriven'}}` | `202 {type,size,seed,counts}`. Swaps the active plant: stops the engine, syncs the OPC UA address space (only the NodeIds that differ change; subscriptions on the rest keep streaming), and persists the selection to `/data/plant.json` so a restart resumes it. |
+| POST | `/plant` | `{type, size, seed?, timeFactor?, faultRate?, noise?, irregularity?, modes?:{<code>:'autonomous'\|'mesDriven'}}` | `202 {type,size,seed,counts}`. Swaps the active plant: stops the engine, syncs the OPC UA address space (only the NodeIds that differ change; subscriptions on the rest keep streaming), and persists the selection to `/data/plant.json` so a restart resumes it. |
 
 ## OPC UA server
 | Method | Path | Returns |
@@ -70,7 +70,7 @@ OPC UA wire.
 ## Control
 | Method | Path | Body | Effect |
 |---|---|---|---|
-| GET/POST | `/params` | `{timeFactor (0.1–600), paused, faultRate (0–5, × base rates), noise (0–5)}` | clamped to the range; a value that is not a number is a 400 |
+| GET/POST | `/params` | `{timeFactor (0.1–600), paused, faultRate (0–5, × base rates), noise (0–5), irregularity (0–2)}` | `irregularity`: how unevenly the machines and their samples keep time (0 = exact, 1 = normal, the default; timestamps.md). The values are clamped to the range; a value that is not a number is a 400 |
 | GET | `/scenarios` | | `[{machine, moduleCode, failureMode, name, category, usageDriven, active, p, phase, truthId}]` |
 | POST | `/scenarios/inject` | `{machine, failureMode, startP?:0..1, pfHours?:number, hold?:bool}` | starts the failure mode now (manual), writes `sim_truth`. On a mode that is already active the same episode (same `truthId`) moves forward to `startP` and takes `pfHours`; it never moves back. `pfHours` must be above 0. `hold` freezes progress (a demo pin). → `{truthId}` |
 | POST | `/scenarios/clear` | `{machine, failureMode?}` | repair: clears one or all, fires `repair:<id>` |

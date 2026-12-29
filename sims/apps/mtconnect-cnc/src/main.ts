@@ -22,6 +22,7 @@ import type { CncServer } from './server/index.ts';
 import { validateAddress, validateModel, ROLES } from './mtc/devices.ts';
 import { decodeEnv, settingsErrors, SCHEMAS } from './schemas.ts';
 import type { CncEnv } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -108,6 +109,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta: { ...meta, endpoints: sim => endpointsFor(e, sim) },
+    equipment,
     ...overrides
   });
   const dataDir = e.agentDir || (fs.existsSync('/data') ? '/data/agent' : path.join(os.tmpdir(), `mtconnect-cnc-${process.pid}`));

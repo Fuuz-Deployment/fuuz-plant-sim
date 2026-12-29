@@ -22,7 +22,7 @@ Device protocols (OPC UA, Modbus, the AMR fleet REST, SAP SOAP and so on) are no
 | `GET /api/meta` | app id/title/protocol, the app's `addressFields`, `identityFields`, `endpoints`, and the core's data types, generator types, fault types, limit types, step actions, presets |
 | `GET /api/snapshot` | everything the UI shows, in one call |
 | `GET /api/device` | config + live: `state`, `states`, `stateHeld`, `running`, `simTimeS`, `uptimeS`, `link` |
-| `PUT /api/device` | patch `name`, `description`, `identity` (merged), `updateMs`, `timeFactor`, `run` (`run`/`stop`), `seed` |
+| `PUT /api/device` | patch `name`, `description`, `identity` (merged), `updateMs`, `timeFactor`, `run` (`run`/`stop`), `seed`, `irregularity` (`off`/`low`/`normal`/`high`, see Irregularity) |
 | `POST /api/device/state` | `{ state, hold? }` set the model state (held by default) · `{ release: true }` back to automatic |
 | `GET/PUT /api/model` | the state model `{ initial, states }` |
 | `GET/PUT /api/settings` | the app's own settings (`meta.settingsFields`); PUT merges, `?replace=1` replaces them all |
@@ -102,18 +102,31 @@ Returns `{ sim, api, port, store, presets, shutdown() }`. Only the first three a
 | `meta` | what the UI shows: `addressFields`, `identityFields`, `settingsFields` (`[{ key, label, type, options?, hint? }]`), `endpoints` (a list or `sim => [{ label, url }]`), `notes`, `postingTopic` |
 | `routes` | `(route, sim) => void`: the app's own `/api/...` routes |
 | `validateAddress(tag, { tags, settings })`, `validateIdentity(identity)`, `validateSettings(settings)` | the app's rules; each returns a list of messages |
+| `equipment(tag)` | the machine a tag belongs to, `{ unit, kind }` (`kind`: a key of `RHYTHMS`, `src/irregular.ts`); `null` = a controller clock, kept exact; without it the whole device is one machine |
 | `modelFactory(model, rng, sim)` | the app's own device model instead of the state model (`DeviceModel` in `src/model.ts`) |
 | `env`, `stateFile`, `uiPort`, `uiDir`, `handleSignals`, `clock` | overrides, mostly for tests; an environment variable wins over its option |
 
 | Environment | |
 |---|---|
-| `PRESET`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR` | first boot only (no saved config yet) |
+| `PRESET`, `DEVICE_NAME`, `SEED`, `TIME_FACTOR`, `IRREGULARITY` | first boot only (no saved config yet) |
 | `STATE_FILE` | the saved config; default `/data/config.json`, else `<app>/.data/config.json`. One that cannot be used is kept as `<file>.rejected-<time>` (the newest 5) and the preset starts |
 | `UI_PORT`, `UI_HOST` | default 8080 on 0.0.0.0, every address. Fuuz Kōjō sets 127.0.0.1, except for a page a Fuuz package reads |
 | `SIM_ALLOWED_ORIGINS`, `SIM_API_TOKEN` | see Access |
 | `SIM_PORTAL_URL`, `SIM_VERSION` | the "All simulators" link; the version shown |
 | `FUUZ_GATEWAY_NAME`, `_URL`, `_PROBE`, `FUUZ_PACKAGE_NAME`, `_VERSION`, `_URL`, `FUUZ_DASHBOARD_ROUTE`, `FUUZ_ROLE`, `FUUZ_DEVICES` | the Connect to Fuuz page; set by Fuuz Kōjō |
 | `FUUZ_GATEWAY_HOSTS` | name fragments of hosts whose connections count as the gateway |
+
+## Irregularity
+`device.irregularity` (`normal` unless a config, `IRREGULARITY` or the Device tab says otherwise) makes a simulator keep
+time like a real machine. Each machine has its own process clock: cycles run long and short, the rate drifts, and it
+waits a few seconds now and then, as its kind of equipment does. Its counters and signals follow that clock and stay in
+step; heartbeats, hours and energy keep exact time. Values arrive up to 45 % of their rate late, never early, and about
+every 7 minutes not at all for 1 to 4 s; rates below 200 ms are exact. A machine's behaviour repeats from `seed`. With
+`off` everything keeps exact time.
+
+An app's own model uses `sim.pace(unit, kind).advance(dt)` for the seconds of work in `dt`, `sim.worked(unit, kind)` to
+keep step with the tags of a unit, and `sim.every(ms, fn)` in place of `setInterval` (the work must follow the time
+passed, not the calls).
 
 ## Config
 `{ device, model, groups, tags, alarms, scenarios, randomFaults, postings, alarmAck, settings }`. A tag:

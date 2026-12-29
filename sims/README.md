@@ -45,6 +45,9 @@ To run one simulator, follow its README (`apps/<id>/README.md`): from `sims/` af
 environment its `install/sim.json` lists (`env`), the way the fuuz-sim app does. A new simulator starts from
 `apps/_template` and the SDK (`core`, `@fuuz-sims/sdk`).
 
+The simulators keep time like real equipment: uneven cycles, short waits, values a little late or missing for a moment.
+The Device tab's **Irregularity** sets how much (off, low, normal, high); see [core/API.md](core/API.md#irregularity).
+
 ## End to end: every simulator, as the app runs it, read as the gateway reads it
 
 `tools/sims-e2e.mjs` installs, tests and uninstalls each simulator in turn, several times, then all of them at once:

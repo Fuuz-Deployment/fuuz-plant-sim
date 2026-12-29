@@ -17,6 +17,7 @@ import type { EnergyServer } from './server/index.ts';
 import { validateAddress, TABLES, NA } from './map.ts';
 import { decodeEnv, settingsErrors } from './schemas.ts';
 import type { EnergyEnv } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /* the Device page endpoint, from one instance's environment (src/launch.ts runs several in one process) */
@@ -69,6 +70,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta: { ...meta, endpoints: endpointsFor(env) },
+    equipment,
     ...overrides
   });
   const server = await startServer(ctx.sim, { port: overrides.protocolPort ?? env.protocolPort, host: overrides.protocolHost });

@@ -26,6 +26,7 @@ import type { NxOpcuaServer } from './opcua/index.ts';
 import { FlowWrapper } from './flowwrap.ts';
 import { FAMILIES, SETTINGS_DEFAULTS, decodeAt, decodeEnv, flagErrors, settingsErrors, settingsOf, typeError, varErrors } from './schemas.ts';
 import type { OmronSettings } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 export { FAMILIES, SETTINGS_DEFAULTS };
 
@@ -129,6 +130,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
         ];
       }
     },
+    equipment,
     ...overrides
   });
   simRef = ctx.sim;

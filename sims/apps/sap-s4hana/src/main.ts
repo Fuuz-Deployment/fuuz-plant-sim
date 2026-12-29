@@ -18,7 +18,7 @@
  */
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { startSim } from '@fuuz-sims/sdk';
+import { startSim, varied } from '@fuuz-sims/sdk';
 import type { ApiMeta, ClientHandle, SimContext, Simulator, StartSimOptions, Tag } from '@fuuz-sims/sdk';
 import { start, parseUsers } from './server.ts';
 import type { S4Server } from './server.ts';
@@ -158,13 +158,14 @@ export async function main(overrides: MainOverrides = {}): Promise<SimContext & 
     }
   });
   let timer: NodeJS.Timeout | undefined, stopped = false;
+  const pauses = sim.rng.fork('activity-pauses');
   const loop = () => {
     if (stopped) { return; }
     const c = plant.cfg();
     const l = sim.link();
     if (c.activity && l.powered && l.running && overrides.activity !== false) { try { plant.step(); } catch (err) { console.error('[sap-s4hana] activity', err); } }
     const tf = Math.max(0.01, Number(sim.cfg.device?.timeFactor) || 1);
-    timer = setTimeout(loop, Math.max(250, (Number(c.activityIntervalS) || AD.activityIntervalS) * 1000 / tf));
+    timer = setTimeout(loop, Math.max(250, varied(pauses, Number(c.activityIntervalS) || AD.activityIntervalS, sim.irregularity(), 0.45) * 1000 / tf));
     timer.unref?.();
   };
   timer = setTimeout(loop, 2000);

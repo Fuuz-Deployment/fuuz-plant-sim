@@ -3,7 +3,7 @@
 A vehicle assembly plant publishing to an MQTT broker the way a modern OEM plant feeds a
 Unified Namespace: **UNS JSON** topics `acme/spartanburg/<area>/<device>/<metric>` (retained) and
 **Sparkplug B 3.0** (group `ACME-Spartanburg`, one edge node per shop, one device per cell), both
-from the same plant model. Every metric is published **every 5 s** (setting); andon, line states,
+from the same plant model. Every metric is published **about every 5 s** (setting); andon, line states,
 current VINs and alarm text also publish **on change**. Design and sources: [PROTOCOL.md](PROTOCOL.md).
 Manual checks: [ACCEPTANCE.md](ACCEPTANCE.md).
 

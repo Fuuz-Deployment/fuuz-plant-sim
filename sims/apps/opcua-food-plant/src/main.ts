@@ -20,6 +20,7 @@ import { startServer } from './server/index.ts';
 import type { FoodPlantServer } from './server/index.ts';
 import { PackMLRuntime } from './packml.ts';
 import { addressErrors, decodeEnv, settingsErrors } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 
@@ -65,6 +66,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
+    equipment,
     ...overrides
   });
   const runtime = new PackMLRuntime(ctx.sim).start();

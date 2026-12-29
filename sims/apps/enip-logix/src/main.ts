@@ -19,6 +19,7 @@ import { LineModel, ROLES } from './line.ts';
 import { buildImage, ACCESS_NAMES } from './logix/image.ts';
 import { CONTROLS, TYPES, addressErrors, decodeEnv, isInternal, mergedSettings, settingsErrors } from './schemas.ts';
 import type { LogixEnv } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 /* the Device page endpoints, from one controller's environment (src/launch.ts runs several in one process) */
@@ -119,6 +120,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     defaultPreset: 'ab-1756-l83e',
     ...validators(),
     meta: { ...meta, endpoints: endpointsFor(env) },
+    equipment,
     ...overrides
   });
   const line = new LineModel(ctx.sim);

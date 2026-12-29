@@ -23,6 +23,7 @@ import { RoofingPlc } from './roofing.ts';
 import { decodeRequest, isSeq, SEQ_ERROR } from '../schemas.ts';
 import { messageOf } from './types.ts';
 import type { Engine } from './engine.ts';
+import { Pace, ScanTiming } from '@fuuz-sims/sdk';
 import type { Rng } from './rng.ts';
 import type {
   AlarmDef, Availability, CharacteristicDef, Material, MaterialAttrs, Params, PlcCfg, ProcessDef, Product, QualityDef,
@@ -145,6 +146,7 @@ export class Machine {
   avail: Availability;
   qual: QualityDef;
   rng: Rng; rProc: Rng; rAvail: Rng; rQual: Rng; rMes: Rng;
+  pace: Pace; scan: ScanTiming; silent = false; sampledAt = 0;
   reasons: Record<string, unknown>;
   reasonFor: (role: string) => string;
   followsShifts: boolean;
@@ -236,6 +238,10 @@ export class Machine {
     this.rAvail = rng.fork('availability');
     this.rQual = rng.fork('quality');
     this.rMes = rng.fork('mes');
+    /* its process clock and its sampling (irregular), exact while the irregularity tunable is 0 */
+    const level = () => engine.tun.irregularity;
+    this.pace = new Pace(rng.fork('pace'), this.ptype === 'cyclic' ? 'machine' : 'strip', level);
+    this.scan = new ScanTiming(rng.fork('scan'), level);
     const rf = { rand: this.rProc.rand, gauss: this.rProc.gauss };
     this.reasons = engine.plant.reasons || {};
     const coil = engine.plant.unitOfWork?.kind === 'coil';
@@ -497,6 +503,9 @@ export class Machine {
     if (this.roof) { this.roof.tick(t); }
   }
 
+  /* when this step's samples were taken, and whether they get through at all */
+  scanAt(t: number): void { this.silent = this.scan.gap(t); this.sampledAt = Math.round(t - this.scan.lateBy(t, this.engine.stepMs)); }
+
   /* ───────────────────────────── activities ───────────────────────────── */
   _setActivity(a: Activity, t: number): void {
     this.activity = a;
@@ -721,6 +730,7 @@ export class Machine {
   _stripSpeed(dt: number): number {
     this.nominal = num(this.fNominal(this.ctx));
     let target = this.nominal * (this.slow ? SLOW_FACTOR : 1);
+    target *= this.pace.advance(dt) / dt;
     if (target > this.speedLimit) { target = this.speedLimit; }
     this.targetSpeed = target;
     const accel = this.nominal / Math.max(0.001, this.proc.accelSec || 0.001);
@@ -878,8 +888,8 @@ export class Machine {
     this.nominal = num(this.fNominal(this.ctx));
     let cpm = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (cpm > this.speedLimit) { cpm = this.speedLimit; }
-    this.speed = this.targetSpeed = cpm;
-    const add = cpm * dt / 60;
+    const add = cpm * this.pace.advance(dt) / 60;
+    this.speed = this.targetSpeed = cpm * this.pace.runRate;   /* in a short wait for the next part the machine keeps its speed */
     const start = this.cycleAcc;
     this.cycleAcc += add;
     const ppc = this.proc.partsPerCycle || 1;
@@ -908,6 +918,7 @@ export class Machine {
     this.nominal = num(this.fNominal(this.ctx));
     let rate = this.nominal * (this.slow ? SLOW_FACTOR : 1);
     if (rate > this.speedLimit) { rate = this.speedLimit; }
+    rate *= this.pace.advance(dt) / dt;
     this.speed = this.targetSpeed = rate;
     this.flowAcc += rate * dt / 60;
     const n = Math.floor(this.flowAcc);

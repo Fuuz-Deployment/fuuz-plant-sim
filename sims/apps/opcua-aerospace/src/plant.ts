@@ -22,7 +22,7 @@
  * Durations are simulated seconds, so the core's timeFactor accelerates everything.
  */
 import { EventEmitter } from 'node:events';
-import type { Rng, Simulator, ValueChange } from '@fuuz-sims/sdk';
+import type { Pace, Repeating, RhythmKind, Rng, Simulator, ValueChange } from '@fuuz-sims/sdk';
 import { DEFAULT_PLANT, plantOf } from './schemas.ts';
 import type { PlantSettings } from './schemas.ts';
 import type { AlarmEvent, AlarmRecord } from './server/alarms.ts';
@@ -80,7 +80,7 @@ export interface Part {
 export interface MrbEntry { part: Part; id: string; text: string; next: QueueName | null; until: number }
 interface Breakdown { alarm: string; mtbfS: number; mttrS: number }
 interface StopReason { kind: 'Down' | 'Held'; id?: string; text?: string }
-export interface UnitOptions { downAlarms?: string[]; holdAlarms?: string[]; holdLimitTags?: string[]; breakdown?: Breakdown | null; output?: QueueName | null }
+export interface UnitOptions { downAlarms?: string[]; holdAlarms?: string[]; holdLimitTags?: string[]; breakdown?: Breakdown | null; output?: QueueName | null; pace?: RhythmKind }
 /* a 'values' event entry: who wrote it */
 type ValueEvent = ValueChange & { source?: string };
 /* the core's alarm records (sim.alarms.records, key → record) */
@@ -108,6 +108,7 @@ class Unit {
   selfRaised: string | null = null;
   completed = 0;
   output: QueueName | null;         /* queue name or null (shipped) */
+  pace: Pace | null;                /* its process clock (core irregular.ts); null = exact, as an autoclave's controller times the cure */
 
   constructor(rt: PlantRuntime, key: string, name: string, opts: UnitOptions = {}) {
     this.rt = rt; this.key = key; this.name = name;
@@ -115,6 +116,7 @@ class Unit {
     this.holdLimitTags = opts.holdLimitTags || [];
     this.breakdown = opts.breakdown || null;
     this.output = opts.output || null;
+    this.pace = opts.pace ? rt.sim.pace(key, opts.pace) : null;
   }
 
   get sim(): Simulator { return this.rt.sim; }
@@ -151,8 +153,9 @@ class Unit {
       if (!this.tryStart()) { this.status = 'Idle'; this.reason = this.reason || 'Waiting for parts'; this.idle(dt); return; }
     }
     this.status = 'Running';
-    this.phaseT += dt;
-    this.run(dt);
+    const work = this.pace ? this.pace.advance(dt) : dt;
+    this.phaseT += work;
+    this.run(work);
   }
 
   deliver(): boolean {
@@ -510,6 +513,7 @@ class MachiningCenter extends Unit {
   }
   override tick(dt: number): void {
     super.tick(dt);
+    if (this.part && this.status === 'Running') { this.cycleT += dt; }
     if (this.rt.producing) { this.plannedT += dt; if (this.status === 'Down') { this.downT += dt; } if (this.status === 'Running') { this.runT += dt; } }
   }
   read(sig: string, d: number): number { const v = this.sim.get(this.t(sig)); return v ? Number(v.value) : d; }
@@ -522,7 +526,6 @@ class MachiningCenter extends Unit {
   override run(dt: number): void {
     const part = this.part;
     if (!part) { return; }
-    this.cycleT += dt;
     const fo = clamp(this.read('FeedOverride', 100), 0, 120) / 100;
     const cutting = this.phase === CNC_PHASE.Trim || this.phase === CNC_PHASE.Drill;
     if (cutting) { this.phaseT += dt * (fo - 1); this.toolLifeMin += dt * fo / 60; }
@@ -784,7 +787,7 @@ function partDef(i: number): PartDef {
 export class PlantRuntime extends EventEmitter {
   sim: Simulator;
   rng: Rng;
-  timer: NodeJS.Timeout | null = null;
+  timer: Repeating | null = null;
   _last = new Map<string, unknown>();
   _ticks = 0;
   lastSim = 0;
@@ -848,16 +851,16 @@ export class PlantRuntime extends EventEmitter {
     this.activeCatalog = new Set();
     const B = (alarm: string, mtbfH: number, mttrMin: number): Breakdown => ({ alarm, mtbfS: mtbfH * 3600, mttrS: mttrMin * 60 });
     this.units = [
-      new LayupCell(this, 'LAY1', 'LAY01', { afp: true, plyS: 90, downAlarms: ['LAY1_TOW_JAM', 'COMPOSITES_ESTOP'], holdLimitTags: CLEANROOM, breakdown: B('LAY1_TOW_JAM', 10, 25) }),
-      new LayupCell(this, 'LAY2', 'LAY02', { plyS: 220, debulkEvery: 4, debulkS: 900, downAlarms: ['LAY2_PROJECTOR_FAULT', 'COMPOSITES_ESTOP'], holdLimitTags: CLEANROOM, breakdown: B('LAY2_PROJECTOR_FAULT', 40, 30) }),
+      new LayupCell(this, 'LAY1', 'LAY01', { pace: 'machining', afp: true, plyS: 90, downAlarms: ['LAY1_TOW_JAM', 'COMPOSITES_ESTOP'], holdLimitTags: CLEANROOM, breakdown: B('LAY1_TOW_JAM', 10, 25) }),
+      new LayupCell(this, 'LAY2', 'LAY02', { pace: 'manual', plyS: 220, debulkEvery: 4, debulkS: 900, downAlarms: ['LAY2_PROJECTOR_FAULT', 'COMPOSITES_ESTOP'], holdLimitTags: CLEANROOM, breakdown: B('LAY2_PROJECTOR_FAULT', 40, 30) }),
       new Autoclave(this, 'AC1', 'AC01', { leakAlarm: 'AC1_LEAK_CHECK_FAIL', bagLeakAlarm: 'AC1_BAG_LEAK', heaterAlarm: 'AC1_HEATER_FAULT', holdAlarms: ['AC1_HEATER_FAULT'] }),
       new Autoclave(this, 'AC2', 'AC02', { leakAlarm: 'AC2_LEAK_CHECK_FAIL', bagLeakAlarm: 'AC2_BAG_LEAK', heaterAlarm: 'AC2_HEATER_FAULT', holdAlarms: ['AC2_HEATER_FAULT'] }),
-      new MachiningCenter(this, 'CNC1', 'CNC01', { downAlarms: ['CNC1_TOOL_BREAK', 'CNC1_SPINDLE_FAULT'], breakdown: B('CNC1_TOOL_BREAK', 16, 35) }),
-      new MachiningCenter(this, 'CNC2', 'CNC02', { downAlarms: ['CNC2_TOOL_BREAK', 'CNC2_SPINDLE_FAULT'], breakdown: B('CNC2_TOOL_BREAK', 16, 35) }),
-      new UltrasonicScanner(this, 'UT1', 'UT01', { downAlarms: ['UT1_SQUIRTER_FAULT'], breakdown: B('UT1_SQUIRTER_FAULT', 30, 45) }),
-      new Cmm(this, 'CMM1', 'CMM01', { downAlarms: ['CMM1_PROBE_CRASH'], holdLimitTags: ['CMM1_RoomTemp'], breakdown: B('CMM1_PROBE_CRASH', 60, 60) }),
-      new AssemblyJig(this, 'JIG1', 'JIG01', { downAlarms: ['JIG1_DRILL_FAULT'], breakdown: B('JIG1_DRILL_FAULT', 20, 40) }),
-      new AssemblyJig(this, 'JIG2', 'JIG02', { downAlarms: ['JIG2_DRILL_FAULT'], breakdown: B('JIG2_DRILL_FAULT', 20, 40) })
+      new MachiningCenter(this, 'CNC1', 'CNC01', { pace: 'machining', downAlarms: ['CNC1_TOOL_BREAK', 'CNC1_SPINDLE_FAULT'], breakdown: B('CNC1_TOOL_BREAK', 16, 35) }),
+      new MachiningCenter(this, 'CNC2', 'CNC02', { pace: 'machining', downAlarms: ['CNC2_TOOL_BREAK', 'CNC2_SPINDLE_FAULT'], breakdown: B('CNC2_TOOL_BREAK', 16, 35) }),
+      new UltrasonicScanner(this, 'UT1', 'UT01', { pace: 'machining', downAlarms: ['UT1_SQUIRTER_FAULT'], breakdown: B('UT1_SQUIRTER_FAULT', 30, 45) }),
+      new Cmm(this, 'CMM1', 'CMM01', { pace: 'machining', downAlarms: ['CMM1_PROBE_CRASH'], holdLimitTags: ['CMM1_RoomTemp'], breakdown: B('CMM1_PROBE_CRASH', 60, 60) }),
+      new AssemblyJig(this, 'JIG1', 'JIG01', { pace: 'manual', downAlarms: ['JIG1_DRILL_FAULT'], breakdown: B('JIG1_DRILL_FAULT', 20, 40) }),
+      new AssemblyJig(this, 'JIG2', 'JIG02', { pace: 'manual', downAlarms: ['JIG2_DRILL_FAULT'], breakdown: B('JIG2_DRILL_FAULT', 20, 40) })
     ];
     /* the plant has been running: work in process between the operations */
     const seed: Record<QueueName, number> = { cure: 4, machining: 2, ndt: 1, cmm: 1, assembly: 1 };
@@ -921,9 +924,9 @@ export class PlantRuntime extends EventEmitter {
 
   event(text: string): void { this.lastEvent = text; this.sim.log.add({ dir: 'info', summary: 'plant: ' + text }); this.emit('event', text); }
 
-  start(): this { this.lastSim = this.sim.simT; this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'plant runtime: ' + (e as Error).message }); } }, 250); return this; }
+  start(): this { this.lastSim = this.sim.simT; this.timer = this.sim.every(250, () => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'plant runtime: ' + (e as Error).message }); } }); return this; }
   stop(): void {
-    clearInterval(this.timer ?? undefined); this.timer = null;
+    this.timer?.stop(); this.timer = null;
     this.sim.off('values', this.onValues); this.sim.off('alarm', this.onAlarm); this.sim.off('structure', this.onReload);
   }
 

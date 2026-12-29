@@ -26,6 +26,7 @@ import type { S7OpcuaServer } from './opcua/index.ts';
 import { RejectLog } from './s7/rejects.ts';
 import { AREAS, SETTINGS_DEFAULTS, addressErrors, decodeEnv, settingsErrors } from './schemas.ts';
 import type { S7Env } from './schemas.ts';
+import { equipment } from './equipment.ts';
 
 export { SETTINGS_DEFAULTS };
 
@@ -149,6 +150,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     routes: route => {
       route('GET', '/api/s7/status', () => ({ ...(server ? server.status() : { rejectedWrites: rejects.status() }), opcua: { running: !!opcua?.running, endpoint: opcua?.endpointUrl || null } }));
     },
+    equipment,
     ...overrides
   });
   simRef = ctx.sim;

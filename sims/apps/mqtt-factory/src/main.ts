@@ -10,6 +10,7 @@ import { startSim } from '@fuuz-sims/sdk';
 import type { Sim, SimContext, StartSimOptions } from '@fuuz-sims/sdk';
 import { startServer, validateAddress, validateSettings, CONTROLS, ENVELOPES } from './server/index.ts';
 import type { Factory, Settings } from './server/index.ts';
+import { equipment } from './equipment.ts';
 
 const pkg: { version: string } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const BROKER = process.env.BROKER_URL || 'mqtt://localhost:1883';
@@ -73,6 +74,7 @@ export async function main(overrides: MainOverrides = {}): Promise<MainContext> 
     validateAddress,
     validateSettings,
     meta,
+    equipment,
     ...overrides
   });
   /* the Sparkplug bdSeq store sits next to the config file, outside the settings (BDSEQ_FILE overrides) */

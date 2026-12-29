@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Rng } from '@fuuz-sims/sdk';
-import type { Alarm, Link, Simulator, Tag, ValueChange } from '@fuuz-sims/sdk';
+import type { Alarm, Link, Repeating, Simulator, Tag, ValueChange } from '@fuuz-sims/sdk';
 import { Mes, RS, rsText, joFromJson, STATE } from './mes.ts';
 import type { CmdResult, Job, MesConfig, MesEventInfo, MesEventKind } from './mes.ts';
 import { MesServer } from './opcua.ts';
@@ -40,7 +40,7 @@ export class MesApp {
   slots: number[] = [];
   mes!: Mes;
   server: MesServer;
-  timer: NodeJS.Timeout | undefined;
+  timer: Repeating | undefined;
   saveTimer: NodeJS.Timeout | undefined;
 
   constructor(sim: Simulator, { port, altHosts, advertisedUrls, applicationUri, dataDir }: MesAppOptions) {
@@ -63,13 +63,13 @@ export class MesApp {
 
   async start(): Promise<this> {
     if (this.sim.link().powered) { await this.server.start(); }
-    this.timer = setInterval(() => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'MES tick failed: ' + errText(e) }); } }, 1000);
+    this.timer = this.sim.every(1000, () => { try { this.tick(); } catch (e) { this.sim.log.add({ dir: 'error', summary: 'MES tick failed: ' + errText(e) }); } });
     this.saveTimer = setInterval(() => this.save(), 10000);
     this.sync();
     return this;
   }
 
-  async stop(): Promise<void> { clearInterval(this.timer); clearInterval(this.saveTimer); this.save(); await this.server.stop(); }
+  async stop(): Promise<void> { this.timer?.stop(); clearInterval(this.saveTimer); this.save(); await this.server.stop(); }
 
   /* ── engine ──────────────────────────────────────────────────────────────────────────── */
 
@@ -81,7 +81,7 @@ export class MesApp {
     const sim = this.sim;
     const startEpoch = Date.now() - sim.simT * 1000;
     const mes = new Mes(cfg, {
-      rng: new Rng(sim.cfg.device.seed, 'mes'), settings: () => sim.cfg.settings || {}, now: () => sim.simT, startEpoch,
+      rng: new Rng(sim.cfg.device.seed, 'mes'), settings: () => sim.cfg.settings || {}, now: () => sim.simT, startEpoch, pace: wc => sim.pace(wc, 'assembly'),
       onEvent: (kind, job, info) => this._onMesEvent(kind, job, info)
     });
     this.slotOf.clear();

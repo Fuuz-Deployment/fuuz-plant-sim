@@ -6,6 +6,10 @@
  * realDt × timeFactor, and generators, the state model, fault durations, random-fault clocks and
  * scenario steps all use simT.
  *
+ * Irregularity. With device.irregularity on, each machine's generators and counters run on its own process clock (Pace:
+ * uneven cycles, short stops) and its values arrive like a real gateway sees them (ScanTiming: late scans, short gaps
+ * that end with everything at once). See irregular.ts. opts.equipment says which machine a tag belongs to.
+ *
  * Run state. When the controller is not running (device.run = 'stop', or a notRunning or powerOff
  * fault), values freeze: generators and the model do not advance, as on a PLC in STOP. Writes are
  * still accepted (a Logix in PROGRAM mode takes writes); faults, alarms and scenarios keep going.
@@ -28,6 +32,8 @@ import { coerce, jsonValue, defaultValue, isNumber, isNumericType, DATA_TYPES } 
 import type { Quality, Value } from './types.ts';
 import { makeGenerator } from './generators.ts';
 import type { Generator, GenContext } from './generators.ts';
+import { Pace, ScanTiming, RHYTHMS, countsTime, irregularityOf, isClockTag, repeatEvery } from './irregular.ts';
+import type { Equipment, Repeating, RhythmKind } from './irregular.ts';
 import { Faults, validateFault, TAG_FAULTS, DEVICE_FAULTS } from './faults.ts';
 import type { Fault, FaultSpec } from './faults.ts';
 import { Alarms } from './alarms.ts';
@@ -44,6 +50,7 @@ import { Postings, validatePostings, postingTags } from './postings.ts';
 import type { PostingDef, PostingHistoryEntry, PostingMessage, PostingStatus } from './postings.ts';
 
 export const BASE_TICK_MS = 50;
+const WANDER_S = 420;
 
 export interface AppInfo { id: string; title: string; protocol: string; version: string }
 /* a settable fake clock (tests): advance() moves it */
@@ -55,6 +62,9 @@ export interface SimulatorOptions {
   validateSettings?: ValidateSettings | undefined;
   modelFactory?: ((cfg: ModelConfig, rng: Rng, sim: Simulator) => DeviceModel) | undefined;
   clock?: Clock | undefined;
+  /* the machine a tag belongs to and what kind it is (irregular.ts RHYTHMS); null = a controller clock, kept exact.
+     Undefined, or no function: one machine for the whole device. */
+  equipment?: ((tag: Tag) => Equipment | null | undefined) | undefined;
   [k: string]: unknown;
 }
 
@@ -71,7 +81,9 @@ export interface DeviceView extends DeviceConfig {
   link: Link;
 }
 /* one tag's live state */
-export interface TagRuntime { tag: Tag; gens: Generator[]; rng: Rng; value: Value; trueValue: unknown; quality: Quality; ts: number; nextDue: number; lastSimT: number }
+export interface TagRuntime { tag: Tag; gens: Generator[]; rng: Rng; value: Value; trueValue: unknown; quality: Quality; ts: number; nextDue: number; lastSimT: number;
+  /* its machine's process clock (null = exact time), and where that was at the last update */
+  pace: Pace | null; lastWork: number; scan: ScanTiming | null; wander: number }
 /* sim.get(id) */
 export interface TagValue { value: Value; quality: Quality; ts: number; tag: Tag }
 /* a 'values' event entry */
@@ -130,6 +142,8 @@ export class Simulator extends EventEmitter {
   _running!: boolean;
   _link!: string;
   _tickError: string | null = null;
+  _paces!: Map<string, Pace>;
+  _scans!: Map<string, ScanTiming>;
 
   /*
    * opts: { app: { id, title, protocol, version }, validateAddress?, validateIdentity?,
@@ -171,6 +185,8 @@ export class Simulator extends EventEmitter {
 
   load(config: unknown, first = false): void {
     const cfg = normalizeConfig(config);
+    /* a preset or an older export does not say: the running simulator keeps its setting */
+    if (!first && cfg.device.irregularity === undefined && this.cfg.device.irregularity !== undefined) { cfg.device.irregularity = this.cfg.device.irregularity; }
     const errs = this.validate(cfg);
     if (errs.length) { throw httpError(400, 'invalid config: ' + errs.slice(0, 5).map(e => e.path + ': ' + e.message).join('; '), errs); }
     const before = { ...this };
@@ -188,6 +204,8 @@ export class Simulator extends EventEmitter {
     this.simT = 0;
     this.lastReal = this.clock();
     this.values = Object.create(null) as Record<string, Value>;
+    this._paces = new Map();
+    this._scans = new Map();
     this.rts = new Map();
     for (const t of cfg.tags) { this._addRuntime(t); }
     this.model = this._makeModel(cfg.model);
@@ -206,17 +224,54 @@ export class Simulator extends EventEmitter {
     return this.opts.modelFactory ? this.opts.modelFactory(m, rng, this) : new StateModel(m, rng);
   }
 
+  /* ── irregularity ────────────────────────────────────────────────────────────────────── */
+
+  /* 0 = off; what everything in irregular.ts is scaled by. It can change while the simulator runs. */
+  irregularity(): number { return irregularityOf(this.cfg.device.irregularity); }
+
+  /* The process clock of one machine, for an app's own model: advance() it by the simulated time that passed and work
+     with what it returns. The same (seed, unit) gives the same clock; a config that is loaded starts new ones. */
+  pace(unit: string, kind: RhythmKind): Pace { return new Pace(this.rng.fork('pace/' + unit), kind, () => this.irregularity()); }
+
+  /* Runs an app's own loop about every ms, each time a little late, as the device's scans are (irregular.ts repeatEvery). */
+  every(ms: number, fn: () => void, unit = 'model'): Repeating { return repeatEvery(ms, fn, new ScanTiming(this.rng.fork('scan/' + unit), () => this.irregularity()), this.clock); }
+
+  /* Seconds of work the tags of one machine have been given so far. A model that counts by the difference keeps step with
+     them. It starts again at 0 with a loaded config. */
+  worked(unit: string, kind: RhythmKind): number { return this._tagPace({ unit, kind }).worked; }
+
+  _equipment(t: Tag): Equipment | null {
+    if (isClockTag(t)) { return null; }
+    const e = this.opts.equipment?.(t);
+    return e === undefined ? { unit: 'device', kind: 'machine' } : e;
+  }
+  /* the clock its machine's tags share */
+  _tagPace(e: Equipment): Pace {
+    let p = this._paces.get(e.unit);
+    if (!p) { p = this.pace(e.unit, e.kind); this._paces.set(e.unit, p); if (this.simT) { p.advance(this.simT); } }
+    return p;
+  }
+  _tagScan(unit: string): ScanTiming {
+    let s = this._scans.get(unit);
+    if (!s) { s = new ScanTiming(this.rng.fork('scan/' + unit), () => this.irregularity()); this._scans.set(unit, s); }
+    return s;
+  }
+
   _addRuntime(t: Tag): TagRuntime {
     const rng = this.rng.fork('tag/' + t.id);
+    const eq = this._equipment(t);
+    const short = eq ? RHYTHMS[eq.kind].swing : 0;
+    const pace = eq ? this._tagPace(eq) : null;
     const n = t.arrayLength || 0;
     /* array tags: one generator per element; a literal array value seeds each element with its own entry */
     const elSpec = (i: number) => {
       const v = t.generator?.value;
       return Array.isArray(v) ? { ...t.generator, value: v[i] ?? v[v.length - 1] } : t.generator;
     };
-    const gens = n ? Array.from({ length: n }, (_, i) => makeGenerator(elSpec(i), rng.fork('el/' + i))) : [makeGenerator(t.generator, rng)];
+    const gens = n ? Array.from({ length: n }, (_, i) => makeGenerator(elSpec(i), rng.fork('el/' + i), short)) : [makeGenerator(t.generator, rng, short)];
     const init = t.generator?.value !== undefined ? coerce(t, t.generator.value) : defaultValue(t);
-    const rt: TagRuntime = { tag: t, gens, rng, value: init, trueValue: init, quality: 'good', ts: this.clock(), nextDue: 0, lastSimT: this.simT ?? 0 };
+    const rt: TagRuntime = { tag: t, gens, rng, value: init, trueValue: init, quality: 'good', ts: this.clock(), nextDue: 0, lastSimT: this.simT ?? 0,
+      pace, lastWork: pace?.worked ?? 0, scan: eq ? this._tagScan(eq.unit) : null, wander: 0 };
     this.rts.set(t.id, rt);
     this.values[t.id] = init;
     return rt;
@@ -277,11 +332,17 @@ export class Simulator extends EventEmitter {
       if (ns) { this._stateChanged(prev, ns); }
     }
 
+    for (const p of this._paces.values()) { p.advance(dtSim); }
+
     /* tags */
     const batch: ValueChange[] = [];
+    const irregular = this.irregularity() > 0;
+    const silent = new Set<ScanTiming>();
+    if (irregular) { for (const s of this._scans.values()) { if (s.gap(now)) { silent.add(s); } } }
     for (const rt of this.rts.values()) {
       if (now < rt.nextDue) { continue; }
       const iv = this.intervalOf(rt.tag);
+      if (irregular && rt.scan && rt.nextDue && (silent.has(rt.scan) || now < rt.nextDue + rt.scan.lateBy(rt.nextDue, iv))) { continue; }
       rt.nextDue = rt.nextDue && now - rt.nextDue < iv ? rt.nextDue + iv : now + iv;
       const ch = this._update(rt, now, running);
       if (ch) { batch.push(ch); }
@@ -296,13 +357,17 @@ export class Simulator extends EventEmitter {
     const t = rt.tag;
     const dt = this.simT - rt.lastSimT;
     rt.lastSimT = this.simT;
+    const worked = rt.pace ? rt.pace.worked : this.simT;
+    const work = rt.pace && !countsTime(t.unit) ? worked - rt.lastWork : dt;
+    rt.lastWork = worked;
     const numeric = isNumericType(t.dataType);
     let raw = rt.trueValue;
     if (running) {
-      const ctx: GenContext = { t: this.simT, dt, state: this.model.state, tags: this.values, index: 0 };
+      const level = rt.pace ? this.irregularity() : 0;
+      const ctx: GenContext = { t: worked, dt, work, clock: this.simT, level, state: this.model.state, tags: this.values, index: 0 };
       raw = rt.gens.length > 1 || t.arrayLength
-        ? rt.gens.map((g, i) => { ctx.index = i; return this._post(t, g.next(ctx), rt.rng, numeric); })
-        : this._post(t, rt.gens[0]!.next(ctx), rt.rng, numeric);
+        ? rt.gens.map((g, i) => { ctx.index = i; return this._post(rt, g.next(ctx), rt.rng, numeric, level, dt); })
+        : this._post(rt, rt.gens[0]!.next(ctx), rt.rng, numeric, level, dt);
       rt.trueValue = raw;
     }
     const p = numeric && t.decimals !== undefined ? 10 ** (+t.decimals) : 0;
@@ -332,7 +397,8 @@ export class Simulator extends EventEmitter {
     return { value, quality };
   }
 
-  _post(t: Tag, v: unknown, rng: Rng, numeric: boolean): unknown {
+  _post(rt: TagRuntime, v: unknown, rng: Rng, numeric: boolean, level: number, dt: number): unknown {
+    const t = rt.tag;
     if (!numeric) { return v; }
     let x = num(v, NaN);
     if (Number.isNaN(x) && typeof v === 'boolean') { x = v ? 1 : 0; }
@@ -341,7 +407,13 @@ export class Simulator extends EventEmitter {
       /* noise never carries a value across the tag's range: a stopped line (speed 0, range 0..400) reads 0, not -1.2.
          A generator value already outside the range is left as it is (faults such as outOfRange apply after this). */
       const lo = num(t.range?.min, -Infinity), hi = num(t.range?.max, Infinity);
-      const y = x + sigma * rng.normal();
+      let y = x + sigma * rng.normal();
+      /* a real sensor also wanders over minutes: as much as its noise, and not on a value resting at the end of its range */
+      if (level && x > lo && x < hi) {
+        const a = Math.exp(-dt / WANDER_S);
+        rt.wander = a * rt.wander + Math.sqrt(1 - a * a) * rng.normal();
+        y += 0.8 * level * sigma * rt.wander;
+      }
       x = x >= lo && y < lo ? lo : x <= hi && y > hi ? hi : y;
     }
     return x;
@@ -450,7 +522,7 @@ export class Simulator extends EventEmitter {
   _changed(): void { this.emit('config'); }
 
   setDevice(patch: Partial<DeviceConfig> = {}): DeviceView {
-    const allowed = ['name', 'description', 'identity', 'updateMs', 'timeFactor', 'run', 'seed'];
+    const allowed = ['name', 'description', 'identity', 'updateMs', 'timeFactor', 'run', 'seed', 'irregularity'];
     const p = patch as Record<string, unknown>;
     const next: DeviceConfig = { ...this.cfg.device };
     const changed: string[] = [];

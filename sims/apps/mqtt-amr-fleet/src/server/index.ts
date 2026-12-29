@@ -31,7 +31,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { apiSecurity, originAllowed } from '@fuuz-sims/sdk';
-import type { Link, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
+import type { Link, Rng, SettingsEvent, Settings, Simulator } from '@fuuz-sims/sdk';
 import { Conn, sleep } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { ConnHost, ConnSettings } from '@fuuz-sims/mqtt-factory/src/server/conn.ts';
 import type { FleetRuntime, InstantState, MissionRequestResult, Robot } from '../fleet.ts';
@@ -74,6 +74,7 @@ class AgvSession {
   serial: string;
   headers: Record<VdaTopic, number>;
   lastState: number; lastViz: number; dirty: boolean;
+  early = { state: 0, viz: 0 };   /* share of the interval the next message comes early by: a robot sends when its loop gets to it, and never later than the interval */
   conn: Conn;
   /* its topics while this session lives: after a settings change the old ones still get their OFFLINE */
   readonly topic: string;
@@ -118,12 +119,13 @@ class AgvSession {
   async publishState(): Promise<void> {
     const r = this.robot(); if (!r) { return; }
     this.dirty = false;
+    this.early.state = this.p.earlyBy();
     if (await this.send('state', stateBody(this.p.fleet, r))) {
       this.lastState = Date.now();
       if (this.p.sim.log.on) { this.conn.log('out', `VDA 5050 state ${this.serial} #${this.headers.state - 1} ${r.state}${r.order && !r.order.done ? ' ' + r.order.orderId : ''}`); }
     }
   }
-  async publishViz(): Promise<void> { const r = this.robot(); if (r && await this.send('visualization', visualizationBody(r))) { this.lastViz = Date.now(); } }
+  async publishViz(): Promise<void> { this.early.viz = this.p.earlyBy(); const r = this.robot(); if (r && await this.send('visualization', visualizationBody(r))) { this.lastViz = Date.now(); } }
   async publishFactsheet(): Promise<void> { const r = this.robot(); if (r) { await this.send('factsheet', factsheetBody(r), { qos: 1, retain: true }); } }
 
   _onMessage(topic: string, payload: Buffer): void {
@@ -197,9 +199,11 @@ export class FleetPublisher {
   fuuz: FuuzMissions;
   /* what every Conn reads: the simulator, the MQTT settings and the broker URL */
   readonly host: ConnHost;
+  readonly random: Rng;
 
   constructor(sim: Simulator, fleet: FleetRuntime, { brokerUrl, restPort }: PublisherOptions = {}) {
     this.sim = sim; this.fleet = fleet;
+    this.random = sim.rng.fork('publish');
     this.host = { sim, settings: () => this.connSettings(), brokerUrl: () => this.brokerUrl() };
     const env = decodeEnv(process.env);
     this.envBroker = brokerUrl || env.brokerUrl;
@@ -327,6 +331,8 @@ export class FleetPublisher {
     await this.fleetPub('/missions', m, true);
   }
 
+  earlyBy(): number { return Math.min(0.5, 0.2 * this.sim.irregularity()) * this.random.next(); }
+
   /* the publish loop: 100 ms, everything by its own interval; robot events publish state at once (250 ms apart) */
   async cycle(): Promise<void> {
     const s = this.settings(), now = Date.now();
@@ -335,8 +341,8 @@ export class FleetPublisher {
     const jobs: Array<Promise<unknown>> = [];
     for (const a of this.agvs.values()) {
       if (!a.conn.connected) { continue; }
-      if (now - a.lastState >= +s.stateIntervalMs - 5 || (a.dirty && now - a.lastState >= 250)) { jobs.push(a.publishState()); }
-      if (now - a.lastViz >= +s.visualizationIntervalMs - 5) { jobs.push(a.publishViz()); }
+      if (now - a.lastState >= +s.stateIntervalMs * (1 - a.early.state) - 5 || (a.dirty && now - a.lastState >= 250)) { jobs.push(a.publishState()); }
+      if (now - a.lastViz >= +s.visualizationIntervalMs * (1 - a.early.viz) - 5) { jobs.push(a.publishViz()); }
     }
     if (now - this.lastFleet >= +s.fleetIntervalMs - 5) { jobs.push(this.publishFleet()); }
     else if (this.missionsDirty && now - this.lastFleet > 500) { jobs.push(this.publishMissions(false)); }

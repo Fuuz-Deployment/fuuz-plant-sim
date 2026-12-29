@@ -85,6 +85,7 @@ export class PlantBridge extends EventEmitter {
     this.live = new LiveSim({
       plantRoot, stateFile: plantStateFile, qdbHttp, autoMes, log, defaults,
       clock: {
+        irregularity: () => this.sim?.irregularity() ?? 0,
         timeFactor: () => +(this.sim?.cfg.device.timeFactor ?? 1),
         setTimeFactor: x => { this.sim!.setDevice({ timeFactor: x }); },
         paused: () => this.sim ? this.sim.cfg.device.run !== 'run' : false,
