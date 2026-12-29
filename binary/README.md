@@ -24,8 +24,8 @@ Two ways in:
   sim and injects failures to show they work. The console lists the new plant without a restart.
 
 A file in `<data>/plants/` that cannot be used (not valid JSON, a part missing, an id that a shipped plant has)
-never stops the app or hides the other plants. The Plant engine page, the console's Plant page, the MCP tools and
-the log name the file and what is wrong with it.
+never stops the app or hides the other plants. The Plant engine page, the console's Plant page and the MCP tools name
+the file and what is wrong with it; so does the log when Kōjō starts.
 
 | | Default |
 |---|---|
@@ -510,6 +510,7 @@ RFC calls, OData `$batch`).
 npm install                                   # esbuild, postject (build machine only)
 node build.mjs                                # pack + exe for this machine -> dist/
 node test/smoke.mjs                           # starts the exe twice and checks it
+node test/e2e.mjs --release <folder>          # every simulator (sims/install/build-sims.mjs --out <folder>) and scenario, on spare ports
 ```
 
 The app reports `0.0.0-dev` unless the pack is given a version: `node build.mjs pack --version 1.0.0-rc.2`. The

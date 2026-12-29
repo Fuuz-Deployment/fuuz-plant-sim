@@ -1,6 +1,9 @@
 /* The one place that knows how to reach the services. Every call is a same-origin /api/* path:
  * Vite proxies it in dev, nginx in Docker, the mock server when it serves the build. */
 
+/* served by the Kōjō app, which has the simulator only: no historian, analytics or link control */
+export const standalone = globalThis.document?.documentElement.hasAttribute('data-standalone') ?? false;
+
 async function json(path, opts) {
   const res = await fetch(path, { headers: { 'content-type': 'application/json' }, ...opts });
   const text = await res.text();

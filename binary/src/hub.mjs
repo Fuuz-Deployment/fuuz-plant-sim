@@ -85,7 +85,7 @@ export function simEnv(sim, dataDir, base = process.env, inDocker = IN_DOCKER) {
 function readSim(dir, suite = null) {
   const file = path.join(dir, 'install', 'sim.json');
   if (!fs.existsSync(file)) { return null; }
-  /* what a folder with a damaged sim.json still is: listed with its error, so it can be installed again */
+  /* a folder with a damaged sim.json is listed with its error, so it can be installed again */
   const base = { dir, mtime: fs.statSync(file).mtimeMs, ui: null, ports: [], env: {}, needs: [], bundles: [] };
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -330,7 +330,11 @@ export class SimManager {
     }));
   }
   privilegedFix(port, simId) { return privilegedFix({ port, exe: this.runtime?.command, platform: this.platform, sim: simId }); }
-  async uiUp(s) { return !!s.ui && canConnect('127.0.0.1', s.ui); }
+  /* a second try for one that Kōjō runs: this computer can be out of ports for a moment, and a running one would count as off */
+  async uiUp(s) {
+    if (!s.ui) { return false; }
+    return await canConnect('127.0.0.1', s.ui) || (isAlive(this.procs.get(s.id)) && (await sleep(250), canConnect('127.0.0.1', s.ui)));
+  }
 
   /* npm ci and the UI build in the suite, once at a time, into the simulator's log */
   async prepareSuite(root, logFile) {

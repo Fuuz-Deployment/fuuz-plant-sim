@@ -222,11 +222,13 @@ export function scenarioStore({ home, builtin = BUILTIN }) {
   };
 }
 
-/* a JSON call to a simulator or the engine; errors carry the status and the API's error text */
+/* a JSON call to a simulator or the engine; errors carry the status and the API's error text. When the connection itself
+   fails (this computer can be out of ports for a moment), nothing was sent yet, so it is safe to try once more. Refused: nothing runs there */
 async function call(fetchFn, base, method, p, body) {
+  const send = () => fetchFn(base + p, { method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000) });
   let r;
   try {
-    r = await fetchFn(base + p, { method, headers: body !== undefined ? { 'content-type': 'application/json' } : {}, body: body !== undefined ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(8000) });
+    r = await send().catch(async e => { if (e.cause?.syscall !== 'connect' || e.cause.code === 'ECONNREFUSED') { throw e; } await sleep(1000); return send(); });
   } catch (e) { throw bad(method + ' ' + base + p + ': not reachable (' + (e.cause?.code || e.name || e.message) + ')', 502); }
   const text = await r.text();
   let j = null;
@@ -236,10 +238,10 @@ async function call(fetchFn, base, method, p, body) {
 }
 
 const sleep = (ms, signal) => new Promise(res => {
-  if (signal.aborted || ms <= 0) { res(); return; }
-  const t = setTimeout(() => { signal.removeEventListener('abort', done); res(); }, ms);
+  if (signal?.aborted || ms <= 0) { res(); return; }
+  const t = setTimeout(() => { signal?.removeEventListener('abort', done); res(); }, ms);
   const done = () => { clearTimeout(t); res(); };
-  signal.addEventListener('abort', done, { once: true });
+  signal?.addEventListener('abort', done, { once: true });
 });
 const round = v => Math.round(v * 1000) / 1000;
 
@@ -454,7 +456,7 @@ export class ScenarioRunner {
         const r0 = await this.manager.start(sim.id);
         /* one that was coming up already is not this run's to stop */
         if (r0.started || r0.preparing) { push('startSim', null, 'stop ' + sim.id, () => this.manager.stop(sim.id)); }
-        for (let i = 0; i < this.startWaitMs / 250 && !(await this.manager.uiUp(sim)); i++) { await sleep(250, r.ctl.signal); if (r.ctl.signal.aborted) { break; } }
+        for (const end = Date.now() + this.startWaitMs; Date.now() < end && !(await this.manager.uiUp(sim));) { await sleep(250, r.ctl.signal); if (r.ctl.signal.aborted) { break; } }
         if (!(await this.manager.uiUp(sim))) { throw bad(sim.id + ' did not come up in ' + this.startWaitMs / 1000 + ' s (its log)', 504); }
         return { text: 'started' };
       }

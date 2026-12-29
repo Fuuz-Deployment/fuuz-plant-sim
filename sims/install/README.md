@@ -1,7 +1,7 @@
 # The suite's release: every simulator, the fuuz-sim app, the shared gateway and broker, and the listings
 
 The simulators run on the user's computer in the **fuuz-sim** app, Fuuz Kōjō (Windows, macOS, Linux): a dashboard to
-install simulators or a bundle and turn each one on and off, and an MCP server. One release carries all of it: every
+install simulators and turn each one on and off, and an MCP server. One release carries all of it: every
 simulator in `../apps/<id>`, built here (the `Fuuz-Deployment/factory-sim-*` repos each one used to be released from
 are retired), the app for each OS, and the two shared services that run in Docker. Each simulator describes itself in
 its `install/sim.json` (schema: the SDK's `sim.schema.json`): its ports, the environment the app starts it with, its
@@ -167,7 +167,7 @@ is cut.
 | `build.mjs` | `node install/build.mjs` → `install/dist/`: `gateway.compose.yml`, `broker.compose.yml`, the public README and marketplace manifest, `SHA256SUMS`. Checks every simulator (`../sources.json`) and bundle is in the README's tables and that the gateway image stays `:latest`. `--images` lists what the release builds (the gateway console); `--sums` writes `SHA256SUMS` again over everything in `dist/` (after the simulators and the app are added). `SIMS_RELEASE_REPO`, `SIMS_IMAGE_REGISTRY` and `SIMS_IMAGE_TAG` override where the files point (the release workflow sets them). |
 | `release-state.mjs` | what is published: refuses a version that is, and says which image tags belong to it (the two release workflows) |
 | `build-sims.mjs`, `sims-archive.mjs` | every simulator as the release ships it (above); `test/` its test, `test/lib.mjs <folder>...` starts built folders as the app does |
-| `bundles.json` | the bundles the fuuz-sim setup wizard offers (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
+| `bundles.json` | the bundles the public README lists (titles and descriptions); each simulator's `sim.json` names the bundles it is in |
 | `fuuz-packages.mjs` | where each simulator's Fuuz package lives: `apps/<id>/<name>@<version>.fuuz`, the version its `sim.json` names (`fuuz.package`, `fuuz.packageVersion`), the only copy. `build.mjs`, `build-sims.mjs` and `tools/sims-e2e.mjs` read it from there |
 | `check-shared-flows.mjs` | `npm run check:shared-flows`: every package carries the same version and content of the shared flows (`simsDeviceDashboard`, `simsNativeSeed`, `simsIngestHealth`), each app has exactly one `.fuuz`, at its `sim.json` version, and no `.fuuz` lives outside `apps/<id>/` |
 | `marketplace/` | `README.md` (the public repo's front page: what each simulator is and why to use it) and `fuuz.marketplace.json` (its Fuuz Marketplace manifest, listing id `factory-simulation-suite`, Edge); both go live in the public repo when the release is published (Releasing, below). Also `listing.json` + `images/` (the suite's whole listing page). The suite is the only listing: the simulators and Fuuz packages have none of their own |

@@ -58,7 +58,7 @@ curl http://localhost:4851/backfill/<jobId>
 
 ## 3. Tailscale
 Every port except netctl's (4860, this computer only) is published on all interfaces, so tailnet peers reach the PC directly:
-- console `http://<pc-name>:8085`, sim API `http://<pc-name>:4851`
+- console `http://<pc-name>:8085` (it passes `/api/netctl` on, so a peer can cut the WAN link), sim API `http://<pc-name>:4851` (only with the engine from source: in the app it answers this computer only)
 - OPC UA `opc.tcp://<pc-name>.<tailnet>.ts.net:4850/UA/PlantSim` (works only with those names in `OPCUA_ALT_HOSTS`)
 - QuestDB `http://<pc-name>:9000`, PG `<pc-name>:8812`
 

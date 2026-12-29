@@ -4,7 +4,8 @@
  * Starts it twice on spare ports with a throwaway home (first start unpacks, second reuses), then:
  * the dashboard and its API, the console page, /api/sim/health through the console, a plant swap, an OPC UA read of a live
  * signal, and a clean stop. Then the AI path: `fuuz-sim mcp` builds a custom plant into the home's
- * plants folder and runs it on the live sim, and the plant-sim commands run as `fuuz-sim <command>`.
+ * plants folder and runs it on the live sim, and the plant-sim commands run as `fuuz-sim <command>`. A plant
+ * file that cannot be used is reported, and it goes on when nobody reads its output.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -98,6 +99,7 @@ try {
   assert.ok(/^claude mcp add fuuz-sim --env \S*FUUZ_SIM_HOME=.* -- /.test(setup.claudeCode) && setup.args.includes('mcp'), JSON.stringify(setup));
   const page = await (await fetch(CONSOLE + '/console')).text();
   assert.match(page, /<div id="root">|<script/i, 'console index.html');
+  assert.match(page, /<html data-standalone /, 'the console leaves out what only the Docker stack has');
   const info = await json(CONSOLE + '/api/hub/info');
   assert.equal(info.app, 'fuuz-sim');
   const hubSims = await json(CONSOLE + '/api/hub/sims');
@@ -189,6 +191,13 @@ try {
   const stopped = await m.call('stop_scenario', { id: 'engine-failure' });
   assert.equal(stopped.state, 'stopped'); assert.equal(stopped.restored.length, 1, JSON.stringify(stopped));
   console.log('scenarios: ' + scn.scenarios.length + ' listed; engine-failure ' + sr.runId + ': ' + going.steps[0].result + ', then stopped and restored (' + stopped.restored[0] + ')');
+  /* a file of the user's that cannot be used hides nothing, and the dashboard and the assistant are told */
+  const bad = path.join(home, 'plants', 'profiles', 'bad-plant', 'profile.json');
+  fs.mkdirSync(path.dirname(bad)); fs.writeFileSync(bad, '{');
+  assert.deepEqual((await json(CONSOLE + '/api/hub/info')).engine.problems.map(x => x.file), [bad]);
+  assert.ok((await json(CONSOLE + '/api/sim/plant-types')).some(t => t.id === 'smoke-plant'), 'the other plants are listed');
+  await m.call('delete_plant', { plantType: 'bad-plant' });
+  assert.ok(!fs.existsSync(bad));
   await m.close();
 
   const cli = await runExe('types', '--json');
@@ -201,7 +210,10 @@ try {
   const notices = await fetch('http://localhost:' + P.console + '/third-party-notices.txt').then(r => r.text());
   assert.ok(/^Third-party notices/.test(notices) && notices.includes('react@') && notices.includes('Node.js v'), 'the third-party notices are served');
   assert.match(await fetch('http://localhost:' + P.console + '/license.txt').then(r => r.text()), /Apache License/, 'the licence is served');
+  /* the program that started it is gone, and nobody reads its output: it still stops (Windows has no SIGINT to send) */
+  run.p.stdout.destroy(); run.p.stderr.destroy();
   await stop(run);
+  if (process.platform !== 'win32') { assert.equal(run.p.exitCode, 0, 'stops without a reader'); }
   console.log('SMOKE OK');
 } catch (e) {
   console.error(e.message);
