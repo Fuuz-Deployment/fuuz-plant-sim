@@ -1,4 +1,4 @@
-# Runs on each pull request that touches sims/ and on every push to main. The same commands run locally from sims/:
+# Runs on every pull request, and on a push to main that touches sims/. The same commands run locally from sims/:
 #   npm run test:all        what the `test` job runs (simulators, Fuuz packages, label app, tools, builders), after
 #                           npm run typecheck
 #   npm run test:release    what the `release` job runs (after npm run build:ui)
@@ -15,15 +15,14 @@
 #              and cppagent). Checks that need something missing skip with the reason; they never pass silently.
 # Both jobs end by checking that the tests left the working tree clean.
 #
-# Make the checks required: Settings → Branches → main → Require status checks: "npm test (ubuntu-latest)" and
-# "npm test (windows-latest)". Conformance reports but does not block yet (continue-on-error): two Sparkplug checks
+# The ruleset for main (Settings → Rules) requires "npm test (…)" and "app tests (…)", each on Linux and Windows.
+# Conformance reports but does not block yet (continue-on-error): two Sparkplug checks
 # (seq wrap 255 → 0, MQTT 5 intentional disconnect) already fail on main. Fix those, drop continue-on-error, then
 # require "conformance" too.
 name: sims tests
 
 on:
-  pull_request:
-    paths: ['sims/**', '.github/workflows/sims-test.yml', '.gitattributes']
+  pull_request:        # every pull request: main requires these tests, and a filtered run would never report
   push:
     branches: [main]
     paths: ['sims/**', '.github/workflows/sims-test.yml', '.gitattributes']
