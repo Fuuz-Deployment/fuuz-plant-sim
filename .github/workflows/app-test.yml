@@ -2,8 +2,7 @@ name: app tests
 
 # the fuuz-sim app (binary/), the plant engine (sim/), the plant-sim command line (cli/) and the contracts they share
 on:
-  pull_request:
-    paths: ['binary/**', 'sim/**', 'cli/**', 'contracts/**', 'ui/**', 'sims/install/**', '.github/workflows/app-test.yml', '.gitattributes']
+  pull_request:        # every pull request: main requires these tests, and a filtered run would never report
   push:
     branches: [main]
     paths: ['binary/**', 'sim/**', 'cli/**', 'contracts/**', 'ui/**', 'sims/install/**', '.github/workflows/app-test.yml', '.gitattributes']
